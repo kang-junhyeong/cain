@@ -55,7 +55,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     if (e is TimeoutException) return strings.aiTimeout;
     if (e is AiApiException) {
       if (e.statusCode == 401) return strings.aiKeyInvalid;
-      if (e.statusCode == 429) return strings.aiRateLimited;
+      if (e.statusCode == 429) return strings.aiBusy;
     }
     return strings.summaryFailed;
   }

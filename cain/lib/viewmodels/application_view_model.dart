@@ -246,7 +246,7 @@ class ApplicationViewModel extends ChangeNotifier {
     if (e is TimeoutException) return _strings.aiTimeout;
     if (e is AiApiException) {
       if (e.statusCode == 401) return _strings.aiKeyInvalid;
-      if (e.statusCode == 429) return _strings.aiRateLimited;
+      if (e.statusCode == 429) return _strings.aiBusy;
     }
     return fallback;
   }

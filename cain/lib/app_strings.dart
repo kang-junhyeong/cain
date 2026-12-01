@@ -631,7 +631,14 @@ class AppStrings {
   String get checklistEmail => _t(ko: '공지에 적힌 이메일로 제출', en: 'Submit to the email in the notice', zh: '发送至公告中的邮箱', bn: 'নোটিশের ইমেইলে জমা দিন');
   String get editTitle => _t(ko: '신청서 내용 수정', en: 'Edit application', zh: '修改申请表', bn: 'আবেদনপত্র সম্পাদনা');
   String get saveEdit => _t(ko: '저장', en: 'Save', zh: '保存', bn: 'সংরক্ষণ');
-  // P10: AI 키 오류 (401). 429·시간 초과는 기존 aiRateLimited·aiTimeout 재사용
+  // P10: 통역·요약·사유 화면의 AI 사용량 초과 (429). AI 질문 화면은 기존 aiRateLimited 그대로
+  String get aiBusy => _t(
+    ko: 'AI 사용량이 많아요. 잠시 후 다시 시도해 주세요.',
+    en: 'The AI is busy right now. Please try again in a moment.',
+    zh: 'AI 使用量较多，请稍后再试。',
+    bn: 'AI এখন ব্যস্ত। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+  );
+  // P10: AI 키 오류 (401). 시간 초과는 기존 aiTimeout 재사용
   String get aiKeyInvalid => _t(
     ko: 'AI 키가 올바르지 않아요. env.json의 OPENAI_API_KEY를 확인해 주세요.',
     en: 'The AI key is invalid. Please check OPENAI_API_KEY in env.json.',
