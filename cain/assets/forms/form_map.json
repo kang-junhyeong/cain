@@ -1,0 +1,19 @@
+{
+  "source": "assets/forms/장학금신청서_2026_시연용.pdf",
+  "font": "assets/fonts/NotoSansKR-Regular.ttf",
+  "outputPrefix": "장학금신청서_2026",
+  "outputExtension": "pdf",
+  "fields": {
+    "name": { "field": "name", "fontSize": 10, "minFontSize": 8 },
+    "studentId": { "field": "studentId", "fontSize": 10, "minFontSize": 8 },
+    "department": { "field": "department", "fontSize": 10, "minFontSize": 8 },
+    "grade": { "field": "grade", "fontSize": 10, "minFontSize": 8 },
+    "phone": { "field": "phone", "fontSize": 10, "minFontSize": 8 },
+    "email": { "field": "email", "fontSize": 10, "minFontSize": 8 },
+    "eligibility": { "field": "eligibility", "fontSize": 10, "minFontSize": 8 },
+    "documents": { "field": "documents", "fontSize": 10, "minFontSize": 8 },
+    "deadline": { "field": "deadline", "fontSize": 10, "minFontSize": 8 },
+    "submitMethod": { "field": "submitMethod", "fontSize": 10, "minFontSize": 8 },
+    "reason": { "field": "reason", "fontSize": 10, "minFontSize": 8 }
+  }
+}

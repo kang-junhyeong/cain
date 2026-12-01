@@ -31,6 +31,7 @@ import 'screens/staff_waiting_screen.dart';
 import 'services/ai_text_service.dart';
 import 'services/chat_api_service.dart';
 import 'services/cloud_call_service.dart';
+import 'services/form_fill_service.dart';
 import 'services/voice_service.dart';
 import 'viewmodels/locale_provider.dart';
 import 'viewmodels/profile_view_model.dart';
@@ -51,7 +52,7 @@ Future<void> main() async {
   final CallRepository callRepository = FirebaseCallRepository(service: cloudCallService);
   final ScholarshipRepository scholarshipRepository = DemoScholarshipRepository();
   // 실제 구현이 아직 없는 Repository는 Demo만 쓴다 (CLAUDE.md 구현 교체)
-  final FormRepository formRepository = DemoFormRepository(service: cloudCallService);
+  final FormRepository formRepository = DemoFormRepository(service: cloudCallService, fill: FormFillService());
 
   // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
   const openAiKey = String.fromEnvironment('OPENAI_API_KEY');

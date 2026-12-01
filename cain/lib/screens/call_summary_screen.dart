@@ -48,6 +48,16 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     }
   }
 
+  /// 장면 05~07 신청서 작업. 'home'이면 위로 전달 (기존 S11 방식)
+  Future<void> _openFormWork() async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => FormWorkScreen(callId: widget.callId)),
+    );
+    if (!mounted) return;
+    if (result == 'home') Navigator.pop(context, 'home');
+  }
+
   // initState에서는 setState를 부를 수 없으므로 로딩 상태 초기화는 [다시 시도]에서만 한다
   void _retry() {
     setState(() {
@@ -119,10 +129,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
                 children: [
                   // 장면 05: AI 신청서 작업 화면 (4주차 Navigator.push + 생성자 전달)
                   FilledButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => FormWorkScreen(callId: widget.callId)),
-                    ),
+                    onPressed: _openFormWork,
                     child: Text(strings.writeApplication),
                   ),
                   const SizedBox(height: 8),

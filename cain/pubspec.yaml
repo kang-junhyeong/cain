@@ -25,6 +25,14 @@ dependencies:
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
+  # [강의 밖] 원본 신청서 PDF(AcroForm)에 값 채우기·평탄화 — Syncfusion Community License 필요
+  syncfusion_flutter_pdf: ^35.2.15
+  # [강의 밖] 결과 PDF 미리보기 — Syncfusion Community License 필요
+  syncfusion_flutter_pdfviewer: ^35.2.15
+  # [강의 밖] 결과 파일 공유(다운로드 역할, 이메일 첨부)
+  share_plus: ^13.3.1
+  # [강의 밖] 결과 파일을 저장할 앱 문서 폴더 경로
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -40,6 +48,9 @@ flutter:
     - assets/data/contacts.json
     - assets/data/buildings.json
     - assets/data/scholarships.json
+    # 장면 07 원본 양식(시연용)과 칸 대응표, 한글 폰트(Noto Sans KR, SIL OFL 1.1)
+    - assets/forms/
+    - assets/fonts/
     # 층별 배치도 (원근 보정본만 등록, 원본 사진은 앱에 포함하지 않음)
     - assets/map/student_union_2f.jpg
     - assets/map/student_union_2f_guide.png

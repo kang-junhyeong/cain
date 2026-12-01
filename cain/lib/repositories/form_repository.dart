@@ -21,6 +21,10 @@ abstract class FormRepository {
   /// 장면 06: 학생 입력(신청 사유·빈 칸)을 source 'student'로 저장하고 status를 'drafted'로
   Future<void> saveStudentAnswers(String callId, Map<String, String> values);
 
+  /// 장면 07: 원본 양식에 현재 값을 채워 파일을 만들고 경로를 돌려준다. status 'ready'
+  /// 수정 뒤에도 항상 원본 양식에서 다시 채워 새로 만든다
+  Future<String> buildFile(String callId);
+
   /// 장면 05: 공지에서 신청서 양식을 찾는 AI 작업 단계
   Stream<FormStep> findForm(String noticeUrl);
 }

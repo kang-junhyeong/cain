@@ -1,13 +1,17 @@
 import '../models/application_form.dart';
 import '../models/user_profile.dart';
 import '../services/cloud_call_service.dart';
+import '../services/form_fill_service.dart';
 import 'form_repository.dart';
 
 /// 시나리오 키워드로 정해진 칸을 채우는 Demo 구현. 저장은 실제 Firestore(calls/{id}/form/current)에 한다.
 class DemoFormRepository implements FormRepository {
   final CloudCallService _service;
+  final FormFillService _fill;
 
-  DemoFormRepository({required CloudCallService service}) : _service = service;
+  DemoFormRepository({required CloudCallService service, required FormFillService fill})
+      : _service = service,
+        _fill = fill;
 
   // 원본 양식(한국어)의 칸 이름
   static const _labels = {
@@ -148,6 +152,19 @@ class DemoFormRepository implements FormRepository {
     });
     // 10장 30쪽: update() 한 번으로 칸들과 status를 함께 바꾼다
     await _service.updateForm(callId, updates);
+  }
+
+  @override
+  Future<String> buildFile(String callId) async {
+    final data = await _service.getForm(callId);
+    if (data == null) throw StateError('no form');
+    final form = ApplicationForm.fromJson(data);
+    final values = {for (final key in kFormFieldKeys) key: form.fields[key]?.value ?? ''};
+    // 항상 assets의 원본 양식에서 다시 채운다 (FormFillService)
+    final filled = await _fill.fillBytes(values);
+    final path = await _fill.saveFile(filled.bytes, values['name'] ?? '');
+    await _service.updateForm(callId, {'status': 'ready'});
+    return path;
   }
 
   /// [강의 밖] async* + yield: Future.delayed로 한 단계씩 진행 상황을 흘려보낸다

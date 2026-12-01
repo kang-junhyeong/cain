@@ -600,6 +600,37 @@ class AppStrings {
   );
   String get draftCompleted => _t(ko: '신청서 초안이 완성됐어요', en: 'Your application draft is ready', zh: '申请表草稿已完成', bn: 'আপনার আবেদনপত্রের খসড়া তৈরি');
   String get nextFormReview => _t(ko: '다음: 신청서 검토', en: 'Next: Review the form', zh: '下一步：检查申请表', bn: 'পরবর্তী: আবেদনপত্র যাচাই');
+  // 장면 07: 원본 양식 검토·수정·공유 (P9)
+  String get reviewTitle => _t(ko: '신청서 검토', en: 'Review application', zh: '检查申请表', bn: 'আবেদনপত্র যাচাই');
+  String get statusReadyBadge => _t(
+    ko: '서류 준비 완료 · 제출 전',
+    en: 'Documents ready · Not submitted',
+    zh: '材料已准备 · 未提交',
+    bn: 'কাগজ প্রস্তুত · জমা হয়নি',
+  );
+  String get buildingFile => _t(ko: '신청서 파일을 만드는 중', en: 'Creating the application file', zh: '正在生成申请表文件', bn: 'আবেদনপত্র ফাইল তৈরি হচ্ছে');
+  String get fileBuildFailed => _t(
+    ko: '신청서 파일을 만들지 못했어요. 다시 시도해 주세요.',
+    en: 'Could not create the application file. Please try again.',
+    zh: '无法生成申请表文件，请重试。',
+    bn: 'আবেদনপত্র ফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।',
+  );
+  String get editContent => _t(ko: '내용 수정', en: 'Edit content', zh: '修改内容', bn: 'তথ্য সম্পাদনা');
+  String get downloadShare => _t(ko: '다운로드(공유·열기)', en: 'Download (share/open)', zh: '下载（分享·打开）', bn: 'ডাউনলোড (শেয়ার/খুলুন)');
+  String get viewCallSummary => _t(ko: '통화 요약', en: 'Call summary', zh: '通话摘要', bn: 'কলের সারাংশ');
+  String get shareFailed => _t(ko: '파일을 공유하지 못했어요.', en: 'Could not share the file.', zh: '无法分享文件。', bn: 'ফাইল শেয়ার করা যায়নি।');
+  String get checklistTitle => _t(ko: '제출 전 체크리스트', en: 'Before you submit', zh: '提交前检查清单', bn: 'জমা দেওয়ার আগে');
+  String get checklistDocuments => _t(
+    ko: '재학증명서·성적증명서 준비',
+    en: 'Prepare the certificate of enrollment and transcript',
+    zh: '准备在读证明和成绩证明',
+    bn: 'ভর্তির সনদ ও ট্রান্সক্রিপ্ট প্রস্তুত করুন',
+  );
+  String get checklistSignature => _t(ko: '신청서에 서명', en: 'Sign the application', zh: '在申请表上签名', bn: 'আবেদনপত্রে স্বাক্ষর করুন');
+  String get checklistDeadline => _t(ko: '마감 12/11 17:00 확인', en: 'Deadline: Dec 11, 17:00', zh: '截止：12月11日 17:00', bn: 'শেষ সময়: ১১ ডিসেম্বর ১৭:০০');
+  String get checklistEmail => _t(ko: '공지에 적힌 이메일로 제출', en: 'Submit to the email in the notice', zh: '发送至公告中的邮箱', bn: 'নোটিশের ইমেইলে জমা দিন');
+  String get editTitle => _t(ko: '신청서 내용 수정', en: 'Edit application', zh: '修改申请表', bn: 'আবেদনপত্র সম্পাদনা');
+  String get saveEdit => _t(ko: '저장', en: 'Save', zh: '保存', bn: 'সংরক্ষণ');
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
     en: 'Could not end the call. Please try again.',

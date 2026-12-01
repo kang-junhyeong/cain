@@ -11,6 +11,7 @@ import '../repositories/voice_repository.dart';
 import '../viewmodels/application_view_model.dart';
 import '../viewmodels/locale_provider.dart';
 import '../widgets/form_live_panel.dart';
+import 'form_review_screen.dart';
 
 /// 장면 05: AI가 공지에서 신청서 양식을 찾는 과정 (데모, AI 작업 화면 공유처럼)
 /// 장면 06: 같은 화면 아래에서 부족한 정보(신청 사유)를 묻고 확인한다
@@ -71,6 +72,18 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
   Future<void> _confirm(ApplicationViewModel vm) async {
     if (!(_formKey.currentState?.validate() ?? true)) return;
     await vm.confirm({for (final key in vm.extraKeys) key: _ctrl(key).text});
+    if (!mounted || vm.reviewState != ReviewState.drafted) return; // await 뒤 mounted 확인
+    await _openReview(vm.callId); // 장면 06 [맞아요] 다음 → 장면 07
+  }
+
+  /// 장면 07 검토 화면. 'home'이면 위로 전달 (기존 S11 방식)
+  Future<void> _openReview(String callId) async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => FormReviewScreen(callId: callId)),
+    );
+    if (!mounted) return;
+    if (result == 'home') Navigator.pop(context, 'home');
   }
 
   String _date(DateTime d) {
@@ -159,8 +172,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
           children: [
             Text('✅ ${strings.draftCompleted}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            // P9에서 원본 양식 검토 화면을 연결한다. 이번 단계는 버튼만 두고 비활성
-            FilledButton(onPressed: null, child: Text(strings.nextFormReview)),
+            FilledButton(onPressed: () => _openReview(vm.callId), child: Text(strings.nextFormReview)),
           ],
         ),
       );
