@@ -1,3 +1,4 @@
+import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_summary.dart';
 import 'translation_repository.dart';
@@ -46,6 +47,16 @@ class DemoTranslationRepository implements TranslationRepository {
     return _demoSummaries[lang] ?? _demoSummaries['en']!;
   }
 
+  /// Demo 신청 사유: 지시서의 정해진 정리본·역번역
+  @override
+  Future<ReasonDraft> polishReason(String text, {required String from}) async {
+    await Future.delayed(const Duration(seconds: 1));
+    return const ReasonDraft(
+      korean: '생활비 부담을 줄이고 학업에 집중할 수 있도록 장학금 지원을 받고 싶습니다.',
+      backTranslation: 'I would like to receive the scholarship to reduce my living expenses and focus on my studies.',
+    );
+  }
+
   static const _demoSummaries = <String, CallSummary>{
     'ko': CallSummary(
       eligibility: '해당 재학 구분은 신청 대상이며, 최종 선발은 서류 심사 후 결정됩니다.',
@@ -79,13 +90,16 @@ class DemoTranslationRepository implements TranslationRepository {
 
   // [강의 밖] 영어는 RegExp 단어 경계(\b)로 비교, 대소문자 무시.
   // 이유: 포함 여부로 비교하면 "information"이 "form"에 걸려 감사 인사가 서류 질문으로 번역됨.
-  // 한국어는 조사가 붙으므로("서류를", "마감은") 지금처럼 포함 여부로 비교.
+  // 한국어는 조사가 붙으므로("서류를", "마감은") 포함 여부로 비교하고,
+  // 음성 인식이 띄어쓰기를 다르게 적어도("신청대상") 걸리도록 양쪽 공백을 지우고 비교.
   bool _matches(String text, String keyword, String from) {
     if (from == 'en') {
       return RegExp('\\b${RegExp.escape(keyword)}\\b', caseSensitive: false).hasMatch(text);
     }
-    return text.contains(keyword);
+    return _noSpace(text).contains(_noSpace(keyword));
   }
+
+  String _noSpace(String s) => s.replaceAll(RegExp(r'\s+'), '');
 }
 
 /// 키워드 묶음 1개와 돌려줄 번역

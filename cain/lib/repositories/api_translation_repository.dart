@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_summary.dart';
 import '../services/ai_text_service.dart';
@@ -41,15 +42,34 @@ class ApiTranslationRepository implements TranslationRepository {
       '대화:\n$dialog',
       maxOutputTokens: 600,
     );
+    return CallSummary.fromJson(_decodeObject(answer));
+  }
+
+  @override
+  Future<ReasonDraft> polishReason(String text, {required String from}) async {
+    final fromName = _names[from] ?? from;
+    // 장면 06: "학생이 말하지 않은 사실은 쓰지 말 것" (임의 작성 금지)
+    final answer = await _service.ask(
+      '학생이 말한 내용만 사용해 장학금 신청 사유를 한국어 2~3문장으로 정리하고, '
+      '그 한국어를 다시 영어로 번역해 JSON {korean, backTranslation}으로만 답해. '
+      '학생이 말하지 않은 사실은 쓰지 마.\n'
+      '학생 발화($fromName): $text',
+      maxOutputTokens: 400,
+    );
+    return ReasonDraft.fromJson(_decodeObject(answer));
+  }
+
+  /// AI 답에서 JSON 객체 하나를 꺼낸다. 실패하면 FormatException → 화면에서 오류 문구 + [다시 시도]
+  Map<String, dynamic> _decodeObject(String answer) {
     // [강의 밖] 모델이 ```json 코드 블록으로 감싸는 경우가 있어 앞뒤 ``` 표시만 지운다
     var text = answer.trim();
     if (text.startsWith('```')) {
       text = text.replaceFirst(RegExp(r'^```[a-zA-Z]*'), '');
       if (text.endsWith('```')) text = text.substring(0, text.length - 3);
     }
-    // 5장 jsonDecode: 실패하면 FormatException → 화면에서 오류 문구 + [다시 시도]
+    // 5장 jsonDecode
     final data = jsonDecode(text.trim());
-    if (data is! Map<String, dynamic>) throw const FormatException('summary is not an object');
-    return CallSummary.fromJson(data);
+    if (data is! Map<String, dynamic>) throw const FormatException('answer is not an object');
+    return data;
   }
 }

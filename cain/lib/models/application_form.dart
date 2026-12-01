@@ -69,3 +69,19 @@ class FormStep {
 
   const FormStep({required this.index, required this.done});
 }
+
+/// 장면 06: 신청 사유 정리본 (한국어 정리 + 영어 역번역)
+class ReasonDraft {
+  final String korean; // 신청서에 들어갈 문장
+  final String backTranslation; // 학생이 뜻을 확인하는 영어 역번역
+
+  const ReasonDraft({required this.korean, required this.backTranslation});
+
+  // 2주차 factory fromJson
+  factory ReasonDraft.fromJson(Map<String, dynamic> json) {
+    return ReasonDraft(
+      korean: json['korean'] as String? ?? '',
+      backTranslation: json['backTranslation'] as String? ?? '',
+    );
+  }
+}

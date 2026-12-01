@@ -83,22 +83,22 @@ class DemoFormRepository implements FormRepository {
     if (speaker == 'student') {
       // 학년은 학생이 자기 정보를 말할 때 채운다 (프로필 값이 있어도 통화 값으로 한 번 갱신)
       if (!filledByCall('grade') &&
-          (_hasWord(text, 'second-year') || _hasWord(text, 'sophomore') || text.contains('학년'))) {
+          (_hasWord(text, 'second-year') || _hasWord(text, 'sophomore') || _hasKo(text, '학년'))) {
         fill('grade', '2학년');
       }
     } else {
-      if (!filledByCall('eligibility') && text.contains('신청 대상')) {
+      if (!filledByCall('eligibility') && _hasKo(text, '신청 대상')) {
         fill('eligibility', '신청 대상 (최종 선발은 서류 심사 후 결정)');
       }
 
       final existingDocs = current?.fields['documents'];
       var docs = existingDocs != null && existingDocs.source == 'call' ? existingDocs.value : null;
       var docsChanged = false;
-      if (docs == null && (text.contains('재학증명서') || text.contains('성적증명서'))) {
+      if (docs == null && (_hasKo(text, '재학증명서') || _hasKo(text, '성적증명서'))) {
         docs = _documentsValue;
         docsChanged = true;
       }
-      if (text.contains('영문')) {
+      if (_hasKo(text, '영문')) {
         docs ??= _documentsValue;
         if (!docs.contains(_englishOk)) {
           docs = '$docs $_englishOk'; // 한 번만 추가
@@ -107,10 +107,10 @@ class DemoFormRepository implements FormRepository {
       }
       if (docsChanged && docs != null) fill('documents', docs);
 
-      if (!filledByCall('deadline') && (text.contains('12월') || text.contains('마감'))) {
+      if (!filledByCall('deadline') && (_hasKo(text, '12월') || _hasKo(text, '마감'))) {
         fill('deadline', '12/11 17:00');
       }
-      if (!filledByCall('submitMethod') && text.contains('이메일')) {
+      if (!filledByCall('submitMethod') && _hasKo(text, '이메일')) {
         fill('submitMethod', '공지에 적힌 이메일');
       }
     }
@@ -119,6 +119,10 @@ class DemoFormRepository implements FormRepository {
     // 10장 30쪽: update({'fields.deadline': {...}}) — 점 표기로 칸 하나만 바꾼다
     await _service.updateForm(callId, updates);
   }
+
+  // 한국어는 음성 인식이 띄어쓰기를 다르게 적어도("신청대상", "12 월") 걸리도록 양쪽 공백을 지우고 비교
+  bool _hasKo(String text, String keyword) =>
+      text.replaceAll(RegExp(r'\s+'), '').contains(keyword.replaceAll(RegExp(r'\s+'), ''));
 
   // [강의 밖] 영어는 RegExp 단어 경계로 비교 (P2 Demo 번역과 같은 방식)
   bool _hasWord(String text, String word) =>
@@ -130,6 +134,20 @@ class DemoFormRepository implements FormRepository {
         .formSnapshots(callId)
         .where((snap) => snap.exists)
         .map((snap) => ApplicationForm.fromJson(snap.data()!));
+  }
+
+  @override
+  Future<void> saveStudentAnswers(String callId, Map<String, String> values) async {
+    final updates = <String, dynamic>{'status': 'drafted'};
+    values.forEach((key, value) {
+      updates['fields.$key'] = FormFieldValue(
+        label: _labels[key] ?? key,
+        value: value,
+        source: 'student',
+      ).toJson();
+    });
+    // 10장 30쪽: update() 한 번으로 칸들과 status를 함께 바꾼다
+    await _service.updateForm(callId, updates);
   }
 
   /// [강의 밖] async* + yield: Future.delayed로 한 단계씩 진행 상황을 흘려보낸다

@@ -556,6 +556,50 @@ class AppStrings {
     zh: '无法加载申请表信息，请检查网络连接。',
     bn: 'আবেদনপত্রের তথ্য লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
+  // 장면 06: 부족한 정보(신청 사유) 받기 (P8). reasonQuestion의 en은 학생에게 재생하는 질문 음성
+  String get reasonQuestion => _t(
+    ko: '이 장학금에 신청하는 이유를 말씀해 주세요.',
+    en: 'Please tell us why you are applying for this scholarship.',
+    zh: '请告诉我们您申请这项奖学金的理由。',
+    bn: 'আপনি কেন এই বৃত্তির জন্য আবেদন করছেন তা আমাদের বলুন।',
+  );
+  String get askingNow => _t(ko: '질문 재생 중', en: 'Playing the question', zh: '正在播放问题', bn: 'প্রশ্ন চলছে');
+  String get polishingNow => _t(ko: '정리 중', en: 'Organizing', zh: '正在整理', bn: 'সাজানো হচ্ছে');
+  String get koreanDraftLabel => _t(
+    ko: '한국어 정리본 (신청서에 들어갈 문장)',
+    en: 'Korean version (goes into the form)',
+    zh: '韩语整理稿（将填入申请表）',
+    bn: 'কোরিয়ান সংস্করণ (আবেদনপত্রে যাবে)',
+  );
+  String get backTranslationLabel => _t(
+    ko: '영어 역번역 (뜻 확인용)',
+    en: 'English back-translation (check the meaning)',
+    zh: '英语回译（确认意思）',
+    bn: 'ইংরেজি পুনঃঅনুবাদ (অর্থ যাচাই করুন)',
+  );
+  String get confirmCorrect => _t(ko: '맞아요', en: "That's right", zh: '没错', bn: 'ঠিক আছে');
+  String get speakAgain => _t(ko: '다시 말하기', en: 'Say it again', zh: '重新说', bn: 'আবার বলুন');
+  String get reasonPolishFailed => _t(
+    ko: '신청 사유를 정리하지 못했어요. 다시 시도해 주세요.',
+    en: 'Could not organize your reason. Please try again.',
+    zh: '无法整理申请理由，请重试。',
+    bn: 'আপনার কারণ সাজানো যায়নি। আবার চেষ্টা করুন।',
+  );
+  String get answersSaveFailed => _t(
+    ko: '신청서에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not save to the application. Please check your internet connection.',
+    zh: '无法保存到申请表，请检查网络连接。',
+    bn: 'আবেদনপত্রে সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  );
+  String get extraInfoTitle => _t(ko: '추가 정보 입력 (선택)', en: 'Additional information (optional)', zh: '补充信息（可选）', bn: 'অতিরিক্ত তথ্য (ঐচ্ছিক)');
+  String extraInfoTooLong(int max) => _t(
+    ko: '$max자 이내로 입력해 주세요.',
+    en: 'Please keep it within $max characters.',
+    zh: '请控制在$max字以内。',
+    bn: 'অনুগ্রহ করে $max অক্ষরের মধ্যে লিখুন।',
+  );
+  String get draftCompleted => _t(ko: '신청서 초안이 완성됐어요', en: 'Your application draft is ready', zh: '申请表草稿已完成', bn: 'আপনার আবেদনপত্রের খসড়া তৈরি');
+  String get nextFormReview => _t(ko: '다음: 신청서 검토', en: 'Next: Review the form', zh: '下一步：检查申请表', bn: 'পরবর্তী: আবেদনপত্র যাচাই');
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
     en: 'Could not end the call. Please try again.',
