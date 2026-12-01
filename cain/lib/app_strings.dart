@@ -409,6 +409,101 @@ class AppStrings {
     bn: 'দপ্তরের তালিকা লোড করা যায়নি।',
   );
 
+  // 장면 01: 장학금 문의 (P4)
+  String get scholarshipInquiry => _t(ko: '장학금 문의 (통역 통화)', en: 'Scholarship inquiry (interpreted call)', zh: '奖学金咨询（翻译通话）', bn: 'বৃত্তি জিজ্ঞাসা (দোভাষী কল)');
+  String get scholarshipInquiryDesc => _t(
+    ko: '공지 링크로 담당 부서를 찾고\nAI 통역으로 전화해요',
+    en: 'Find the office from the notice link\nand call with AI interpretation',
+    zh: '通过公告链接找到负责部门\n并使用AI翻译通话',
+    bn: 'নোটিশ লিঙ্ক থেকে দপ্তর খুঁজুন\nএবং AI দোভাষী দিয়ে কল করুন',
+  );
+  String get inquiryTitle => _t(ko: '장학금 문의', en: 'Scholarship inquiry', zh: '奖学金咨询', bn: 'বৃত্তি জিজ্ঞাসা');
+  String get noticeUrlLabel => _t(ko: '공지 링크', en: 'Notice link', zh: '公告链接', bn: 'নোটিশ লিঙ্ক');
+  String get noticeUrlHint => _t(
+    ko: '비워 두면 데모 공지를 사용해요',
+    en: 'Leave empty to use the demo notice',
+    zh: '留空则使用演示公告',
+    bn: 'খালি রাখলে ডেমো নোটিশ ব্যবহার হবে',
+  );
+  String get requestLabel => _t(ko: '요청 내용', en: 'Your request', zh: '请求内容', bn: 'আপনার অনুরোধ');
+  String get requestHint => _t(
+    ko: '예: 이 장학금에 신청할 수 있는지 묻고 싶어요',
+    en: 'e.g. I want to ask if I can apply for this scholarship',
+    zh: '例如：我想咨询能否申请这项奖学金',
+    bn: 'যেমন: আমি জানতে চাই এই বৃত্তিতে আবেদন করতে পারি কিনা',
+  );
+  String requestTooLong(int max) => _t(
+    ko: '요청 내용은 $max자 이내로 입력해 주세요.',
+    en: 'Please keep your request within $max characters.',
+    zh: '请求内容请控制在$max字以内。',
+    bn: 'অনুগ্রহ করে অনুরোধটি $max অক্ষরের মধ্যে লিখুন।',
+  );
+  String get findDepartment => _t(ko: '담당 부서 찾기', en: 'Find the office', zh: '查找负责部门', bn: 'দপ্তর খুঁজুন');
+  String get scholarshipLabel => _t(ko: '장학금', en: 'Scholarship', zh: '奖学金', bn: 'বৃত্তি');
+  String get departmentLabel => _t(ko: '담당 부서', en: 'Office', zh: '负责部门', bn: 'দপ্তর');
+  String get deadlineLabel => _t(ko: '마감', en: 'Deadline', zh: '截止', bn: 'শেষ সময়');
+  String get contactSourceLabel => _t(ko: '연락처 출처', en: 'Contact source', zh: '联系方式来源', bn: 'যোগাযোগের উৎস');
+  String get interpretLanguage => _t(ko: '통역 언어', en: 'Interpretation', zh: '翻译语言', bn: 'দোভাষী ভাষা');
+  String get languagePair => 'English ↔ 한국어';
+  String get startInterpretCall => _t(ko: '통역 통화 시작', en: 'Start interpreted call', zh: '开始翻译通话', bn: 'দোভাষী কল শুরু করুন');
+  String get scholarshipNotFound => _t(
+    ko: '장학금 정보를 찾지 못했어요.',
+    en: 'Could not find the scholarship information.',
+    zh: '未找到奖学金信息。',
+    bn: 'বৃত্তির তথ্য পাওয়া যায়নি।',
+  );
+  String get callStartFailed => _t(
+    ko: '통화를 시작하지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not start the call. Please check your internet connection.',
+    zh: '无法开始通话，请检查网络连接。',
+    bn: 'কল শুরু করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  );
+
+  // 장면 02: 담당자 대기·받기 (P4)
+  String get staffWaitingTitle => _t(ko: '통화 요청 대기', en: 'Waiting for calls', zh: '等待通话请求', bn: 'কলের অপেক্ষা');
+  String get waitingForCalls => _t(
+    ko: '학생의 통화 요청을 기다리고 있어요',
+    en: 'Waiting for call requests from students',
+    zh: '正在等待学生的通话请求',
+    bn: 'শিক্ষার্থীদের কল অনুরোধের অপেক্ষা করছি',
+  );
+  String get incomingCallTitle => _t(ko: '📞 학생 통역 통화 요청', en: '📞 Interpreted call request', zh: '📞 学生翻译通话请求', bn: '📞 শিক্ষার্থীর দোভাষী কল অনুরোধ');
+  String get acceptCall => _t(ko: '받기', en: 'Accept', zh: '接听', bn: 'গ্রহণ করুন');
+  String get acceptFailed => _t(
+    ko: '통화를 받지 못했어요. 다시 시도해 주세요.',
+    en: 'Could not accept the call. Please try again.',
+    zh: '无法接听通话，请重试。',
+    bn: 'কল গ্রহণ করা যায়নি। আবার চেষ্টা করুন।',
+  );
+  String get incomingLoadFailed => _t(
+    ko: '통화 요청을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not load call requests. Please check your internet connection.',
+    zh: '无法加载通话请求，请检查网络连接。',
+    bn: 'কল অনুরোধ লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  );
+
+  // 통화 화면 (P4: 연결·시간·종료)
+  String get callConnecting => _t(ko: '연결 중', en: 'Connecting', zh: '正在连接', bn: 'সংযোগ হচ্ছে');
+  String get callTalking => _t(ko: '통화 중', en: 'In call', zh: '通话中', bn: 'কলে আছেন');
+  String get callEnded => _t(ko: '통화가 종료되었어요', en: 'The call has ended', zh: '通话已结束', bn: 'কল শেষ হয়েছে');
+  String get introPlaying => _t(ko: '안내 음성 재생 중', en: 'Playing the guide message', zh: '正在播放提示语音', bn: 'নির্দেশনা বার্তা চলছে');
+  String get mute => _t(ko: '음소거', en: 'Mute', zh: '静音', bn: 'মিউট');
+  String get mutedNow => _t(ko: '음소거 중', en: 'Muted', zh: '已静音', bn: 'মিউট করা আছে');
+  String get endCall => _t(ko: '종료', en: 'End', zh: '结束', bn: 'শেষ করুন');
+  String get leaveCall => _t(ko: '나가기', en: 'Leave', zh: '离开', bn: 'বের হন');
+  String get callLoadFailed => _t(
+    ko: '통화 상태를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not load the call status. Please check your internet connection.',
+    zh: '无法加载通话状态，请检查网络连接。',
+    bn: 'কলের অবস্থা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  );
+  String get callEndFailed => _t(
+    ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
+    en: 'Could not end the call. Please try again.',
+    zh: '无法结束通话，请重试。',
+    bn: 'কল শেষ করা যায়নি। আবার চেষ্টা করুন।',
+  );
+
   String _t({required String ko, required String en, required String zh, required String bn}) {
     switch (locale) {
       case 'ko': return ko;

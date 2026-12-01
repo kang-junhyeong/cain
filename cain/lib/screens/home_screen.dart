@@ -9,6 +9,7 @@ import '../repositories/service_repository.dart';
 import '../widgets/service_card.dart';
 import 'assistant_screen.dart';
 import 'interpret_test_screen.dart'; // TEMP(P2): P5에서 삭제
+import 'scholarship_inquiry_screen.dart';
 import 'service_detail_screen.dart';
 import 'service_list_screen.dart';
 import '../viewmodels/home_view_model.dart';
@@ -283,8 +284,16 @@ class _HomeTab extends StatelessWidget {
 
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: _AiAssistantCard(strings: strings),
+            ),
+          ),
+
+          // 장면 01: 장학금 문의(통역 통화) 진입 카드 (AI 질문 카드와 같은 모양)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              child: _ScholarshipCallCard(strings: strings),
             ),
           ),
         ],
@@ -375,6 +384,61 @@ class _AiAssistantCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     strings.aiAssistantDesc,
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppTheme.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScholarshipCallCard extends StatelessWidget {
+  final AppStrings strings;
+
+  const _ScholarshipCallCard({required this.strings});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ScholarshipInquiryScreen()),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.divider),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.support_agent, color: AppTheme.primary, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    strings.scholarshipInquiry,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    strings.scholarshipInquiryDesc,
                     style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.4),
                   ),
                 ],

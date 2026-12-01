@@ -27,4 +27,47 @@ class CloudCallService {
   Future<void> setUserDoc(String uid, Map<String, dynamic> data) async {
     await _db.collection('users').doc(uid).set(data);
   }
+
+  // ───────── 통화방 calls (기획서 1-5) ─────────
+
+  // 10장 30쪽: add()로 새 문서, 자동 id를 돌려준다
+  Future<String> addCall(Map<String, dynamic> data) async {
+    final ref = await _db.collection('calls').add({
+      ...data,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return ref.id;
+  }
+
+  // 10장 30쪽: update()로 일부 필드만 바꾼다
+  Future<void> updateCall(String callId, Map<String, dynamic> data) async {
+    await _db.collection('calls').doc(callId).update(data);
+  }
+
+  // 10장 32쪽: snapshots()로 문서 하나를 계속 받는다
+  Stream<DocumentSnapshot<Map<String, dynamic>>> callSnapshots(String callId) {
+    return _db.collection('calls').doc(callId).snapshots();
+  }
+
+  // 10장 32쪽: where + snapshots로 실시간 목록 (같다 조건 2개라 복합 색인 불필요)
+  Stream<QuerySnapshot<Map<String, dynamic>>> incomingSnapshots(String departmentId) {
+    return _db
+        .collection('calls')
+        .where('staffDepartmentId', isEqualTo: departmentId)
+        .where('status', isEqualTo: 'calling')
+        .snapshots();
+  }
+
+  // 10장 30쪽: 하위 컬렉션 messages에 add()
+  Future<void> addMessage(String callId, Map<String, dynamic> data) async {
+    await _db.collection('calls').doc(callId).collection('messages').add({
+      ...data,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // 10장 27·32쪽: orderBy 필드 1개는 자동 색인으로 충분
+  Stream<QuerySnapshot<Map<String, dynamic>>> messageSnapshots(String callId) {
+    return _db.collection('calls').doc(callId).collection('messages').orderBy('createdAt').snapshots();
+  }
 }

@@ -8,19 +8,24 @@ import 'repositories/api_chat_repository.dart';
 import 'repositories/api_translation_repository.dart';
 import 'repositories/api_voice_repository.dart';
 import 'repositories/building_repository.dart';
+import 'repositories/call_repository.dart';
 import 'repositories/chat_repository.dart';
 import 'repositories/contact_repository.dart';
 import 'repositories/demo_chat_repository.dart';
+import 'repositories/demo_scholarship_repository.dart';
 import 'repositories/demo_translation_repository.dart';
+import 'repositories/firebase_call_repository.dart';
 import 'repositories/demo_voice_repository.dart';
 import 'repositories/local_service_repository.dart';
 import 'repositories/profile_repository.dart';
+import 'repositories/scholarship_repository.dart';
 import 'repositories/service_repository.dart';
 import 'repositories/translation_repository.dart';
 import 'repositories/voice_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/language_select_screen.dart';
 import 'screens/role_select_screen.dart';
+import 'screens/staff_waiting_screen.dart';
 import 'services/ai_text_service.dart';
 import 'services/chat_api_service.dart';
 import 'services/cloud_call_service.dart';
@@ -38,7 +43,11 @@ Future<void> main() async {
   final ChatRepository chatRepository = apiBase.isEmpty
       ? DemoChatRepository(serviceRepository: serviceRepository)
       : ApiChatRepository(service: ChatApiService(baseUrl: apiBase));
-  final profileRepository = ProfileRepository(service: CloudCallService());
+  final cloudCallService = CloudCallService();
+  final profileRepository = ProfileRepository(service: cloudCallService);
+  // 기획서 1-2: CallRepository는 Demo 없이 Firestore 구현만, ScholarshipRepository는 Demo만
+  final CallRepository callRepository = FirebaseCallRepository(service: cloudCallService);
+  final ScholarshipRepository scholarshipRepository = DemoScholarshipRepository();
 
   // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
   const openAiKey = String.fromEnvironment('OPENAI_API_KEY');
@@ -60,6 +69,8 @@ Future<void> main() async {
         Provider<TranslationRepository>.value(value: translationRepository),
         Provider<VoiceRepository>.value(value: voiceRepository),
         Provider<ProfileRepository>.value(value: profileRepository),
+        Provider<CallRepository>.value(value: callRepository),
+        Provider<ScholarshipRepository>.value(value: scholarshipRepository),
         // 시작 화면이 처음 읽을 때 만들어진다(언어 선택 뒤). 그때의 언어로 오류 문구를 만든다.
         ChangeNotifierProvider(
           create: (context) => ProfileViewModel(repository: context.read<ProfileRepository>())
@@ -112,8 +123,13 @@ class _StartScreen extends StatelessWidget {
         onRetry: () => profileVm.load(localeProvider.locale),
       );
     }
-    // 담당자 모드 홈 분기는 P4에서 추가한다.
-    return profileVm.profile == null ? const RoleSelectScreen() : const HomeScreen();
+    final profile = profileVm.profile;
+    if (profile == null) return const RoleSelectScreen();
+    // 담당자는 통화 요청 대기 화면을 홈으로 쓴다 (화면 이동이 아닌 상태 분기)
+    if (profile.role == 'staff' && profile.departmentId != null) {
+      return StaffWaitingScreen(departmentId: profile.departmentId!);
+    }
+    return const HomeScreen();
   }
 }
 

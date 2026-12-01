@@ -3,9 +3,9 @@
     "id": "contact_student_support",
     "department": { "ko": "학생지원팀", "en": "Student Support Team", "zh": "学生支持组", "bn": "শিক্ষার্থী সহায়তা দল" },
     "duty": { "ko": "증명서 발급, 학생 서비스 전반", "en": "Certificate issuance, general student services", "zh": "证书申请、学生服务总体", "bn": "সার্টিফিকেট ইস্যু, সাধারণ ছাত্র সেবা" },
-    "phone": "TODO: 실제 번호 입력",
+    "phone": "041-000-0000 (시연용)",
     "buildingId": "student_union",
-    "officialUrl": null
+    "officialUrl": "https://www.koreatech.ac.kr"
   },
   {
     "id": "contact_academic_affairs",
