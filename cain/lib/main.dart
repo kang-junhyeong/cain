@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_theme.dart';
 import 'repositories/api_chat_repository.dart';
+import 'repositories/api_translation_repository.dart';
 import 'repositories/building_repository.dart';
 import 'repositories/chat_repository.dart';
 import 'repositories/contact_repository.dart';
 import 'repositories/demo_chat_repository.dart';
+import 'repositories/demo_translation_repository.dart';
 import 'repositories/local_service_repository.dart';
 import 'repositories/service_repository.dart';
+import 'repositories/translation_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/language_select_screen.dart';
+import 'services/ai_text_service.dart';
 import 'services/chat_api_service.dart';
 import 'viewmodels/locale_provider.dart';
 
@@ -22,6 +26,12 @@ void main() {
       ? DemoChatRepository(serviceRepository: serviceRepository)
       : ApiChatRepository(service: ChatApiService(baseUrl: apiBase));
 
+  // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
+  const openAiKey = String.fromEnvironment('OPENAI_API_KEY');
+  final TranslationRepository translationRepository = openAiKey.isEmpty
+      ? const DemoTranslationRepository()
+      : ApiTranslationRepository(AiTextService());
+
   runApp(
     MultiProvider(
       providers: [
@@ -30,6 +40,7 @@ void main() {
         Provider<ContactRepository>.value(value: ContactRepository()),
         Provider<BuildingRepository>.value(value: BuildingRepository()),
         Provider<ChatRepository>.value(value: chatRepository),
+        Provider<TranslationRepository>.value(value: translationRepository),
       ],
       child: const CainApp(),
     ),

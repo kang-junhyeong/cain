@@ -301,6 +301,31 @@ class AppStrings {
     bn: 'বড় করে দেখতে ফ্লোর প্ল্যানে চাপুন।',
   );
 
+  // 장학금 통역 통화: 듣기·침묵 감지·번역 (P2)
+  String get interpretTest => _t(ko: '통역 시험', en: 'Interpret test', zh: '口译测试', bn: 'অনুবাদ পরীক্ষা');
+  String get speakerStudent => _t(ko: '학생 EN', en: 'Student EN', zh: '学生 EN', bn: 'শিক্ষার্থী EN');
+  String get speakerStaff => _t(ko: '담당자 KO', en: 'Staff KO', zh: '负责人 KO', bn: 'কর্মকর্তা KO');
+  String get tapToSpeak => _t(ko: '🎤 버튼을 누르고 말해 주세요', en: 'Tap 🎤 and speak', zh: '请点击 🎤 后说话', bn: '🎤 চাপুন এবং কথা বলুন');
+  String get listeningNow => _t(ko: '듣는 중', en: 'Listening', zh: '正在聆听', bn: 'শুনছি');
+  String get translatingNow => _t(ko: '번역 중', en: 'Translating', zh: '正在翻译', bn: 'অনুবাদ হচ্ছে');
+  String get translateDone => _t(ko: '완료', en: 'Done', zh: '完成', bn: 'সম্পন্ন');
+  String get recognizedText => _t(ko: '인식 중인 문장', en: 'Recognizing', zh: '正在识别', bn: 'শনাক্ত হচ্ছে');
+  String get originalText => _t(ko: '원문', en: 'Original', zh: '原文', bn: 'মূল লেখা');
+  String get translatedText => _t(ko: '번역', en: 'Translation', zh: '译文', bn: 'অনুবাদ');
+  String get pleaseSayAgain => _t(ko: '다시 말해 주세요', en: 'Please say it again', zh: '请再说一遍', bn: 'অনুগ্রহ করে আবার বলুন');
+  String get translateFailed => _t(
+    ko: '번역에 실패했어요. 다시 말해 주세요.',
+    en: 'Translation failed. Please say it again.',
+    zh: '翻译失败，请再说一遍。',
+    bn: 'অনুবাদ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার বলুন।',
+  );
+  String get speechUnavailable => _t(
+    ko: '음성 인식을 사용할 수 없어요. 마이크 권한을 확인해 주세요.',
+    en: 'Speech recognition is unavailable. Please check the microphone permission.',
+    zh: '无法使用语音识别，请检查麦克风权限。',
+    bn: 'ভয়েস শনাক্তকরণ ব্যবহার করা যাচ্ছে না। মাইক্রোফোনের অনুমতি দেখুন।',
+  );
+
   String _t({required String ko, required String en, required String zh, required String bn}) {
     switch (locale) {
       case 'ko': return ko;

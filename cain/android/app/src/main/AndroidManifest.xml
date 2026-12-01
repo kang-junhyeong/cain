@@ -4,6 +4,8 @@
     <!-- 현재 위치 표시 (단계 안내 지도) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- 9장 25쪽: 음성 인식 마이크 권한 (장학금 통역 통화) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Cain"
         android:name="${applicationName}"
@@ -49,6 +51,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- 9장 25쪽: 기기의 음성 인식 서비스 조회 (Android 11+ 패키지 공개 범위) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

@@ -19,6 +19,7 @@ dependencies:
   # 단계 안내 지도·도보 경로 (재학증명서 1단계)
   google_maps_flutter: ^2.19.0
   geolocator: ^14.1.2
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:
