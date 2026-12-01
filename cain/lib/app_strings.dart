@@ -501,6 +501,21 @@ class AppStrings {
     zh: '无法切换发言顺序，请检查网络连接。',
     bn: 'পালা বদলানো যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
+  // 장면 04 끝: 통화 요약 (P6)
+  String get callSummaryTitle => _t(ko: '통화 요약', en: 'Call summary', zh: '通话摘要', bn: 'কলের সারাংশ');
+  String get summaryEligibility => _t(ko: '신청 대상', en: 'Eligibility', zh: '申请资格', bn: 'যোগ্যতা');
+  String get summaryDocuments => _t(ko: '준비 서류', en: 'Required documents', zh: '所需材料', bn: 'প্রয়োজনীয় কাগজপত্র');
+  String get summaryFormLocation => _t(ko: '신청서 위치', en: 'Where to get the form', zh: '申请表获取位置', bn: 'আবেদনপত্র কোথায় পাবেন');
+  String get summarySubmitMethod => _t(ko: '제출 방법', en: 'How to submit', zh: '提交方式', bn: 'জমা দেওয়ার পদ্ধতি');
+  String get summaryDeadline => _t(ko: '마감', en: 'Deadline', zh: '截止时间', bn: 'শেষ সময়');
+  String get writeApplication => _t(ko: '신청서 작성하기', en: 'Write the application', zh: '填写申请表', bn: 'আবেদনপত্র লিখুন');
+  String get viewSummary => _t(ko: '요약 보기', en: 'View summary', zh: '查看摘要', bn: 'সারাংশ দেখুন');
+  String get summaryFailed => _t(
+    ko: '요약을 만들지 못했어요. 다시 시도해 주세요.',
+    en: 'Could not create the summary. Please try again.',
+    zh: '无法生成摘要，请重试。',
+    bn: 'সারাংশ তৈরি করা যায়নি। আবার চেষ্টা করুন।',
+  );
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
     en: 'Could not end the call. Please try again.',

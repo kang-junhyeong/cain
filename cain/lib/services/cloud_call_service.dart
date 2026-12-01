@@ -66,6 +66,11 @@ class CloudCallService {
     });
   }
 
+  // 10장 32쪽: Future로 한 번 받기 (요약용 대화 전체)
+  Future<QuerySnapshot<Map<String, dynamic>>> getMessages(String callId) {
+    return _db.collection('calls').doc(callId).collection('messages').orderBy('createdAt').get();
+  }
+
   // 10장 27·32쪽: orderBy 필드 1개는 자동 색인으로 충분
   Stream<QuerySnapshot<Map<String, dynamic>>> messageSnapshots(String callId) {
     return _db.collection('calls').doc(callId).collection('messages').orderBy('createdAt').snapshots();

@@ -76,6 +76,12 @@ class FirebaseCallRepository implements CallRepository {
   }
 
   @override
+  Future<List<CallMessage>> getMessages(String callId) async {
+    final query = await _service.getMessages(callId);
+    return query.docs.map((d) => CallMessage.fromDoc(d.id, d.data())).toList();
+  }
+
+  @override
   Stream<List<CallMessage>> watchMessages(String callId) {
     return _service
         .messageSnapshots(callId)

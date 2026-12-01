@@ -32,4 +32,7 @@ abstract class CallRepository {
   });
 
   Stream<List<CallMessage>> watchMessages(String callId);
+
+  /// 대화 전체를 한 번 읽는다 (통화 요약용)
+  Future<List<CallMessage>> getMessages(String callId);
 }

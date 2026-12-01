@@ -8,6 +8,7 @@ import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/call_view_model.dart';
 import '../viewmodels/locale_provider.dart';
+import 'call_summary_screen.dart';
 
 /// 장면 02~04 통화 화면: 연결 → 차례대로 듣기·번역·재생 → 종료
 class CallScreen extends StatelessWidget {
@@ -33,8 +34,58 @@ class CallScreen extends StatelessWidget {
   }
 }
 
-class _CallBody extends StatelessWidget {
+class _CallBody extends StatefulWidget {
   const _CallBody();
+
+  @override
+  State<_CallBody> createState() => _CallBodyState();
+}
+
+class _CallBodyState extends State<_CallBody> {
+  late final CallViewModel _vm;
+  bool _handledEnd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // [강의 밖] 7장 ChangeNotifier.addListener: 종료 순간에 한 번만 화면 이동을 하기 위해
+    // (ViewModel은 Navigator를 쓸 수 없으므로 화면이 상태 변화를 듣고 이동한다)
+    _vm = context.read<CallViewModel>();
+    _vm.addListener(_onVmChanged);
+  }
+
+  @override
+  void dispose() {
+    _vm.removeListener(_onVmChanged);
+    super.dispose();
+  }
+
+  void _onVmChanged() {
+    if (_handledEnd || _vm.state != CallState.ended) return;
+    _handledEnd = true;
+    if (_vm.role == 'student') {
+      _openSummary();
+    } else {
+      _returnToWaiting();
+    }
+  }
+
+  /// 학생: 요약 화면. 'home'이면 위로 전달 (기존 S11 방식)
+  Future<void> _openSummary() async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => CallSummaryScreen(callId: _vm.callId)),
+    );
+    if (!mounted) return;
+    if (result == 'home') Navigator.pop(context, 'home');
+  }
+
+  /// 담당자: "통화가 종료되었어요" 표시 후 2초 뒤 대기 화면으로
+  Future<void> _returnToWaiting() async {
+    await Future.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
 
   String _duration(int seconds) {
     final m = (seconds ~/ 60).toString().padLeft(2, '0');
@@ -138,10 +189,10 @@ class _CallBody extends StatelessWidget {
               child: ended
                   ? SizedBox(
                       width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(strings.leaveCall),
-                      ),
+                      // 학생은 요약 화면에서 뒤로 돌아온 경우 다시 요약을 볼 수 있게
+                      child: vm.role == 'student'
+                          ? FilledButton(onPressed: _openSummary, child: Text(strings.viewSummary))
+                          : FilledButton(onPressed: () => Navigator.pop(context), child: Text(strings.leaveCall)),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,

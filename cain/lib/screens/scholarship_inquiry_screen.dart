@@ -60,11 +60,13 @@ class _InquiryBodyState extends State<_InquiryBody> {
     final locale = context.read<LocaleProvider>().locale;
     final callId = await context.read<ScholarshipInquiryViewModel>().startCall(locale);
     if (!mounted || callId == null) return; // await 뒤 mounted 확인
-    // 4주차: Navigator.push(MaterialPageRoute) + 생성자 전달
-    await Navigator.push(
+    // 4주차: Navigator.push(MaterialPageRoute) + 생성자 전달, pop 결과 'home'은 위로 전달
+    final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => CallScreen(callId: callId, role: 'student')),
     );
+    if (!mounted) return;
+    if (result == 'home') Navigator.pop(context, 'home');
   }
 
   Future<void> _openUrl(String url) async {

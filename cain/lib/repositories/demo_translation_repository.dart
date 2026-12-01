@@ -1,3 +1,5 @@
+import '../models/call_message.dart';
+import '../models/call_summary.dart';
 import 'translation_repository.dart';
 
 /// 키 없이 시험하는 Demo 구현: 시나리오 대사의 번역을 키워드로 돌려준다.
@@ -36,6 +38,44 @@ class DemoTranslationRepository implements TranslationRepository {
     }
     return '[DEMO] $text';
   }
+
+  /// Demo 요약: 시나리오 담당자 답변 그대로 (ko는 지시서 문장, en·zh·bn은 같은 뜻)
+  @override
+  Future<CallSummary> summarize(List<CallMessage> messages, {required String lang}) async {
+    await Future.delayed(const Duration(seconds: 1));
+    return _demoSummaries[lang] ?? _demoSummaries['en']!;
+  }
+
+  static const _demoSummaries = <String, CallSummary>{
+    'ko': CallSummary(
+      eligibility: '해당 재학 구분은 신청 대상이며, 최종 선발은 서류 심사 후 결정됩니다.',
+      documents: '신청서, 재학증명서(영문 가능), 성적증명서',
+      formLocation: '공지 첨부파일',
+      submitMethod: '공지에 적힌 이메일',
+      deadline: '12월 11일 오후 5시',
+    ),
+    'en': CallSummary(
+      eligibility: 'Your enrollment status is eligible; final selection is decided after document review.',
+      documents: 'Application form, certificate of enrollment (English accepted), transcript',
+      formLocation: 'Attachment in the notice',
+      submitMethod: 'The email address in the notice',
+      deadline: 'December 11, 5 p.m.',
+    ),
+    'zh': CallSummary(
+      eligibility: '您的在读类别符合申请条件，最终录取将在材料审核后决定。',
+      documents: '申请表、在读证明（可提交英文版）、成绩证明',
+      formLocation: '公告附件',
+      submitMethod: '公告中写明的电子邮箱',
+      deadline: '12月11日下午5点',
+    ),
+    'bn': CallSummary(
+      eligibility: 'আপনার ভর্তির ধরন আবেদনের যোগ্য; চূড়ান্ত নির্বাচন কাগজপত্র যাচাইয়ের পর হবে।',
+      documents: 'আবেদনপত্র, ভর্তির সনদ (ইংরেজি গ্রহণযোগ্য), ট্রান্সক্রিপ্ট',
+      formLocation: 'নোটিশের সংযুক্ত ফাইল',
+      submitMethod: 'নোটিশে দেওয়া ইমেইল ঠিকানা',
+      deadline: '১১ ডিসেম্বর, বিকেল ৫টা',
+    ),
+  };
 
   // [강의 밖] 영어는 RegExp 단어 경계(\b)로 비교, 대소문자 무시.
   // 이유: 포함 여부로 비교하면 "information"이 "form"에 걸려 감사 인사가 서류 질문으로 번역됨.

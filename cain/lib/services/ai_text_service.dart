@@ -17,7 +17,8 @@ class AiApiException implements Exception {
 /// 번역·요약·정리용 AI 텍스트 호출 (5장 askAi와 같은 모양)
 class AiTextService {
   // 5장 askAi: http.post → jsonDecode → output[0].content[0].text
-  Future<String> ask(String prompt) async {
+  // [강의 밖] maxOutputTokens 선택 인자: 요약 5항목은 300토큰이면 잘릴 수 있어 요약만 늘린다
+  Future<String> ask(String prompt, {int maxOutputTokens = 300}) async {
     final response = await http
         .post(
           Uri.parse('https://api.openai.com/v1/responses'),
@@ -29,7 +30,7 @@ class AiTextService {
             'model': 'gpt-6-luna', // 5장과 동일 (키 받은 뒤 확인)
             'reasoning': {'effort': 'none'}, // 5장과 동일: output[0]이 답변이 되게
             'input': prompt,
-            'max_output_tokens': 300,
+            'max_output_tokens': maxOutputTokens,
           }),
         )
         .timeout(const Duration(seconds: 20));
