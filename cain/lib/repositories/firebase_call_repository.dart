@@ -62,13 +62,13 @@ class FirebaseCallRepository implements CallRepository {
   }
 
   @override
-  Future<void> sendMessage(
+  Future<String> sendMessage(
     String callId, {
     required String speaker,
     required String original,
     required String translated,
   }) async {
-    await _service.addMessage(callId, {
+    return await _service.addMessage(callId, {
       'speaker': speaker,
       'original': original,
       'translated': translated,

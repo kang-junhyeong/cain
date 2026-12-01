@@ -516,6 +516,46 @@ class AppStrings {
     zh: '无法生成摘要，请重试。',
     bn: 'সারাংশ তৈরি করা যায়নি। আবার চেষ্টা করুন।',
   );
+  // 장면 05: 신청서 실시간 패널·AI 작업 (P7)
+  String get formPanelTitle => _t(
+    ko: '📝 장학금 신청서 작성 중 (AI 작업)',
+    en: '📝 Filling in the application (AI at work)',
+    zh: '📝 正在填写奖学金申请表（AI 处理中）',
+    bn: '📝 বৃত্তির আবেদনপত্র পূরণ হচ্ছে (AI কাজ করছে)',
+  );
+  String get formSourceProfile => _t(ko: '가입 정보', en: 'Profile', zh: '注册信息', bn: 'প্রোফাইল');
+  String get formSourceCall => _t(ko: '통화', en: 'Call', zh: '通话', bn: 'কল');
+  String get formSourceStudent => _t(ko: '학생 입력', en: 'Your input', zh: '学生输入', bn: 'আপনার তথ্য');
+  String get formEmpty => _t(ko: '비어 있음', en: 'Empty', zh: '未填写', bn: 'খালি');
+  String get fieldReason => _t(ko: '신청 사유', en: 'Reason', zh: '申请理由', bn: 'আবেদনের কারণ');
+  String formFieldLabel(String key) {
+    switch (key) {
+      case 'name': return fieldName;
+      case 'studentId': return fieldStudentId;
+      case 'department': return fieldMajor;
+      case 'grade': return fieldGrade;
+      case 'phone': return fieldPhone;
+      case 'email': return fieldEmail;
+      case 'eligibility': return summaryEligibility;
+      case 'documents': return summaryDocuments;
+      case 'deadline': return summaryDeadline;
+      case 'submitMethod': return summarySubmitMethod;
+      case 'reason': return fieldReason;
+      default: return key;
+    }
+  }
+  String get formWorkTitle => _t(ko: '신청서 작성 (AI 작업)', en: 'Application (AI at work)', zh: '填写申请表（AI 处理）', bn: 'আবেদনপত্র (AI কাজ)');
+  String get formStepOpenNotice => _t(ko: '장학금 공지 열기', en: 'Open the scholarship notice', zh: '打开奖学金公告', bn: 'বৃত্তির নোটিশ খোলা');
+  String get formStepFindAttachment => _t(ko: '신청서 첨부파일 찾기', en: 'Find the application attachment', zh: '查找申请表附件', bn: 'আবেদনপত্রের সংযুক্তি খোঁজা');
+  String get formStepDownload => _t(ko: '양식 다운로드·항목 확인', en: 'Download the form and check fields', zh: '下载表格并确认项目', bn: 'ফর্ম ডাউনলোড ও ঘর যাচাই');
+  String get openNotice => _t(ko: '원본 공지 보기', en: 'View original notice', zh: '查看原始公告', bn: 'মূল নোটিশ দেখুন');
+  String get nextReviewInfo => _t(ko: '다음: 정보 확인', en: 'Next: Review information', zh: '下一步：确认信息', bn: 'পরবর্তী: তথ্য যাচাই');
+  String get formLoadFailed => _t(
+    ko: '신청서 정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not load the application. Please check your internet connection.',
+    zh: '无法加载申请表信息，请检查网络连接。',
+    bn: 'আবেদনপত্রের তথ্য লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  );
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
     en: 'Could not end the call. Please try again.',

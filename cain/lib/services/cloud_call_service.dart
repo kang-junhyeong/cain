@@ -58,17 +58,45 @@ class CloudCallService {
         .snapshots();
   }
 
-  // 10장 30쪽: 하위 컬렉션 messages에 add()
-  Future<void> addMessage(String callId, Map<String, dynamic> data) async {
-    await _db.collection('calls').doc(callId).collection('messages').add({
+  // 10장 30쪽: 하위 컬렉션 messages에 add(), 자동 id를 돌려준다
+  Future<String> addMessage(String callId, Map<String, dynamic> data) async {
+    final ref = await _db.collection('calls').doc(callId).collection('messages').add({
       ...data,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    return ref.id;
   }
 
   // 10장 32쪽: Future로 한 번 받기 (요약용 대화 전체)
   Future<QuerySnapshot<Map<String, dynamic>>> getMessages(String callId) {
     return _db.collection('calls').doc(callId).collection('messages').orderBy('createdAt').get();
+  }
+
+  // ───────── 신청서 calls/{id}/form/current (기획서 1-5) ─────────
+
+  DocumentReference<Map<String, dynamic>> _formDoc(String callId) =>
+      _db.collection('calls').doc(callId).collection('form').doc('current');
+
+  // 10장 30쪽: set()
+  Future<void> setForm(String callId, Map<String, dynamic> data) async {
+    await _formDoc(callId).set(data);
+  }
+
+  // 10장 30쪽: update() — 'fields.xxx' 점 표기로 칸 하나만 바꾼다
+  Future<void> updateForm(String callId, Map<String, dynamic> data) async {
+    await _formDoc(callId).update(data);
+  }
+
+  // 10장 32쪽: Future로 한 번 받기. 문서가 없으면 null
+  Future<Map<String, dynamic>?> getForm(String callId) async {
+    final snapshot = await _formDoc(callId).get();
+    if (!snapshot.exists) return null;
+    return snapshot.data();
+  }
+
+  // 10장 32쪽: snapshots()로 계속 받기
+  Stream<DocumentSnapshot<Map<String, dynamic>>> formSnapshots(String callId) {
+    return _formDoc(callId).snapshots();
   }
 
   // 10장 27·32쪽: orderBy 필드 1개는 자동 색인으로 충분

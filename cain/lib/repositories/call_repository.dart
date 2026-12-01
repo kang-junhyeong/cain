@@ -24,7 +24,8 @@ abstract class CallRepository {
 
   Future<void> end(String callId);
 
-  Future<void> sendMessage(
+  /// 발화를 보내고 messageId를 돌려준다 (신청서 칸의 근거로 저장)
+  Future<String> sendMessage(
     String callId, {
     required String speaker,
     required String original,

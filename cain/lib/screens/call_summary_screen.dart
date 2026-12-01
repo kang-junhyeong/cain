@@ -6,6 +6,7 @@ import '../models/call_summary.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../viewmodels/locale_provider.dart';
+import 'form_work_screen.dart';
 
 /// 장면 04 끝: 통화 종료 후 대화 요약 5항목
 /// 결과: [홈으로] → pop(context, 'home') (기존 S11 방식과 같음)
@@ -116,8 +117,14 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // P7에서 FormWorkScreen을 연결한다. 이번 단계는 버튼만 두고 비활성
-                  FilledButton(onPressed: null, child: Text(strings.writeApplication)),
+                  // 장면 05: AI 신청서 작업 화면 (4주차 Navigator.push + 생성자 전달)
+                  FilledButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => FormWorkScreen(callId: widget.callId)),
+                    ),
+                    child: Text(strings.writeApplication),
+                  ),
                   const SizedBox(height: 8),
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context, 'home'),

@@ -4,10 +4,12 @@ import '../app_strings.dart';
 import '../app_theme.dart';
 import '../models/call_message.dart';
 import '../repositories/call_repository.dart';
+import '../repositories/form_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/call_view_model.dart';
 import '../viewmodels/locale_provider.dart';
+import '../widgets/form_live_panel.dart';
 import 'call_summary_screen.dart';
 
 /// 장면 02~04 통화 화면: 연결 → 차례대로 듣기·번역·재생 → 종료
@@ -25,6 +27,7 @@ class CallScreen extends StatelessWidget {
         callRepo: context.read<CallRepository>(),
         translation: context.read<TranslationRepository>(),
         voice: context.read<VoiceRepository>(),
+        formRepo: context.read<FormRepository>(),
         callId: callId,
         role: role,
         locale: context.read<LocaleProvider>().locale,
@@ -44,6 +47,7 @@ class _CallBody extends StatefulWidget {
 class _CallBodyState extends State<_CallBody> {
   late final CallViewModel _vm;
   bool _handledEnd = false;
+  bool _panelOpen = true; // 신청서 패널 접기·펼치기 (기본 펼침)
 
   @override
   void initState() {
@@ -182,6 +186,23 @@ class _CallBodyState extends State<_CallBody> {
                 ],
               ),
             ),
+
+            // 장면 05: 신청서 실시간 패널 (학생만)
+            if (vm.role == 'student')
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.35),
+                  child: SingleChildScrollView(
+                    child: FormLivePanel(
+                      form: vm.form,
+                      strings: strings,
+                      expanded: _panelOpen,
+                      onHeaderTap: () => setState(() => _panelOpen = !_panelOpen),
+                    ),
+                  ),
+                ),
+              ),
 
             // 음소거·종료
             Padding(

@@ -12,9 +12,11 @@ import 'repositories/call_repository.dart';
 import 'repositories/chat_repository.dart';
 import 'repositories/contact_repository.dart';
 import 'repositories/demo_chat_repository.dart';
+import 'repositories/demo_form_repository.dart';
 import 'repositories/demo_scholarship_repository.dart';
 import 'repositories/demo_translation_repository.dart';
 import 'repositories/firebase_call_repository.dart';
+import 'repositories/form_repository.dart';
 import 'repositories/demo_voice_repository.dart';
 import 'repositories/local_service_repository.dart';
 import 'repositories/profile_repository.dart';
@@ -48,6 +50,8 @@ Future<void> main() async {
   // 기획서 1-2: CallRepository는 Demo 없이 Firestore 구현만, ScholarshipRepository는 Demo만
   final CallRepository callRepository = FirebaseCallRepository(service: cloudCallService);
   final ScholarshipRepository scholarshipRepository = DemoScholarshipRepository();
+  // 실제 구현이 아직 없는 Repository는 Demo만 쓴다 (CLAUDE.md 구현 교체)
+  final FormRepository formRepository = DemoFormRepository(service: cloudCallService);
 
   // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
   const openAiKey = String.fromEnvironment('OPENAI_API_KEY');
@@ -71,6 +75,7 @@ Future<void> main() async {
         Provider<ProfileRepository>.value(value: profileRepository),
         Provider<CallRepository>.value(value: callRepository),
         Provider<ScholarshipRepository>.value(value: scholarshipRepository),
+        Provider<FormRepository>.value(value: formRepository),
         // 시작 화면이 처음 읽을 때 만들어진다(언어 선택 뒤). 그때의 언어로 오류 문구를 만든다.
         ChangeNotifierProvider(
           create: (context) => ProfileViewModel(repository: context.read<ProfileRepository>())

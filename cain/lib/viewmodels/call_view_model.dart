@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../app_strings.dart';
+import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_room.dart';
 import '../repositories/call_repository.dart';
+import '../repositories/form_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../services/speech_service.dart';
@@ -19,6 +21,7 @@ class CallViewModel extends ChangeNotifier {
   final CallRepository _callRepo;
   final TranslationRepository _translation;
   final VoiceRepository _voice;
+  final FormRepository _formRepo;
   final String callId;
   final String role; // 'student' | 'staff'
   final String _locale;
@@ -30,12 +33,14 @@ class CallViewModel extends ChangeNotifier {
     required CallRepository callRepo,
     required TranslationRepository translation,
     required VoiceRepository voice,
+    required FormRepository formRepo,
     required this.callId,
     required this.role,
     required String locale,
   })  : _callRepo = callRepo,
         _translation = translation,
         _voice = voice,
+        _formRepo = formRepo,
         _locale = locale;
 
   // [이전 개념 복습: 9장 27쪽 listen + onResult 콜백, 28쪽 최신 문장으로 교체]
@@ -58,6 +63,11 @@ class CallViewModel extends ChangeNotifier {
   Timer? _clock; // 통화 시간
   StreamSubscription<CallRoom>? _callSub;
   StreamSubscription<List<CallMessage>>? _msgSub;
+
+  // 장면 05 신청서 실시간 패널 (학생 폰만)
+  ApplicationForm? _form;
+  StreamSubscription<ApplicationForm>? _formSub;
+  final Set<String> _formProcessed = {}; // 같은 메시지를 두 번 처리하지 않게
 
   // 상대 메시지 수신·재생 (B 방식)
   bool _seeded = false;
@@ -82,6 +92,7 @@ class CallViewModel extends ChangeNotifier {
   bool get muted => _muted;
   bool get introPlaying => _introPlaying;
   bool get isEnding => _isEnding;
+  ApplicationForm? get form => _form;
 
   // 학생: 영어로 말함 → 한국어 / 담당자: 한국어로 말함 → 영어
   String get _myLang => role == 'student' ? 'en' : 'ko';
@@ -101,6 +112,16 @@ class CallViewModel extends ChangeNotifier {
       _onMessages,
       onError: (Object _) => _showError(_strings.callLoadFailed),
     );
+    if (role == 'student') {
+      _formSub = _formRepo.watchForm(callId).listen(
+        (form) {
+          if (_disposed) return;
+          _form = form;
+          notifyListeners();
+        },
+        onError: (Object _) {}, // 패널 실패는 통역 흐름을 막지 않는다
+      );
+    }
   }
 
   void _onRoom(CallRoom room) {
@@ -130,6 +151,7 @@ class CallViewModel extends ChangeNotifier {
     if (!_seeded) {
       // ★ 입장 시점의 기존 메시지는 재생하지 않음
       _played.addAll(list.map((m) => m.id));
+      _formProcessed.addAll(list.map((m) => m.id));
       _seeded = true;
       notifyListeners();
       return;
@@ -184,6 +206,7 @@ class CallViewModel extends ChangeNotifier {
         final m = _queue.removeAt(0);
         _state = CallState.playing;
         notifyListeners();
+        _updateForm(m.id, m.speaker, m.original, m.translated); // 담당자 발화는 학생 폰이 재생할 때
         await _speak(m.translated, _myLang);
         if (_disposed || _state == CallState.ended) return;
         // ★ turn을 바꾸는 유일한 곳: 재생을 끝낸 폰이 turn을 자기로 (기획서 차례 규칙)
@@ -250,8 +273,10 @@ class CallViewModel extends ChangeNotifier {
       final translated = await _translation.translate(original, from: _myLang, to: _otherLang);
       if (_disposed || _state != CallState.translating) return; // 번역 중 종료
       // 10장 30쪽: messages에 add → 상대 폰이 snapshots로 받아 재생
-      await _callRepo.sendMessage(callId, speaker: role, original: original, translated: translated);
+      final messageId =
+          await _callRepo.sendMessage(callId, speaker: role, original: original, translated: translated);
       if (_disposed || _state != CallState.translating) return;
+      _updateForm(messageId, role, original, translated); // await 없이: 패널 실패가 차례를 막지 않게
       _myTurnUsed = true;
       _currentText = '';
       _state = CallState.waitingOther;
@@ -262,6 +287,24 @@ class CallViewModel extends ChangeNotifier {
       _checkMyTurn(); // 실패하면 내 차례 유지(_myTurnUsed false), 다시 말하기 (음소거면 대기)
     } finally {
       if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// 장면 05: 발화에서 신청서 칸 채우기. 학생 폰에서만, 같은 메시지는 한 번만
+  Future<void> _updateForm(String messageId, String speaker, String original, String translated) async {
+    if (role != 'student' || _formProcessed.contains(messageId)) return;
+    _formProcessed.add(messageId);
+    try {
+      await _formRepo.updateFromMessage(
+        callId,
+        messageId: messageId,
+        speaker: speaker,
+        original: original,
+        translated: translated,
+        elapsed: _seconds,
+      );
+    } catch (_) {
+      // 패널 실패는 통역 흐름을 막지 않는다
     }
   }
 
@@ -375,6 +418,7 @@ class CallViewModel extends ChangeNotifier {
     _clock?.cancel();
     _callSub?.cancel();
     _msgSub?.cancel();
+    _formSub?.cancel();
     _speech.stop();
     _voice.stop();
     if (!wasEnded) _endSilently(); // await 없이 호출

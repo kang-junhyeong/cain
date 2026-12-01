@@ -5,8 +5,10 @@ import '../app_strings.dart';
 import '../app_theme.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/contact_repository.dart';
+import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
 import '../viewmodels/locale_provider.dart';
+import '../viewmodels/profile_view_model.dart';
 import '../viewmodels/scholarship_inquiry_view_model.dart';
 import 'call_screen.dart';
 
@@ -22,6 +24,7 @@ class ScholarshipInquiryScreen extends StatelessWidget {
         scholarships: context.read<ScholarshipRepository>(),
         contacts: context.read<ContactRepository>(),
         calls: context.read<CallRepository>(),
+        forms: context.read<FormRepository>(),
       ),
       child: const _InquiryBody(),
     );
@@ -58,7 +61,8 @@ class _InquiryBodyState extends State<_InquiryBody> {
 
   Future<void> _startCall() async {
     final locale = context.read<LocaleProvider>().locale;
-    final callId = await context.read<ScholarshipInquiryViewModel>().startCall(locale);
+    final profile = context.read<ProfileViewModel>().profile;
+    final callId = await context.read<ScholarshipInquiryViewModel>().startCall(locale, profile);
     if (!mounted || callId == null) return; // await 뒤 mounted 확인
     // 4주차: Navigator.push(MaterialPageRoute) + 생성자 전달, pop 결과 'home'은 위로 전달
     final result = await Navigator.push<String>(

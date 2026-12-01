@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import '../app_strings.dart';
 import '../models/contact.dart';
 import '../models/scholarship.dart';
+import '../models/user_profile.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/contact_repository.dart';
+import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
 
 /// 장면 01: 공지 링크로 장학금·담당 부서를 찾고 통화를 요청한다.
@@ -12,14 +14,17 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
   final ScholarshipRepository _scholarships;
   final ContactRepository _contacts;
   final CallRepository _calls;
+  final FormRepository _forms;
 
   ScholarshipInquiryViewModel({
     required ScholarshipRepository scholarships,
     required ContactRepository contacts,
     required CallRepository calls,
+    required FormRepository forms,
   })  : _scholarships = scholarships,
         _contacts = contacts,
-        _calls = calls;
+        _calls = calls,
+        _forms = forms;
 
   Scholarship? _scholarship;
   Contact? _contact;
@@ -60,8 +65,8 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
     }
   }
 
-  /// 3. calls.add(status 'calling', turn 'student'). 성공하면 callId, 실패하면 null
-  Future<String?> startCall(String locale) async {
+  /// 3. calls.add(status 'calling', turn 'student') → 4. form/current.set(가입 정보). 성공하면 callId
+  Future<String?> startCall(String locale, UserProfile? profile) async {
     final scholarship = _scholarship;
     final contact = _contact;
     if (scholarship == null || contact == null) return null;
@@ -76,6 +81,13 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
         staffDepartmentId: contact.id,
         scholarshipId: scholarship.id,
       );
+      if (profile != null) {
+        try {
+          await _forms.initFromProfile(callId, profile);
+        } catch (_) {
+          // 신청서 초기화가 실패해도 통화는 계속한다 (패널만 비어 있음)
+        }
+      }
     } catch (_) {
       _errorMessage = AppStrings(locale).callStartFailed;
     } finally {
