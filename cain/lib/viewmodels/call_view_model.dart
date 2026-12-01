@@ -8,6 +8,7 @@ import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
+import '../services/ai_text_service.dart';
 import '../services/speech_service.dart';
 
 /// 통화 화면 상태 (기획서 장면 03~04 '상태와 화면')
@@ -280,9 +281,9 @@ class CallViewModel extends ChangeNotifier {
       _myTurnUsed = true;
       _currentText = '';
       _state = CallState.waitingOther;
-    } catch (_) {
+    } catch (e) {
       if (_disposed || _state != CallState.translating) return;
-      _error = _strings.translateFailed;
+      _error = _aiError(e, _strings.translateFailed);
       _state = CallState.waitingOther;
       _checkMyTurn(); // 실패하면 내 차례 유지(_myTurnUsed false), 다시 말하기 (음소거면 대기)
     } finally {
@@ -312,9 +313,20 @@ class CallViewModel extends ChangeNotifier {
   Future<void> _speak(String text, String lang) async {
     try {
       await _voice.speak(text, lang: lang);
-    } catch (_) {
-      if (!_disposed) _error = _strings.voiceFailed;
+    } catch (e) {
+      if (!_disposed) _error = _aiError(e, _strings.voiceFailed);
     }
+  }
+
+  /// AI 호출 오류 문구 (기존 AssistantViewModel과 같은 분기, 6장 상태 코드):
+  /// 401 키 오류 / 429 사용량 초과 / 시간 초과 / 그 밖은 원래 문구
+  String _aiError(Object e, String fallback) {
+    if (e is TimeoutException) return _strings.aiTimeout;
+    if (e is AiApiException) {
+      if (e.statusCode == 401) return _strings.aiKeyInvalid;
+      if (e.statusCode == 429) return _strings.aiRateLimited;
+    }
+    return fallback;
   }
 
   Future<void> _onNoSpeech() async {

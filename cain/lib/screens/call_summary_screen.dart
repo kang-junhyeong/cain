@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_strings.dart';
@@ -5,6 +6,7 @@ import '../app_theme.dart';
 import '../models/call_summary.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/translation_repository.dart';
+import '../services/ai_text_service.dart' show AiApiException;
 import '../viewmodels/locale_provider.dart';
 import 'form_work_screen.dart';
 
@@ -40,12 +42,22 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
       final summary = await translation.summarize(messages, lang: locale);
       if (!mounted) return;
       setState(() => _summary = summary);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = AppStrings(locale).summaryFailed);
+      setState(() => _errorMessage = _aiError(AppStrings(locale), e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// AI 오류 문구: 401 키 오류 / 429 사용량 초과 / 시간 초과 / 그 밖은 요약 실패 (6장 상태 코드)
+  String _aiError(AppStrings strings, Object e) {
+    if (e is TimeoutException) return strings.aiTimeout;
+    if (e is AiApiException) {
+      if (e.statusCode == 401) return strings.aiKeyInvalid;
+      if (e.statusCode == 429) return strings.aiRateLimited;
+    }
+    return strings.summaryFailed;
   }
 
   /// 장면 05~07 신청서 작업. 'home'이면 위로 전달 (기존 S11 방식)

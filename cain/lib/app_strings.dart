@@ -631,6 +631,13 @@ class AppStrings {
   String get checklistEmail => _t(ko: '공지에 적힌 이메일로 제출', en: 'Submit to the email in the notice', zh: '发送至公告中的邮箱', bn: 'নোটিশের ইমেইলে জমা দিন');
   String get editTitle => _t(ko: '신청서 내용 수정', en: 'Edit application', zh: '修改申请表', bn: 'আবেদনপত্র সম্পাদনা');
   String get saveEdit => _t(ko: '저장', en: 'Save', zh: '保存', bn: 'সংরক্ষণ');
+  // P10: AI 키 오류 (401). 429·시간 초과는 기존 aiRateLimited·aiTimeout 재사용
+  String get aiKeyInvalid => _t(
+    ko: 'AI 키가 올바르지 않아요. env.json의 OPENAI_API_KEY를 확인해 주세요.',
+    en: 'The AI key is invalid. Please check OPENAI_API_KEY in env.json.',
+    zh: 'AI 密钥无效，请检查 env.json 中的 OPENAI_API_KEY。',
+    bn: 'AI কী সঠিক নয়। env.json-এর OPENAI_API_KEY দেখুন।',
+  );
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
     en: 'Could not end the call. Please try again.',

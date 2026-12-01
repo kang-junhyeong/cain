@@ -8,6 +8,7 @@ import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
+import '../services/ai_text_service.dart';
 import '../services/speech_service.dart';
 
 /// 장면 06 정보 확인 단계 상태
@@ -229,14 +230,25 @@ class ApplicationViewModel extends ChangeNotifier {
       final draft = await _translation.polishReason(_currentText, from: _studentLang);
       if (_disposed) return;
       _draft = draft;
-    } catch (_) {
-      _reviewError = _strings.reasonPolishFailed;
+    } catch (e) {
+      _reviewError = _aiError(e, _strings.reasonPolishFailed);
     } finally {
       if (!_disposed) {
         _reviewState = ReviewState.preview;
         notifyListeners();
       }
     }
+  }
+
+  /// AI 호출 오류 문구 (기존 AssistantViewModel과 같은 분기, 6장 상태 코드):
+  /// 401 키 오류 / 429 사용량 초과 / 시간 초과 / 그 밖은 원래 문구
+  String _aiError(Object e, String fallback) {
+    if (e is TimeoutException) return _strings.aiTimeout;
+    if (e is AiApiException) {
+      if (e.statusCode == 401) return _strings.aiKeyInvalid;
+      if (e.statusCode == 429) return _strings.aiRateLimited;
+    }
+    return fallback;
   }
 
   /// 정리 실패 후 [다시 시도]: 같은 문장을 다시 정리 (문장이 없으면 다시 듣기)
