@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_strings.dart';
 import '../app_theme.dart';
 import '../repositories/translation_repository.dart';
+import '../repositories/voice_repository.dart';
 import '../viewmodels/interpret_test_view_model.dart';
 import '../viewmodels/locale_provider.dart';
 
@@ -17,6 +18,7 @@ class InterpretTestScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) => InterpretTestViewModel(
         translation: context.read<TranslationRepository>(),
+        voice: context.read<VoiceRepository>(),
         locale: context.read<LocaleProvider>().locale,
       ),
       child: const _InterpretTestBody(),
@@ -31,7 +33,7 @@ class _InterpretTestBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppStrings(context.watch<LocaleProvider>().locale);
     final vm = context.watch<InterpretTestViewModel>();
-    final busy = vm.state == InterpretState.listening || vm.state == InterpretState.translating;
+    final busy = vm.isBusy;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -58,15 +60,13 @@ class _InterpretTestBody extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // 큰 🎤 버튼: 듣는 중이면 중단, 번역 중이면 비활성
+          // 큰 🎤 버튼: 듣는 중·재생 중이면 중단, 번역 중이면 비활성
           Center(
             child: IconButton.filled(
               iconSize: 56,
               padding: const EdgeInsets.all(24),
-              onPressed: vm.state == InterpretState.translating
-                  ? null
-                  : (vm.state == InterpretState.listening ? vm.cancel : vm.start),
-              icon: Icon(vm.state == InterpretState.listening ? Icons.stop : Icons.mic),
+              onPressed: vm.state == InterpretState.translating ? null : (busy ? vm.cancel : vm.start),
+              icon: Icon(busy ? Icons.stop : Icons.mic),
             ),
           ),
           const SizedBox(height: 16),
@@ -115,6 +115,8 @@ class _InterpretTestBody extends StatelessWidget {
         return '🎤 ${strings.listeningNow}';
       case InterpretState.translating:
         return '⏳ ${strings.translatingNow}';
+      case InterpretState.playing:
+        return '🔊 ${strings.playingNow}';
       case InterpretState.done:
         return '✅ ${strings.translateDone}';
     }

@@ -2,16 +2,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../app_strings.dart';
 import '../repositories/translation_repository.dart';
+import '../repositories/voice_repository.dart';
 import '../services/speech_service.dart';
 
-/// 듣기 → 번역 상태 (P5 CallState의 일부: connecting·waitingOther·playing·ended는 P3·P5에서 추가)
-enum InterpretState { idle, listening, translating, done }
+/// 듣기 → 번역 → 재생 상태 (P5 CallState의 일부: connecting·waitingOther·ended는 P5에서 추가)
+enum InterpretState { idle, listening, translating, playing, done }
 
 /// 기획서 장면 03~04 '듣기·침묵 감지'를 한 폰에서 시험하는 ViewModel.
 /// P5에서 CallViewModel로 옮길 예정이라 기획서 코드와 같은 이름·구조를 쓴다.
 /// 7장 ChangeNotifier: private 상태 + getter, notifyListeners, _disposed
 class InterpretTestViewModel extends ChangeNotifier {
   final TranslationRepository _translation;
+  final VoiceRepository _voice;
   final String _locale;
 
   // 9장 15쪽: 장치 호출은 Service에 맡긴다
@@ -19,8 +21,10 @@ class InterpretTestViewModel extends ChangeNotifier {
 
   InterpretTestViewModel({
     required TranslationRepository translation,
+    required VoiceRepository voice,
     required String locale,
   })  : _translation = translation,
+        _voice = voice,
         _locale = locale;
 
   // [이전 개념 복습: 9장 27쪽 listen + onResult 콜백, 28쪽 최신 문장으로 교체]
@@ -52,8 +56,11 @@ class InterpretTestViewModel extends ChangeNotifier {
   // ───────── 화면에서 쓰는 메서드 ─────────
 
   /// 🎤 버튼: 듣기 시작
+  bool get isBusy =>
+      _state == InterpretState.listening || _state == InterpretState.translating || _state == InterpretState.playing;
+
   Future<void> start() async {
-    if (_state == InterpretState.listening || _state == InterpretState.translating || _disposed) return;
+    if (isBusy || _disposed) return;
     _error = null;
     _translated = '';
     // 9장 26쪽: 준비가 안 되면(권한 거부 등) 듣지 않음
@@ -67,17 +74,18 @@ class InterpretTestViewModel extends ChangeNotifier {
     await _startListening();
   }
 
-  /// 듣기·번역 중단
+  /// 듣기·번역·재생 중단
   Future<void> cancel() async {
     _timer?.cancel();
     _state = InterpretState.idle; // 상태를 먼저 바꾸고 stop → _onStatus가 다시 듣지 않음
     notifyListeners();
     await _speech.stop();
+    await _voice.stop(); // 재생 중이면 소리를 멈추고 speak()를 바로 끝냄
   }
 
   /// 학생 en_US→ko / 담당자 ko_KR→en 전환
   void toggleLanguage() {
-    if (_state == InterpretState.listening || _state == InterpretState.translating) return;
+    if (isBusy) return;
     _isStudent = !_isStudent;
     _state = InterpretState.idle;
     _currentText = '';
@@ -125,9 +133,14 @@ class InterpretTestViewModel extends ChangeNotifier {
     await _speech.stop(); //               그다음 stop → _onStatus가 다시 듣지 않음
     try {
       final translated = await _translation.translate(_currentText, from: _myLang, to: _otherLang);
-      // [강의 밖] 번역 중 cancel·언어 전환이 있었으면 결과를 버림
+      // [강의 밖] 번역 중 cancel이 있었으면 결과를 버림
       if (_disposed || _state != InterpretState.translating) return;
       _translated = translated;
+      // 번역문을 상대 언어 음성으로 재생하고 끝날 때까지 기다림 (P5: 이 시점에 turn 변경)
+      _state = InterpretState.playing;
+      notifyListeners();
+      await _speak(translated, _otherLang);
+      if (_disposed || _state != InterpretState.playing) return; // 재생 중 cancel·화면 나가기
       _state = InterpretState.done; // P5: sendMessage 후 waitingOther
     } catch (_) {
       if (_disposed || _state != InterpretState.translating) return;
@@ -138,15 +151,31 @@ class InterpretTestViewModel extends ChangeNotifier {
     }
   }
 
+  /// 재생 실패는 오류 문구만 보여주고 자막(번역문)은 유지한다.
+  Future<void> _speak(String text, String lang) async {
+    try {
+      await _voice.speak(text, lang: lang);
+    } catch (_) {
+      if (!_disposed) _error = _strings.voiceFailed;
+    }
+  }
+
   Future<void> _onNoSpeech() async {
     if (_state != InterpretState.listening || _currentText.isNotEmpty) return;
-    // 기획서는 playing 상태 + 안내 음성(P3). P2에는 음성이 없어 idle로 바꾼 뒤 stop
-    // → listening이 아니므로 _onStatus가 다시 듣지 않음
-    _state = InterpretState.idle;
+    _state = InterpretState.playing; // 안내 음성 재생 중에는 듣지 않음 (_onStatus가 다시 듣지 않음)
+    _error = _strings.pleaseSayAgain; // 시나리오 04: 화면에는 앱 언어로 표시
+    notifyListeners();
     await _speech.stop();
-    if (_disposed) return;
-    _error = _strings.pleaseSayAgain; // 시나리오 04: 문구 표시 후 다시 듣기
-    await _startListening();
+    if (_disposed || _state != InterpretState.playing) return;
+    // [강의 밖] 음성은 말하는 사람의 언어로 재생 (학생 en / 담당자 ko).
+    // 이유: 앱 언어가 bn이어도 학생은 영어로 말하고 듣고 있음
+    try {
+      await _voice.speak(AppStrings(_myLang).pleaseSayAgain, lang: _myLang);
+    } catch (_) {
+      // 안내 음성 실패는 무시하고 화면 문구만 둔다
+    }
+    if (_disposed || _state != InterpretState.playing) return; // 재생 중 cancel·화면 나가기
+    await _startListening(); // 재생이 끝난 뒤 다시 듣기
   }
 
   void _resetTimer(Duration duration, void Function() onTimeout) {
@@ -159,6 +188,7 @@ class InterpretTestViewModel extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _speech.stop();
+    _voice.stop(); // 화면을 나가면 소리도 멈춤
     super.dispose();
   }
 }

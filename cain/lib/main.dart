@@ -3,18 +3,22 @@ import 'package:provider/provider.dart';
 import 'app_theme.dart';
 import 'repositories/api_chat_repository.dart';
 import 'repositories/api_translation_repository.dart';
+import 'repositories/api_voice_repository.dart';
 import 'repositories/building_repository.dart';
 import 'repositories/chat_repository.dart';
 import 'repositories/contact_repository.dart';
 import 'repositories/demo_chat_repository.dart';
 import 'repositories/demo_translation_repository.dart';
+import 'repositories/demo_voice_repository.dart';
 import 'repositories/local_service_repository.dart';
 import 'repositories/service_repository.dart';
 import 'repositories/translation_repository.dart';
+import 'repositories/voice_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/language_select_screen.dart';
 import 'services/ai_text_service.dart';
 import 'services/chat_api_service.dart';
+import 'services/voice_service.dart';
 import 'viewmodels/locale_provider.dart';
 
 void main() {
@@ -31,6 +35,9 @@ void main() {
   final TranslationRepository translationRepository = openAiKey.isEmpty
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());
+  final VoiceRepository voiceRepository = openAiKey.isEmpty
+      ? DemoVoiceRepository() // 소리 없이 글자 수만큼 대기 후 '재생 완료'
+      : ApiVoiceRepository(VoiceService()); // [강의 밖] AI 음성 + audioplayers
 
   runApp(
     MultiProvider(
@@ -41,6 +48,7 @@ void main() {
         Provider<BuildingRepository>.value(value: BuildingRepository()),
         Provider<ChatRepository>.value(value: chatRepository),
         Provider<TranslationRepository>.value(value: translationRepository),
+        Provider<VoiceRepository>.value(value: voiceRepository),
       ],
       child: const CainApp(),
     ),

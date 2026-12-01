@@ -319,6 +319,21 @@ class AppStrings {
     zh: '翻译失败，请再说一遍。',
     bn: 'অনুবাদ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার বলুন।',
   );
+  // P3: AI 음성 재생
+  String get playingNow => _t(ko: '재생 중', en: 'Playing', zh: '正在播放', bn: 'চলছে');
+  String get voiceFailed => _t(
+    ko: '음성 재생에 실패했어요. 자막을 확인해 주세요.',
+    en: 'Could not play the voice. Please check the subtitles.',
+    zh: '语音播放失败，请查看字幕。',
+    bn: 'ভয়েস চালানো যায়নি। অনুগ্রহ করে সাবটাইটেল দেখুন।',
+  );
+  // P4 통화 연결 안내문: ko는 담당자가, en·zh·bn은 학생이 듣는 문장
+  String get callIntro => _t(
+    ko: 'CAIN AI 통역을 사용하는 학생의 전화입니다. 학생의 말은 한국어로, 담당자님의 말씀은 영어로 전달됩니다. 말씀을 마치신 뒤 5초간 기다려 주시면 전달됩니다.',
+    en: "You are connected through CAIN AI interpretation. Your words will be delivered in Korean, and the staff's replies will be delivered to you in English. Please wait 5 seconds after you finish speaking.",
+    zh: '您已通过 CAIN AI 口译接通。您的话将以韩语传达，负责人的回复将以英语传达给您。说完后请等待 5 秒。',
+    bn: 'আপনি CAIN AI দোভাষীর মাধ্যমে সংযুক্ত হয়েছেন। আপনার কথা কোরিয়ান ভাষায় পৌঁছে দেওয়া হবে, এবং কর্মকর্তার উত্তর আপনাকে ইংরেজিতে জানানো হবে। কথা শেষ করার পর ৫ সেকেন্ড অপেক্ষা করুন।',
+  );
   String get speechUnavailable => _t(
     ko: '음성 인식을 사용할 수 없어요. 마이크 권한을 확인해 주세요.',
     en: 'Speech recognition is unavailable. Please check the microphone permission.',
