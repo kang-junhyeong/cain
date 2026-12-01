@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
@@ -8,7 +7,6 @@ import '../models/service.dart';
 import '../repositories/service_repository.dart';
 import '../widgets/service_card.dart';
 import 'assistant_screen.dart';
-import 'interpret_test_screen.dart'; // TEMP(P2): P5에서 삭제
 import 'scholarship_inquiry_screen.dart';
 import 'service_detail_screen.dart';
 import 'service_list_screen.dart';
@@ -106,15 +104,6 @@ class _HomeTab extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  // TEMP(P2): 디버그 빌드에서만 보이는 통역 시험 진입 버튼, P5에서 삭제
-                  if (kDebugMode)
-                    IconButton(
-                      icon: const Icon(Icons.mic_none, size: 20),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const InterpretTestScreen()),
-                      ),
-                    ),
                   // 언어 전환 버튼
                   _LocaleSwitcher(),
                 ],

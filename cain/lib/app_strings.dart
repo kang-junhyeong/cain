@@ -301,14 +301,9 @@ class AppStrings {
     bn: 'বড় করে দেখতে ফ্লোর প্ল্যানে চাপুন।',
   );
 
-  // 장학금 통역 통화: 듣기·침묵 감지·번역 (P2)
-  String get interpretTest => _t(ko: '통역 시험', en: 'Interpret test', zh: '口译测试', bn: 'অনুবাদ পরীক্ষা');
-  String get speakerStudent => _t(ko: '학생 EN', en: 'Student EN', zh: '学生 EN', bn: 'শিক্ষার্থী EN');
-  String get speakerStaff => _t(ko: '담당자 KO', en: 'Staff KO', zh: '负责人 KO', bn: 'কর্মকর্তা KO');
-  String get tapToSpeak => _t(ko: '🎤 버튼을 누르고 말해 주세요', en: 'Tap 🎤 and speak', zh: '请点击 🎤 后说话', bn: '🎤 চাপুন এবং কথা বলুন');
+  // 장학금 통역 통화: 듣기·침묵 감지·번역 (P2, 통화 화면에서 사용)
   String get listeningNow => _t(ko: '듣는 중', en: 'Listening', zh: '正在聆听', bn: 'শুনছি');
   String get translatingNow => _t(ko: '번역 중', en: 'Translating', zh: '正在翻译', bn: 'অনুবাদ হচ্ছে');
-  String get translateDone => _t(ko: '완료', en: 'Done', zh: '完成', bn: 'সম্পন্ন');
   String get recognizedText => _t(ko: '인식 중인 문장', en: 'Recognizing', zh: '正在识别', bn: 'শনাক্ত হচ্ছে');
   String get originalText => _t(ko: '원문', en: 'Original', zh: '原文', bn: 'মূল লেখা');
   String get translatedText => _t(ko: '번역', en: 'Translation', zh: '译文', bn: 'অনুবাদ');
@@ -496,6 +491,15 @@ class AppStrings {
     en: 'Could not load the call status. Please check your internet connection.',
     zh: '无法加载通话状态，请检查网络连接。',
     bn: 'কলের অবস্থা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  );
+  String get waitingOtherTurn => _t(ko: '상대방 차례', en: "Other person's turn", zh: '对方发言中', bn: 'অপর পক্ষের পালা');
+  String get playingTranslation => _t(ko: '번역 음성 재생 중', en: 'Playing translation', zh: '正在播放翻译语音', bn: 'অনুবাদ চলছে');
+  String get demoLabel => _t(ko: '시연용', en: 'Demo', zh: '演示', bn: 'ডেমো');
+  String get turnChangeFailed => _t(
+    ko: '차례를 넘기지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not pass the turn. Please check your internet connection.',
+    zh: '无法切换发言顺序，请检查网络连接。',
+    bn: 'পালা বদলানো যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',

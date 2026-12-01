@@ -188,7 +188,8 @@ class _ResultCard extends StatelessWidget {
         children: [
           _row(strings.scholarshipLabel, scholarshipName),
           _row(strings.deadlineLabel, deadlineText),
-          _row(strings.departmentLabel, '$department\n$phone'),
+          // 데모 연락처: 번호는 숫자만 저장하고 '(시연용)'은 화면 문구로만 붙인다
+          _row(strings.departmentLabel, '$department\n$phone (${strings.demoLabel})'),
           if (officialUrl != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
