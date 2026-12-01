@@ -340,6 +340,74 @@ class AppStrings {
     zh: '无法使用语音识别，请检查麦克风权限。',
     bn: 'ভয়েস শনাক্তকরণ ব্যবহার করা যাচ্ছে না। মাইক্রোফোনের অনুমতি দেখুন।',
   );
+  // 역할 선택·가입 (장학금 통역 통화 장면 00)
+  String get roleSelectTitle => _t(
+    ko: '어떤 사용자로 시작할까요?',
+    en: 'How will you use Cain?',
+    zh: '您将以什么身份使用Cain？',
+    bn: 'আপনি কীভাবে Cain ব্যবহার করবেন?',
+  );
+  String get roleStudent => _t(ko: '학생', en: 'Student', zh: '学生', bn: 'শিক্ষার্থী');
+  String get roleStudentDesc => _t(
+    ko: '장학금 문의와 통역 통화를 요청해요',
+    en: 'Ask about scholarships and request interpreted calls',
+    zh: '咨询奖学金并请求翻译通话',
+    bn: 'বৃত্তি সম্পর্কে জানুন এবং দোভাষী কল অনুরোধ করুন',
+  );
+  String get roleStaff => _t(ko: '담당자', en: 'Staff', zh: '工作人员', bn: 'কর্মকর্তা');
+  String get roleStaffDesc => _t(
+    ko: '학생의 통역 통화를 받아요',
+    en: 'Receive interpreted calls from students',
+    zh: '接听学生的翻译通话',
+    bn: 'শিক্ষার্থীদের দোভাষী কল গ্রহণ করুন',
+  );
+  String get signUpTitle => _t(ko: '학생 정보 입력', en: 'Student information', zh: '填写学生信息', bn: 'শিক্ষার্থীর তথ্য');
+  String get staffSetupTitle => _t(ko: '담당자 정보 입력', en: 'Staff information', zh: '填写工作人员信息', bn: 'কর্মকর্তার তথ্য');
+  String get fieldName => _t(ko: '이름', en: 'Name', zh: '姓名', bn: 'নাম');
+  String get fieldStudentId => _t(ko: '학번', en: 'Student ID', zh: '学号', bn: 'শিক্ষার্থী আইডি');
+  String get fieldMajor => _t(ko: '학과', en: 'Major', zh: '专业', bn: 'বিভাগ');
+  String get fieldGrade => _t(ko: '학년', en: 'Year', zh: '年级', bn: 'বর্ষ');
+  String get fieldPhone => _t(ko: '연락처', en: 'Phone', zh: '联系电话', bn: 'ফোন');
+  String get fieldEmail => _t(ko: '이메일', en: 'Email', zh: '电子邮箱', bn: 'ইমেইল');
+  String get fieldNationality => _t(ko: '국적', en: 'Nationality', zh: '国籍', bn: 'জাতীয়তা');
+  String get fieldStaffDepartment => _t(ko: '담당 부서', en: 'Department', zh: '所属部门', bn: 'দপ্তর');
+  String get validationRequired => _t(
+    ko: '필수 입력 항목이에요.',
+    en: 'This field is required.',
+    zh: '此项为必填项。',
+    bn: 'এই ঘরটি পূরণ করা আবশ্যক।',
+  );
+  String get validationStudentId => _t(
+    ko: '학번은 숫자 10자리로 입력해 주세요.',
+    en: 'Student ID must be 10 digits.',
+    zh: '学号须为10位数字。',
+    bn: 'শিক্ষার্থী আইডি ১০ সংখ্যার হতে হবে।',
+  );
+  String get validationEmail => _t(
+    ko: '이메일 형식이 올바르지 않아요.',
+    en: 'Please enter a valid email address.',
+    zh: '电子邮箱格式不正确。',
+    bn: 'সঠিক ইমেইল ঠিকানা লিখুন।',
+  );
+  String get saveAndStart => _t(ko: '저장하고 시작하기', en: 'Save and start', zh: '保存并开始', bn: 'সংরক্ষণ করে শুরু করুন');
+  String get profileLoadFailed => _t(
+    ko: '가입 정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
+    en: 'Could not load your profile. Please check your internet connection.',
+    zh: '无法加载注册信息，请检查网络连接。',
+    bn: 'প্রোফাইল লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।',
+  );
+  String get profileSaveFailed => _t(
+    ko: '가입 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    en: 'Could not save your profile. Please try again later.',
+    zh: '无法保存注册信息，请稍后重试。',
+    bn: 'প্রোফাইল সংরক্ষণ করা যায়নি। পরে আবার চেষ্টা করুন।',
+  );
+  String get departmentLoadFailed => _t(
+    ko: '부서 목록을 불러오지 못했어요.',
+    en: 'Could not load the department list.',
+    zh: '无法加载部门列表。',
+    bn: 'দপ্তরের তালিকা লোড করা যায়নি।',
+  );
 
   String _t({required String ko, required String en, required String zh, required String bn}) {
     switch (locale) {

@@ -1,6 +1,9 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'app_strings.dart';
 import 'app_theme.dart';
+import 'config/firebase_config.dart';
 import 'repositories/api_chat_repository.dart';
 import 'repositories/api_translation_repository.dart';
 import 'repositories/api_voice_repository.dart';
@@ -11,24 +14,31 @@ import 'repositories/demo_chat_repository.dart';
 import 'repositories/demo_translation_repository.dart';
 import 'repositories/demo_voice_repository.dart';
 import 'repositories/local_service_repository.dart';
+import 'repositories/profile_repository.dart';
 import 'repositories/service_repository.dart';
 import 'repositories/translation_repository.dart';
 import 'repositories/voice_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/language_select_screen.dart';
+import 'screens/role_select_screen.dart';
 import 'services/ai_text_service.dart';
 import 'services/chat_api_service.dart';
+import 'services/cloud_call_service.dart';
 import 'services/voice_service.dart';
 import 'viewmodels/locale_provider.dart';
+import 'viewmodels/profile_view_model.dart';
 
-void main() {
+// 10장 28쪽: Firebase는 runApp 전에 초기화한다.
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: firebaseOptions);
 
   const apiBase = String.fromEnvironment('CAIN_API_BASE');
   final ServiceRepository serviceRepository = LocalServiceRepository();
   final ChatRepository chatRepository = apiBase.isEmpty
       ? DemoChatRepository(serviceRepository: serviceRepository)
       : ApiChatRepository(service: ChatApiService(baseUrl: apiBase));
+  final profileRepository = ProfileRepository(service: CloudCallService());
 
   // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
   const openAiKey = String.fromEnvironment('OPENAI_API_KEY');
@@ -49,6 +59,12 @@ void main() {
         Provider<ChatRepository>.value(value: chatRepository),
         Provider<TranslationRepository>.value(value: translationRepository),
         Provider<VoiceRepository>.value(value: voiceRepository),
+        Provider<ProfileRepository>.value(value: profileRepository),
+        // 시작 화면이 처음 읽을 때 만들어진다(언어 선택 뒤). 그때의 언어로 오류 문구를 만든다.
+        ChangeNotifierProvider(
+          create: (context) => ProfileViewModel(repository: context.read<ProfileRepository>())
+            ..load(context.read<LocaleProvider>().locale),
+        ),
       ],
       child: const CainApp(),
     ),
@@ -69,18 +85,70 @@ class CainApp extends StatelessWidget {
   }
 }
 
-/// LocaleProvider 상태에 따라 첫 화면을 고른다.
-/// 언어 선택이 끝나면 화면 이동 없이 이 위젯이 다시 그려져 홈으로 바뀐다.
+/// LocaleProvider, ProfileViewModel 상태에 따라 첫 화면을 고른다.
+/// 언어 선택·가입이 끝나면 화면 이동 없이 이 위젯이 다시 그려져 다음 화면으로 바뀐다.
 class _StartScreen extends StatelessWidget {
   const _StartScreen();
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<LocaleProvider>();
+    final localeProvider = context.watch<LocaleProvider>();
 
-    if (!provider.isLoaded) {
+    if (!localeProvider.isLoaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    return provider.hasSelected ? const HomeScreen() : const LanguageSelectScreen();
+    if (!localeProvider.hasSelected) return const LanguageSelectScreen();
+
+    // 언어 선택이 끝난 뒤에만 ProfileViewModel을 읽는다 → 이때 익명 로그인·프로필 로드가 시작된다.
+    final profileVm = context.watch<ProfileViewModel>();
+
+    if (!profileVm.isLoaded || profileVm.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (profileVm.loadFailed) {
+      return _LoadErrorView(
+        message: profileVm.errorMessage ?? AppStrings(localeProvider.locale).profileLoadFailed,
+        retryLabel: AppStrings(localeProvider.locale).retry,
+        onRetry: () => profileVm.load(localeProvider.locale),
+      );
+    }
+    // 담당자 모드 홈 분기는 P4에서 추가한다.
+    return profileVm.profile == null ? const RoleSelectScreen() : const HomeScreen();
+  }
+}
+
+/// 가입 정보 로드 실패: 오류 문구 + 다시 시도
+class _LoadErrorView extends StatelessWidget {
+  final String message;
+  final String retryLabel;
+  final VoidCallback onRetry;
+
+  const _LoadErrorView({
+    required this.message,
+    required this.retryLabel,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off, size: 48, color: AppTheme.textSecondary),
+                const SizedBox(height: 16),
+                Text(message, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                ElevatedButton(onPressed: onRetry, child: Text(retryLabel)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

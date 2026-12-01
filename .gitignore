@@ -39,3 +39,7 @@ cain/env.json
 
 # Firebase 설정 (10장 14쪽, 커밋 금지)
 cain/lib/config/firebase_config.dart
+# flutterfire configure 생성물 (값은 firebase_config.dart로 옮겨 씀)
+cain/lib/firebase_options.dart
+cain/android/app/google-services.json
+cain/firebase.json

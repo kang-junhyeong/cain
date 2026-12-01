@@ -66,7 +66,7 @@ lib/
 └── widgets/
 ```
 
-- models: 필드, 생성자, factory fromJson만 둔다. http, rootBundle, 위젯 import는 금지.
+- models: 필드, 생성자, factory fromJson만 둔다. Firestore에 저장하는 모델은 toJson 허용. http, rootBundle, 위젯 import는 금지.
 - services: http 요청, 상태 코드 확인, jsonDecode만 한다.
 - repositories: abstract 계약과 구현을 둔다(`local_` / `api_` / `demo_` 접두어). BuildContext와 로딩 상태는 금지.
 - viewmodels: `extends ChangeNotifier`. private 상태 + getter, `notifyListeners()`, `_disposed` 플래그를 둔다. 위젯과 Navigator는 금지.

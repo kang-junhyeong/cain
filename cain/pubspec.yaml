@@ -22,6 +22,9 @@ dependencies:
   speech_to_text: ^7.5.0
   # [강의 밖] AI 음성(mp3 bytes) 재생과 재생 완료 감지 (수업은 STT만 다룸)
   audioplayers: ^6.8.1
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
 
 dev_dependencies:
   flutter_test:
