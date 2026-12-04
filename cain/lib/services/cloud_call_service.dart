@@ -71,12 +71,101 @@ class CloudCallService {
   // [통신] [수업:8장 실시간통신] [흐름:통역통화 3] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchCall() → 다음 단계: CallRoom.fromDoc → CallViewModel._onRoom() [흐름:통역통화 4]
   Stream<DocumentSnapshot<Map<String, dynamic>>> callSnapshots(String callId) {
     // [통신] [수업:8장 실시간통신] snapshots(): 문서가 바뀔 때마다 새 값을 흘려보내는 Stream
-    return _db.collection('calls').doc(callId).snapshots();
+    return _db
+        .collection('calls')
+        .doc(callId)
+        .snapshots(includeMetadataChanges: true);
+  }
+
+  Future<void> acceptCall(String callId, String staffUid) async {
+    final ref = _db.collection('calls').doc(callId);
+    await _db.runTransaction((tx) async {
+      final data = (await tx.get(ref)).data();
+      if (data == null ||
+          data['status'] != 'calling' ||
+          staffUid != currentUid) {
+        throw StateError('Call is no longer available');
+      }
+      tx.update(ref, {'status': 'talking', 'staffUid': staffUid});
+    });
+  }
+
+  Future<void> readyCall(String callId, String role) async {
+    final ref = _db.collection('calls').doc(callId);
+    await _db.runTransaction((tx) async {
+      final data = (await tx.get(ref)).data();
+      if (data == null ||
+          data['status'] != 'talking' ||
+          data['${role}Uid'] != currentUid) {
+        throw StateError('Inactive participant');
+      }
+      tx.update(ref, {'${role}Ready': true});
+    });
+  }
+
+  /// A stable client ID makes retrying an uncertain write idempotent.
+  /// Sequence, message and pending turn are committed together.
+  Future<String> sendTurn(
+      String callId, String messageId, Map<String, dynamic> message) async {
+    final roomRef = _db.collection('calls').doc(callId);
+    final msgRef = roomRef.collection('messages').doc(messageId);
+    await _db.runTransaction((tx) async {
+      final room = (await tx.get(roomRef)).data();
+      final existing = await tx.get(msgRef);
+      final speaker = message['speaker'];
+      if (room == null || room['${speaker}Uid'] != currentUid) {
+        throw StateError('Invalid participant');
+      }
+      if (existing.exists) return;
+      if (room['status'] != 'talking' ||
+          room['turn'] != speaker ||
+          room['pendingMessageId'] != null ||
+          room['studentReady'] != true ||
+          room['staffReady'] != true) {
+        throw StateError('Turn is not available');
+      }
+      final sequence = (room['lastSequence'] as int? ?? 0) + 1;
+      tx.set(msgRef, {
+        ...message,
+        'sequence': sequence,
+        'delivery': 'sent',
+        'createdAt': FieldValue.serverTimestamp()
+      });
+      tx.update(
+          roomRef, {'lastSequence': sequence, 'pendingMessageId': messageId});
+    });
+    return messageId;
+  }
+
+  /// Playback acknowledgment and ownership transfer are atomic.
+  Future<void> acknowledgeTurn(
+      String callId, String messageId, String role) async {
+    final roomRef = _db.collection('calls').doc(callId);
+    final msgRef = roomRef.collection('messages').doc(messageId);
+    await _db.runTransaction((tx) async {
+      final room = (await tx.get(roomRef)).data();
+      final message = (await tx.get(msgRef)).data();
+      if (room == null ||
+          message == null ||
+          room['${role}Uid'] != currentUid ||
+          message['speaker'] == role) {
+        throw StateError('Invalid recipient');
+      }
+      if (message['delivery'] == 'played') return;
+      if (room['status'] != 'talking' ||
+          room['pendingMessageId'] != messageId) {
+        throw StateError('Inactive message');
+      }
+      tx.update(msgRef,
+          {'delivery': 'played', 'playedAt': FieldValue.serverTimestamp()});
+      tx.update(roomRef, {'turn': role, 'pendingMessageId': null});
+    });
   }
 
   // 10장 32쪽: where + snapshots로 실시간 목록 (같다 조건 2개라 복합 색인 불필요)
   // [통신] [수업:8장 실시간통신] [흐름:통역통화 1] 이전 단계: StaffWaitingViewModel.start() → FirebaseCallRepository.watchIncoming() → 다음 단계: CallRoom.fromDoc 목록 → _requests → notifyListeners
-  Stream<QuerySnapshot<Map<String, dynamic>>> incomingSnapshots(String departmentId) {
+  Stream<QuerySnapshot<Map<String, dynamic>>> incomingSnapshots(
+      String departmentId) {
     return _db
         .collection('calls')
         // [통신] where 조건: 내 부서 + 아직 받지 않은('calling') 통화만
@@ -89,7 +178,8 @@ class CloudCallService {
   // [통신] [비동기] [흐름:통역통화 6] 이전 단계: CallViewModel._finishTurn() → TranslationRepository.translate() → FirebaseCallRepository.sendMessage() → 다음 단계: 상대 폰 messageSnapshots → _onMessages() [흐름:통역통화 7]
   Future<String> addMessage(String callId, Map<String, dynamic> data) async {
     // [통신] 하위 컬렉션 calls/{callId}/messages에 발화 1개 저장 + 서버 시각 createdAt
-    final ref = await _db.collection('calls').doc(callId).collection('messages').add({
+    final ref =
+        await _db.collection('calls').doc(callId).collection('messages').add({
       ...data,
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -100,7 +190,12 @@ class CloudCallService {
   // [통신] [비동기] [흐름:통화요약 2] 이전 단계: _CallSummaryScreenState._load() → FirebaseCallRepository.getMessages() → 다음 단계: CallMessage.fromDoc 목록 → TranslationRepository.summarize() [흐름:통화요약 3]
   Future<QuerySnapshot<Map<String, dynamic>>> getMessages(String callId) {
     // [통신] orderBy('createdAt'): 말한 순서대로 정렬해 get()으로 한 번 읽는다
-    return _db.collection('calls').doc(callId).collection('messages').orderBy('createdAt').get();
+    return _db
+        .collection('calls')
+        .doc(callId)
+        .collection('messages')
+        .orderBy('createdAt')
+        .get();
   }
 
   // ───────── 신청서 calls/{id}/form/current (기획서 1-5) ─────────
@@ -142,6 +237,11 @@ class CloudCallService {
   // 10장 27·32쪽: orderBy 필드 1개는 자동 색인으로 충분
   // [통신] [수업:8장 실시간통신] [흐름:통역통화 3] [흐름:통역통화 7] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchMessages() → 다음 단계: CallMessage.fromDoc 목록 → CallViewModel._onMessages() → _drainQueue()
   Stream<QuerySnapshot<Map<String, dynamic>>> messageSnapshots(String callId) {
-    return _db.collection('calls').doc(callId).collection('messages').orderBy('createdAt').snapshots();
+    return _db
+        .collection('calls')
+        .doc(callId)
+        .collection('messages')
+        .orderBy('createdAt')
+        .snapshots();
   }
 }

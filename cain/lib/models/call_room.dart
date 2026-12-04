@@ -15,11 +15,16 @@ class CallRoom {
   final String? staffUid; // 담당자가 받은 뒤에 생김
   final String staffDepartmentId;
   final String scholarshipId;
-  final String studentLang; // 'en'
+  final String studentLang; // 학생이 통화 요청 시 선택한 앱 언어
   final String staffLang; // 'ko'
   final String status; // 'calling' | 'talking' | 'ended'
   final String turn; // 'student' | 'staff' ★ 차례의 유일한 기준
   final DateTime? createdAt; // serverTimestamp는 내 폰 첫 snapshot에서 null
+  final bool studentReady;
+  final bool staffReady;
+  final bool fromCache;
+  final String? pendingMessageId;
+  bool get bothReady => studentReady && staffReady;
 
   const CallRoom({
     required this.id,
@@ -32,13 +37,18 @@ class CallRoom {
     required this.status,
     required this.turn,
     this.createdAt,
+    this.studentReady = false,
+    this.staffReady = false,
+    this.fromCache = false,
+    this.pendingMessageId,
   });
 
   // [이전 개념 복습: 2주차 factory fromJson, 9장 13쪽 null 검사]
   // [통신] [수업:2장 Dart] [흐름:통역통화 1] [흐름:통역통화 3] Firestore 문서(id + Map) → CallRoom
   // 이전 단계: CloudCallService.incomingSnapshots/callSnapshots → FirebaseCallRepository.watchIncoming()/watchCall() → 다음 단계: StaffWaitingViewModel._requests / CallViewModel._onRoom() [흐름:통역통화 4]
   // null 처리: createdAt은 내 폰 첫 snapshot에서 null(Timestamp?), staffUid는 받기 전 없음, 언어·turn은 없으면 기본값('en'/'ko'/'student')
-  factory CallRoom.fromDoc(String id, Map<String, dynamic> json) {
+  factory CallRoom.fromDoc(String id, Map<String, dynamic> json,
+      {bool fromCache = false}) {
     final ts = json['createdAt'] as Timestamp?;
     return CallRoom(
       id: id,
@@ -51,6 +61,10 @@ class CallRoom {
       status: json['status'] as String,
       turn: json['turn'] as String? ?? 'student',
       createdAt: ts?.toDate(),
+      studentReady: json['studentReady'] == true,
+      staffReady: json['staffReady'] == true,
+      fromCache: fromCache,
+      pendingMessageId: json['pendingMessageId'] as String?,
     );
   }
 }

@@ -42,6 +42,7 @@ class CallScreen extends StatelessWidget {
         callId: callId,
         role: role,
         locale: context.read<LocaleProvider>().locale,
+        pushToTalk: true,
       )..start(),
       child: const _CallBody(),
     );
@@ -60,7 +61,9 @@ class _CallBodyState extends State<_CallBody> {
   // _handledEnd: 종료 이동을 한 번만 하기 위한 플래그 / _panelOpen: setState로 바꾸는 패널 펼침 상태
   late final CallViewModel _vm;
   bool _handledEnd = false;
-  bool _panelOpen = true; // 신청서 패널 접기·펼치기 (기본 펼침)
+  bool _panelOpen = false;
+  final _scroll = ScrollController();
+  String _lastTranscript = '';
 
   /// [흐름:통역통화 3] [상태관리] [수업:4장 상태관리] initState: addListener(_onVmChanged) 등록
   @override
@@ -77,6 +80,7 @@ class _CallBodyState extends State<_CallBody> {
   @override
   void dispose() {
     _vm.removeListener(_onVmChanged);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -84,6 +88,17 @@ class _CallBodyState extends State<_CallBody> {
   /// 학생 → _openSummary() / 담당자 → _returnToWaiting()
   /// 이전 단계: CallViewModel.end() → _onRoom → _endLocal() → 다음 단계: [흐름:통화요약 1] _openSummary()
   void _onVmChanged() {
+    final transcript = '${_vm.messages.length}:${_vm.currentText}';
+    if (_lastTranscript != transcript) {
+      _lastTranscript = transcript;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) {
+          _scroll.animateTo(_scroll.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut);
+        }
+      });
+    }
     if (_handledEnd || _vm.state != CallState.ended) return;
     _handledEnd = true;
     if (_vm.role == 'student') {
@@ -124,8 +139,15 @@ class _CallBodyState extends State<_CallBody> {
   /// CallState별 상태 문구: connecting(연결 중) / listening(🎤 듣는 중) / translating(⏳ 번역 중)
   /// waitingOther(상대 차례) / playing(번역 재생) / ended(종료). introPlaying이면 안내 음성 문구가 우선
   String _stateLabel(AppStrings strings, CallViewModel vm) {
+    if (vm.state == CallState.ended) return strings.callEnded;
+    if (!vm.online) return strings.reconnectingCall;
     if (vm.introPlaying) return '🔊 ${strings.introPlaying}';
+    if (vm.room?.status == 'talking' && !vm.bothReady) {
+      return strings.waitingReady;
+    }
     switch (vm.state) {
+      case CallState.ready:
+        return strings.yourTurn;
       case CallState.connecting:
         return strings.callConnecting;
       case CallState.listening:
@@ -133,7 +155,10 @@ class _CallBodyState extends State<_CallBody> {
       case CallState.translating:
         return '⏳ ${strings.translatingNow}';
       case CallState.waitingOther:
-        return '🔊 ${strings.waitingOtherTurn}';
+        final speaker = vm.room?.turn == 'student'
+            ? strings.roleStudent
+            : strings.roleStaff;
+        return '${strings.waitingOtherTurn} · $speaker';
       case CallState.playing:
         return '🔊 ${strings.playingTranslation}';
       case CallState.ended:
@@ -142,12 +167,12 @@ class _CallBodyState extends State<_CallBody> {
   }
 
   /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar: 언어쌍 + 통화 시간) > SafeArea > Column[
-  ///   상태 Container(상태 문구, 진행 바, 음소거·오류), Expanded(ListView: _MessageBubble들 + 인식 중 문장),
+  ///   상태 Container(상태 문구, 진행 바, 음소거·오류), Expanded(ListView: CallMessageBubble들 + 인식 중 문장),
   ///   FormLivePanel(학생만), 하단 버튼(Row: 음소거·종료 / 종료 후: 요약 보기·나가기)]
   /// CallState별: connecting·translating → 진행 바 / listening → 인식 중 문장 / connecting 외 → 통화 시간 / ended → 하단이 요약·나가기 버튼
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings(context.watch<LocaleProvider>().locale);
+    final strings = AppStrings(context.watch<CallViewModel>().myLanguage);
     // [상태관리] watch: 상태·메시지·통화 시간(Timer.periodic 1초)·신청서가 바뀔 때마다 재빌드
     final vm = context.watch<CallViewModel>();
     final ended = vm.state == CallState.ended;
@@ -155,12 +180,14 @@ class _CallBodyState extends State<_CallBody> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: Text(strings.languagePair),
+        title: Text(vm.languagePair),
         actions: [
           if (vm.state != CallState.connecting)
             Padding(
               padding: const EdgeInsets.only(right: 16),
-              child: Center(child: Text(_duration(vm.seconds), style: const TextStyle(fontSize: 16))),
+              child: Center(
+                  child: Text(_duration(vm.seconds),
+                      style: const TextStyle(fontSize: 16))),
             ),
         ],
       ),
@@ -175,20 +202,32 @@ class _CallBodyState extends State<_CallBody> {
               child: Column(
                 children: [
                   Text(_stateLabel(strings, vm),
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.primary)),
-                  if (vm.state == CallState.connecting || vm.state == CallState.translating) ...[
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary)),
+                  if (vm.state == CallState.connecting ||
+                      vm.state == CallState.translating) ...[
                     const SizedBox(height: 10),
                     const LinearProgressIndicator(),
                   ],
                   if (vm.muted && !ended) ...[
                     const SizedBox(height: 6),
-                    Text(strings.mutedNow, style: const TextStyle(color: AppTheme.warning)),
+                    Text(strings.mutedNow,
+                        style: const TextStyle(color: AppTheme.warning)),
                   ],
                   if (vm.error != null) ...[
                     const SizedBox(height: 6),
                     Text(vm.error!,
-                        textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
                   ],
+                  if (vm.canRetry)
+                    TextButton(onPressed: vm.retry, child: Text(strings.retry)),
+                  if (const bool.fromEnvironment('CAIN_DEMO'))
+                    Text(strings.demoCallWarning,
+                        style: const TextStyle(color: AppTheme.warning)),
                 ],
               ),
             ),
@@ -196,12 +235,24 @@ class _CallBodyState extends State<_CallBody> {
             // 메시지 목록: 화자 구분, 원문 + 번역 자막 (시나리오 03 앱 화면)
             Expanded(
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (vm.room?.status == 'talking')
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Text(vm.introText,
+                          style:
+                              const TextStyle(color: AppTheme.textSecondary)),
+                    ),
                   // [수업:8장 실시간통신] vm.messages: watchMessages(snapshots)로 받은 발화 목록. 내 발화는 오른쪽 정렬
-                  for (final m in vm.messages) _MessageBubble(message: m, isMine: m.speaker == vm.role, strings: strings),
+                  for (final m in vm.messages)
+                    CallMessageBubble(
+                        message: m,
+                        isMine: m.speaker == vm.role,
+                        strings: strings),
                   // 인식 중인 문장
-                  if (vm.state == CallState.listening && vm.currentText.isNotEmpty)
+                  if (vm.currentText.isNotEmpty)
                     Align(
                       alignment: Alignment.centerRight,
                       child: Container(
@@ -211,8 +262,10 @@ class _CallBodyState extends State<_CallBody> {
                           border: Border.all(color: AppTheme.primary),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text('${strings.recognizedText}: ${vm.currentText}',
-                            style: const TextStyle(color: AppTheme.textSecondary)),
+                        child: Text(
+                            '${strings.recognizedText}: ${vm.currentText}',
+                            style:
+                                const TextStyle(color: AppTheme.textSecondary)),
                       ),
                     ),
                 ],
@@ -221,18 +274,44 @@ class _CallBodyState extends State<_CallBody> {
 
             // 장면 05: 신청서 실시간 패널 (학생만)
             // [흐름:신청서작성 1] vm.form: watchForm 스트림 값 → FormLivePanel이 통화 중 채워지는 칸을 실시간 표시
+            if (!ended)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed:
+                        vm.state == CallState.ready && vm.online && !vm.muted
+                            ? vm.startSpeaking
+                            : vm.state == CallState.listening &&
+                                    vm.currentText.isNotEmpty
+                                ? vm.finishSpeaking
+                                : null,
+                    icon: Icon(vm.state == CallState.listening
+                        ? Icons.send
+                        : Icons.mic),
+                    label: Text(vm.state == CallState.listening
+                        ? strings.sendSpeech
+                        : strings.startSpeaking),
+                  ),
+                ),
+              ),
+
             if (vm.role == 'student')
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.35),
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.35),
                   child: SingleChildScrollView(
                     child: FormLivePanel(
                       form: vm.form,
                       strings: strings,
                       expanded: _panelOpen,
                       // [상태관리] 패널 헤더 탭 → setState로 접기·펼치기
-                      onHeaderTap: () => setState(() => _panelOpen = !_panelOpen),
+                      onHeaderTap: () =>
+                          setState(() => _panelOpen = !_panelOpen),
                     ),
                   ),
                 ),
@@ -247,9 +326,13 @@ class _CallBodyState extends State<_CallBody> {
                       // 학생은 요약 화면에서 뒤로 돌아온 경우 다시 요약을 볼 수 있게
                       child: vm.role == 'student'
                           // [화면이동] 학생: [요약 보기] → _openSummary()
-                          ? FilledButton(onPressed: _openSummary, child: Text(strings.viewSummary))
+                          ? FilledButton(
+                              onPressed: _openSummary,
+                              child: Text(strings.viewSummary))
                           // [화면이동] 담당자: [나가기] → 값 없이 pop
-                          : FilledButton(onPressed: () => Navigator.pop(context), child: Text(strings.leaveCall)),
+                          : FilledButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: Text(strings.leaveCall)),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -269,7 +352,8 @@ class _CallBodyState extends State<_CallBody> {
                           children: [
                             IconButton.filled(
                               iconSize: 32,
-                              style: IconButton.styleFrom(backgroundColor: Colors.red),
+                              style: IconButton.styleFrom(
+                                  backgroundColor: Colors.red),
                               // [흐름:통역통화 8] [종료] → CallViewModel.end() → CallRepository.end(status 'ended'). 종료 처리 중에는 비활성화
                               onPressed: vm.isEnding ? null : vm.end,
                               icon: const Icon(Icons.call_end),
@@ -289,36 +373,52 @@ class _CallBodyState extends State<_CallBody> {
 
 /// 발화 1개: 화자, 원문, 번역 자막
 /// [수업:2장 Dart] message, isMine(내 발화 여부), strings를 생성자로 받는다
-class _MessageBubble extends StatelessWidget {
+class CallMessageBubble extends StatelessWidget {
   final CallMessage message;
   final bool isMine;
   final AppStrings strings;
 
-  const _MessageBubble({required this.message, required this.isMine, required this.strings});
+  const CallMessageBubble(
+      {super.key,
+      required this.message,
+      required this.isMine,
+      required this.strings});
 
   /// [수업:3장 레이아웃] 위젯 트리: Align(내 발화는 오른쪽) > Container > Column[화자, 원문, 번역문]
   @override
   Widget build(BuildContext context) {
-    final speaker = message.speaker == 'student' ? strings.roleStudent : strings.roleStaff;
+    final speaker =
+        message.speaker == 'student' ? strings.roleStudent : strings.roleStaff;
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isMine ? AppTheme.primary.withValues(alpha: 0.08) : Colors.white,
+          color:
+              isMine ? AppTheme.primary.withValues(alpha: 0.08) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppTheme.divider),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(speaker, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+            Text(speaker,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textSecondary)),
             const SizedBox(height: 4),
-            Text(message.original, style: const TextStyle(fontSize: 15, color: AppTheme.textPrimary)),
+            Text(isMine ? message.original : message.translated,
+                style:
+                    const TextStyle(fontSize: 17, color: AppTheme.textPrimary)),
             const SizedBox(height: 6),
-            Text(message.translated, style: const TextStyle(fontSize: 14, color: AppTheme.primary)),
+            Text(
+                '#${message.sequence} · ${isMine ? (message.delivery == 'played' ? strings.playedByPeer : strings.sentToPeer) : (message.createdAt == null ? '' : TimeOfDay.fromDateTime(message.createdAt!.toLocal()).format(context))}',
+                style: const TextStyle(
+                    fontSize: 11, color: AppTheme.textSecondary)),
           ],
         ),
       ),

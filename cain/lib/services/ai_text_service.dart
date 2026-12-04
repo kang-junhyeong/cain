@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 import 'gemini_models.dart';
+import 'gemini_response.dart';
 
 // 5장 askAi: 키는 실행 시 --dart-define-from-file=env.json 으로 주입
 // [AI] [수업:5장 생성형AI] 키 값은 코드에 쓰지 않고 실행할 때 주입받는다 (비어 있으면 main이 Demo 구현을 고른다)
@@ -30,13 +31,13 @@ class AiApiException implements Exception {
   String toString() => 'AiApiException($statusCode, $kind)';
 }
 
-/// [강의 밖] 진단 로그: 키는 앞 6자리와 길이만 출력한다 (전체 키는 절대 출력하지 않음)
+/// [강의 밖] 진단 로그에는 키의 존재 여부만 출력한다.
 void logGeminiKey() {
   if (apiKey.isEmpty) {
-    debugPrint('[Gemini] 키 없음: env.json이 전달되지 않음 (--dart-define-from-file=env.json 확인)');
+    debugPrint(
+        '[Gemini] 키 없음: env.json이 전달되지 않음 (--dart-define-from-file=env.json 확인)');
   } else {
-    final head = apiKey.length < 6 ? apiKey : apiKey.substring(0, 6);
-    debugPrint('[Gemini] 키 앞 6자리=$head..., 길이=${apiKey.length}');
+    debugPrint('[Gemini] API 키 설정됨');
   }
 }
 
@@ -62,17 +63,25 @@ AiApiException geminiError(http.Response response) {
   } catch (_) {
     // body가 JSON이 아니면 상태 코드만으로 나눈다
   }
-  debugPrint('[Gemini] 실패 statusCode=$code, error.status=$status, error.message=$message');
+  debugPrint(
+      '[Gemini] 실패 statusCode=$code, error.status=$status, error.message=$message');
   logGeminiKey();
 
   final body = response.body;
-  if (code == 400 && body.contains('API_KEY_INVALID')) {
+  if (code == 401 ||
+      (code == 400 &&
+          (body.contains('API_KEY_INVALID') ||
+              message.contains('API key not valid')))) {
     return AiApiException(code, 'invalidKey');
   }
-  if (code == 403 || status == 'PERMISSION_DENIED' || body.contains('API_KEY_SERVICE_BLOCKED')) {
+  if (code == 403 ||
+      status == 'PERMISSION_DENIED' ||
+      body.contains('API_KEY_SERVICE_BLOCKED')) {
     return AiApiException(code, 'blocked');
   }
-  if (code == 429 || status == 'RESOURCE_EXHAUSTED') return AiApiException(code, 'quota');
+  if (code == 429 || status == 'RESOURCE_EXHAUSTED') {
+    return AiApiException(code, 'quota');
+  }
   if (code == 404) return AiApiException(code, 'model');
   return AiApiException(code);
 }
@@ -90,9 +99,10 @@ class AiTextService {
   Future<String> ask(String prompt, {int maxOutputTokens = 300}) async {
     checkGeminiKey(); // [강의 밖] 키가 비면 호출하지 않고 noKey 오류
     // [통신] [비동기] [수업:6장 비동기HTTP] await http.post: 응답이 올 때까지 기다린다 (Future)
-    final response = await http
+    final response = await requestGemini(() => http
         .post(
-          Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$geminiTextModel:generateContent'),
+          Uri.parse(
+              'https://generativelanguage.googleapis.com/v1beta/models/$geminiTextModel:generateContent'),
           // [통신] 헤더: x-goog-api-key 키 인증 + body가 JSON이라고 알림
           headers: {
             'x-goog-api-key': apiKey,
@@ -116,12 +126,10 @@ class AiTextService {
           }),
         )
         // [비동기] 20초 안에 응답이 없으면 TimeoutException → ViewModel catch에서 aiTimeout 문구
-        .timeout(const Duration(seconds: 20));
+        .timeout(const Duration(seconds: 20)));
     // [통신] [수업:6장 비동기HTTP] 상태 코드 확인: 200이 아니면 geminiError()로 AiApiException (429 = 사용량 초과 등)
     if (response.statusCode != 200) throw geminiError(response); // 6장
     // [통신] [수업:6장 비동기HTTP] jsonDecode: JSON 문자열 → Map (한글이 깨지지 않게 bodyBytes를 utf8로 풀어서)
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
-    // [AI] [수업:5장 생성형AI] 응답 파싱 경로: data['candidates'][0]['content']['parts'][0]['text'] 가 AI 답 글자
-    return data['candidates'][0]['content']['parts'][0]['text'];
+    return geminiText(response);
   }
 }

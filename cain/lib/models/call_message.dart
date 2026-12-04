@@ -15,6 +15,12 @@ class CallMessage {
   final String original;
   final String translated;
   final DateTime? createdAt;
+  final String sourceLang;
+  final String targetLang;
+  final int sequence;
+  final String delivery; // sent | played
+
+  String textFor(String role) => speaker == role ? original : translated;
 
   const CallMessage({
     required this.id,
@@ -22,6 +28,10 @@ class CallMessage {
     required this.original,
     required this.translated,
     this.createdAt,
+    this.sourceLang = '',
+    this.targetLang = '',
+    this.sequence = 0,
+    this.delivery = 'sent',
   });
 
   // [이전 개념 복습: 2주차 factory fromJson, 9장 13쪽 null 검사]
@@ -37,6 +47,10 @@ class CallMessage {
       original: json['original'] as String,
       translated: json['translated'] as String,
       createdAt: ts?.toDate(),
+      sourceLang: json['sourceLang'] as String? ?? '',
+      targetLang: json['targetLang'] as String? ?? '',
+      sequence: json['sequence'] as int? ?? 0,
+      delivery: json['delivery'] as String? ?? 'sent',
     );
   }
 }

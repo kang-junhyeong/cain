@@ -76,7 +76,9 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
       _scholarship = found;
       // [비동기] 장학금의 contactId로 담당 부서(contacts.json) 찾기
       _contact = await _contacts.getById(found.contactId);
-      if (_contact == null) _errorMessage = AppStrings(locale).scholarshipNotFound;
+      if (_contact == null) {
+        _errorMessage = AppStrings(locale).scholarshipNotFound;
+      }
     } catch (_) {
       // [비동기] 실패: 찾지 못함 문구
       _errorMessage = AppStrings(locale).scholarshipNotFound;
@@ -111,6 +113,8 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
       callId = await _calls.createCall(
         staffDepartmentId: contact.id,
         scholarshipId: scholarship.id,
+        // 현재 선택 언어를 저장해 담당자 기기에서도 같은 번역 방향을 사용한다.
+        studentLang: locale,
       );
       // [흐름:장학금문의 4] 가입 정보로 신청서(form/current) 칸을 미리 채운다.
       if (profile != null) {

@@ -17,7 +17,8 @@ import 'call_repository.dart';
 class FirebaseCallRepository implements CallRepository {
   final CloudCallService _service;
 
-  FirebaseCallRepository({required CloudCallService service}) : _service = service;
+  FirebaseCallRepository({required CloudCallService service})
+      : _service = service;
 
   @override
   String? get currentUid => _service.currentUid;
@@ -27,6 +28,7 @@ class FirebaseCallRepository implements CallRepository {
   Future<String> createCall({
     required String staffDepartmentId,
     required String scholarshipId,
+    required String studentLang,
   }) async {
     final uid = _service.currentUid;
     if (uid == null) throw StateError('not signed in');
@@ -35,10 +37,14 @@ class FirebaseCallRepository implements CallRepository {
       'studentUid': uid,
       'staffDepartmentId': staffDepartmentId,
       'scholarshipId': scholarshipId,
-      'studentLang': 'en',
+      'studentLang': studentLang,
       'staffLang': 'ko',
       'status': 'calling',
       'turn': 'student',
+      'studentReady': false,
+      'staffReady': false,
+      'lastSequence': 0,
+      'pendingMessageId': null,
     });
   }
 
@@ -52,7 +58,8 @@ class FirebaseCallRepository implements CallRepository {
         .callSnapshots(callId)
         .where((snap) => snap.exists)
         // [통신] 스냅샷 Map → CallRoom 모델 (fromDoc)
-        .map((snap) => CallRoom.fromDoc(snap.id, snap.data()!));
+        .map((snap) => CallRoom.fromDoc(snap.id, snap.data()!,
+            fromCache: snap.metadata.isFromCache));
   }
 
   /// [흐름:통역통화 1] [통신] [수업:8장 실시간통신] 부서로 들어온 요청 쿼리 snapshots() → List<CallRoom>
@@ -61,14 +68,27 @@ class FirebaseCallRepository implements CallRepository {
     return _service
         .incomingSnapshots(departmentId)
         // [통신] 쿼리 결과 문서마다 CallRoom.fromDoc → 목록
-        .map((query) => query.docs.map((d) => CallRoom.fromDoc(d.id, d.data())).toList());
+        .map((query) =>
+            query.docs.map((d) => CallRoom.fromDoc(d.id, d.data())).toList());
   }
 
   /// [흐름:통역통화 2] [통신] update: status 'talking', staffUid
   @override
   Future<void> accept(String callId, String staffUid) async {
-    await _service.updateCall(callId, {'status': 'talking', 'staffUid': staffUid});
+    await _service
+        .acceptCall(callId, staffUid)
+        .timeout(const Duration(seconds: 20));
   }
+
+  @override
+  Future<void> markReady(String callId, String role) =>
+      _service.readyCall(callId, role).timeout(const Duration(seconds: 20));
+
+  @override
+  Future<void> acknowledge(String callId, String messageId, String role) =>
+      _service
+          .acknowledgeTurn(callId, messageId, role)
+          .timeout(const Duration(seconds: 20));
 
   /// [흐름:통역통화 7] [통신] update: turn = role
   @override
@@ -79,7 +99,8 @@ class FirebaseCallRepository implements CallRepository {
   /// [흐름:통역통화 8] [통신] update: status 'ended' → 양쪽 폰의 watchCall이 종료를 받는다
   @override
   Future<void> end(String callId) async {
-    await _service.updateCall(callId, {'status': 'ended'});
+    await _service.updateCall(
+        callId, {'status': 'ended'}).timeout(const Duration(seconds: 20));
   }
 
   /// [흐름:통역통화 6] [통신] messages 하위 컬렉션에 add → messageId 반환
@@ -89,12 +110,17 @@ class FirebaseCallRepository implements CallRepository {
     required String speaker,
     required String original,
     required String translated,
+    required String messageId,
+    required String sourceLang,
+    required String targetLang,
   }) async {
-    return await _service.addMessage(callId, {
+    return await _service.sendTurn(callId, messageId, {
       'speaker': speaker,
       'original': original,
       'translated': translated,
-    });
+      'sourceLang': sourceLang,
+      'targetLang': targetLang,
+    }).timeout(const Duration(seconds: 20));
   }
 
   /// [흐름:통화요약 2] [통신] [비동기] messages를 Future로 한 번 읽어 CallMessage.fromDoc 목록으로
@@ -110,6 +136,8 @@ class FirebaseCallRepository implements CallRepository {
     return _service
         .messageSnapshots(callId)
         // [통신] 문서마다 CallMessage.fromDoc → 목록
-        .map((query) => query.docs.map((d) => CallMessage.fromDoc(d.id, d.data())).toList());
+        .map((query) => query.docs
+            .map((d) => CallMessage.fromDoc(d.id, d.data()))
+            .toList());
   }
 }

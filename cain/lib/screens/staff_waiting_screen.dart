@@ -108,7 +108,7 @@ class _WaitingBody extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               child: ListTile(
                 title: Text(strings.incomingCallTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(strings.languagePair),
+                subtitle: Text(strings.languagePairFor(request.studentLang)),
                 trailing: FilledButton(
                   // [흐름:통역통화 2] [받기] → _accept(). 수락 처리 중에는 비활성화(중복 수락 방지)
                   onPressed: vm.isAccepting ? null : () => _accept(context, request),

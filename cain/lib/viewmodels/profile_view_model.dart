@@ -6,6 +6,7 @@
 // 관련 흐름: [흐름:앱시작 5] [흐름:앱시작 6], [흐름:가입 3] [흐름:가입 5]
 // 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
 import '../app_strings.dart';
 import '../models/user_profile.dart';
 import '../repositories/profile_repository.dart';
@@ -52,7 +53,23 @@ class ProfileViewModel extends ChangeNotifier {
     try {
       // [비동기] [통신] Repository 응답 대기 (없으면 null = 미가입)
       _profile = await _repository.load();
-    } catch (_) {
+    } catch (error) {
+      // 개발 중 원인을 확인하되 키, 사용자 정보, 서버 응답 내용은 기록하지 않는다.
+      if (kDebugMode) {
+        if (error is FirebaseException) {
+          debugPrint('Profile load failed: ${error.plugin}/${error.code}');
+          // unknown에 감춰진 서버 오류 식별자만 추출한다. 원문 응답은 출력하지 않는다.
+          final reasons = RegExp(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b')
+              .allMatches(error.message ?? '')
+              .map((match) => match.group(0)!)
+              .toSet();
+          if (reasons.isNotEmpty) {
+            debugPrint('Profile auth reason: ${reasons.join(', ')}');
+          }
+        } else {
+          debugPrint('Profile load failed: ${error.runtimeType}');
+        }
+      }
       // [비동기] 실패: loadFailed=true + 현재 언어 오류 문구 → _StartScreen이 _LoadErrorView 표시
       _loadFailed = true;
       _errorMessage = AppStrings(locale).profileLoadFailed;

@@ -63,23 +63,26 @@ Future<void> main() async {
   // [AI] CAIN_API_BASE가 비면 DemoChatRepository(대본·키워드 답), 있으면 ApiChatRepository(ChatApiService HTTP)
   final ChatRepository chatRepository = apiBase.isEmpty
       ? DemoChatRepository(serviceRepository: serviceRepository)
-      : ApiChatRepository(service: ChatApiService(baseUrl: apiBase));
+      : ApiChatRepository(service: const ChatApiService(baseUrl: apiBase));
   // [통신] Firestore·Firebase Auth 접근을 맡는 Service 하나를 여러 Repository가 함께 쓴다.
   final cloudCallService = CloudCallService();
   final profileRepository = ProfileRepository(service: cloudCallService);
   // 기획서 1-2: CallRepository는 Demo 없이 Firestore 구현만, ScholarshipRepository는 Demo만
-  final CallRepository callRepository = FirebaseCallRepository(service: cloudCallService);
-  final ScholarshipRepository scholarshipRepository = DemoScholarshipRepository();
+  final CallRepository callRepository =
+      FirebaseCallRepository(service: cloudCallService);
+  final ScholarshipRepository scholarshipRepository =
+      DemoScholarshipRepository();
   // 실제 구현이 아직 없는 Repository는 Demo만 쓴다 (CLAUDE.md 구현 교체)
-  final FormRepository formRepository = DemoFormRepository(service: cloudCallService, fill: FormFillService());
+  final FormRepository formRepository =
+      DemoFormRepository(service: cloudCallService, fill: FormFillService());
 
-  // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
-  // [AI] GEMINI_API_KEY가 비면 Demo 번역·음성, 있으면 Api 번역(AiTextService)·음성(VoiceService)
-  const geminiKey = String.fromEnvironment('GEMINI_API_KEY');
-  final TranslationRepository translationRepository = geminiKey.isEmpty
+  // 실제 통역이 기본이다. 키 누락은 오류로 표시하고 모의 응답으로 숨기지 않는다.
+  // 모의 모드는 --dart-define=CAIN_DEMO=true로 명시한 경우에만 사용한다.
+  const demoMode = bool.fromEnvironment('CAIN_DEMO', defaultValue: false);
+  final TranslationRepository translationRepository = demoMode
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());
-  final VoiceRepository voiceRepository = geminiKey.isEmpty
+  final VoiceRepository voiceRepository = demoMode
       ? DemoVoiceRepository() // 소리 없이 글자 수만큼 대기 후 '재생 완료'
       : ApiVoiceRepository(VoiceService()); // [강의 밖] AI 음성 + audioplayers
 
@@ -106,8 +109,9 @@ Future<void> main() async {
         // [상태관리] [흐름:앱시작 5] ProfileViewModel은 처음 watch될 때 create가 실행되어 load() 시작
         // - context.read<ProfileRepository>()로 Repository를 넘기고, context.read<LocaleProvider>()의 언어로 오류 문구를 만든다.
         ChangeNotifierProvider(
-          create: (context) => ProfileViewModel(repository: context.read<ProfileRepository>())
-            ..load(context.read<LocaleProvider>().locale),
+          create: (context) =>
+              ProfileViewModel(repository: context.read<ProfileRepository>())
+                ..load(context.read<LocaleProvider>().locale),
         ),
       ],
       child: const CainApp(),
@@ -165,7 +169,8 @@ class _StartScreen extends StatelessWidget {
     // [흐름:앱시작 6] [비동기] 로드 실패 → 오류 문구 + 다시 시도 버튼(profileVm.load 재호출)
     if (profileVm.loadFailed) {
       return _LoadErrorView(
-        message: profileVm.errorMessage ?? AppStrings(localeProvider.locale).profileLoadFailed,
+        message: profileVm.errorMessage ??
+            AppStrings(localeProvider.locale).profileLoadFailed,
         retryLabel: AppStrings(localeProvider.locale).retry,
         onRetry: () => profileVm.load(localeProvider.locale),
       );
@@ -208,7 +213,8 @@ class _LoadErrorView extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_off, size: 48, color: AppTheme.textSecondary),
+                const Icon(Icons.cloud_off,
+                    size: 48, color: AppTheme.textSecondary),
                 const SizedBox(height: 16),
                 Text(message, textAlign: TextAlign.center),
                 const SizedBox(height: 16),

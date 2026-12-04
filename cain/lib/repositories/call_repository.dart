@@ -21,6 +21,7 @@ abstract class CallRepository {
   Future<String> createCall({
     required String staffDepartmentId,
     required String scholarshipId,
+    required String studentLang,
   });
 
   /// [흐름:통역통화 3] [비동기] 통화방 1개 실시간 구독 (CallViewModel.start()에서 listen, 신청서 화면들은 .first로 한 번)
@@ -37,6 +38,10 @@ abstract class CallRepository {
   /// [흐름:통역통화 7] 재생을 마친 쪽이 turn을 넘긴다 (CallViewModel._drainQueue())
   Future<void> setTurn(String callId, String role);
 
+  Future<void> markReady(String callId, String role);
+
+  Future<void> acknowledge(String callId, String messageId, String role);
+
   /// [흐름:통역통화 8] status 'ended' (CallViewModel.end())
   Future<void> end(String callId);
 
@@ -47,6 +52,9 @@ abstract class CallRepository {
     required String speaker,
     required String original,
     required String translated,
+    required String messageId,
+    required String sourceLang,
+    required String targetLang,
   });
 
   /// [흐름:통역통화 3] [흐름:통역통화 7] 발화 목록 실시간 구독 → 상대 폰 CallViewModel._onMessages()

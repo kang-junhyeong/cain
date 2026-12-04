@@ -16,10 +16,11 @@ class ApiVoiceRepository implements VoiceRepository {
 
   ApiVoiceRepository(this._service);
 
-  // lang은 계약을 맞추기 위해 받는다. AI 음성은 입력 문장의 언어로 읽으므로 전달하지 않는다.
+  // 수신자의 통화 언어를 TTS까지 전달한다.
   /// [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3] [AI] [비동기] VoiceService.speak()의 Future를 그대로 돌려준다 (=> 한 줄 함수)
   @override
-  Future<void> speak(String text, {required String lang}) => _service.speak(text);
+  Future<void> speak(String text, {required String lang}) =>
+      _service.speak(text, lang: lang);
 
   /// 재생 중단을 VoiceService.stop()에 넘긴다
   @override

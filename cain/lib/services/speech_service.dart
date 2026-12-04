@@ -14,16 +14,29 @@ import 'package:speech_to_text/speech_to_text.dart';
 class SpeechService {
   // 9장 26쪽: SpeechToText 객체와 준비 여부
   // [수업:8장 실시간통신] 상태 변수: 인식기 객체 1개와 initialize 성공 여부
-  final speech = SpeechToText();
+  final SpeechToText speech;
+  SpeechService({SpeechToText? recognizer})
+      : speech = recognizer ?? SpeechToText();
   bool speechReady = false;
+  bool _starting = false;
+  int _generation = 0;
+  Future<bool>? _preparing;
 
   // 9장 26쪽: prepareSpeech — 한 번만 initialize (마이크 권한 요청 포함)
   // [비동기] [흐름:통역통화 5] [흐름:신청서작성 3] 이전 단계: CallViewModel._startListening() / ApplicationViewModel._startListening() → 다음 단계: start(). false면 ViewModel이 마이크 오류 처리
   Future<bool> prepare() async {
     if (speechReady) return true;
     // [비동기] await initialize(): 권한 요청·초기화가 끝날 때까지 기다린다
-    speechReady = await speech.initialize();
-    return speechReady;
+    // [강의 밖] 권한 창이 열린 동안 중복 초기화를 합친다.
+    try {
+      _preparing ??= speech.initialize();
+      speechReady = await _preparing!;
+      return speechReady;
+    } catch (_) {
+      return false;
+    } finally {
+      _preparing = null;
+    }
   }
 
   // 9장 27쪽: listen + onResult 콜백
@@ -34,26 +47,59 @@ class SpeechService {
     required void Function(String words, bool isFinal) onText,
     required void Function(String status) onStatus,
     required String localeId,
+    void Function()? onError,
   }) async {
-    if (!await prepare()) return;
-    // [강의 밖] statusListener를 listen마다 바꿔 끼움.
-    // 이유: initialize는 한 번만 하므로, 화면(ViewModel)이 바뀌어도 최신 콜백으로 'listening'/'done'/'notListening'을 받기 위해.
-    speech.statusListener = onStatus;
-    // [수업:8장 실시간통신] [비동기] listen: 말하는 동안 onResult 콜백이 계속 불린다 (partialResults: true로 중간 결과도 받음)
-    await speech.listen(
-      // 9장 28쪽: 최신 문장(recognizedWords)으로 교체
-      onResult: (SpeechRecognitionResult result) =>
-          onText(result.recognizedWords, result.finalResult),
-      listenOptions: SpeechListenOptions(
-        localeId: localeId,
-        partialResults: true,
-        cancelOnError: true,
-      ),
-    );
+    // [강의 밖] 시작 요청 중복과 stop 이후 늦게 실행되는 요청을 막는다.
+    if (_starting || speech.isListening) return;
+    _starting = true;
+    final generation = ++_generation;
+    try {
+      final ready = await prepare();
+      if (generation != _generation) return;
+      if (!ready) {
+        onError?.call();
+        return;
+      }
+      // [강의 밖] statusListener를 listen마다 바꿔 끼움.
+      // 이유: initialize는 한 번만 하므로, 화면(ViewModel)이 바뀌어도 최신 콜백으로 'listening'/'done'/'notListening'을 받기 위해.
+      speech.statusListener = (status) {
+        if (generation == _generation) onStatus(status);
+      };
+      // [강의 밖] 무음은 기존 타이머로 처리하고 실제 장치 오류는 화면에 전달한다.
+      speech.errorListener = (error) {
+        if (generation != _generation) return;
+        if (error.errorMsg == 'error_no_match' ||
+            error.errorMsg == 'error_speech_timeout') {
+          return;
+        }
+        onError?.call();
+      };
+      // [수업:8장 실시간통신] [비동기] listen: 말하는 동안 onResult 콜백이 계속 불린다 (partialResults: true로 중간 결과도 받음)
+      await speech.listen(
+        // 9장 28쪽: 최신 문장(recognizedWords)으로 교체
+        onResult: (SpeechRecognitionResult result) {
+          if (generation == _generation) {
+            onText(result.recognizedWords, result.finalResult);
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          localeId: localeId,
+          partialResults: true,
+          cancelOnError: true,
+        ),
+      );
+      // [강의 밖] listen을 기다리는 동안 stop이 호출되면 늦게 켜진 마이크도 닫는다.
+      if (generation != _generation) await speech.cancel();
+    } catch (_) {
+      if (generation == _generation) onError?.call();
+    } finally {
+      _starting = false;
+    }
   }
 
   /// [비동기] [흐름:통역통화 6] [흐름:신청서작성 3] 듣기 중지. CallViewModel._finishTurn() / ApplicationViewModel._finishListening() 등에서 부른다 → 다음 단계: TranslationRepository.translate() / _polish()
   Future<void> stop() async {
+    _generation++;
     await speech.stop();
   }
 }

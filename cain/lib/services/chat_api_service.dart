@@ -59,13 +59,14 @@ class ChatApiService {
           }),
         )
         // [비동기] 30초 안에 응답이 없으면 TimeoutException → AssistantViewModel이 aiTimeout 문구
-        .timeout(_timeout, onTimeout: () => throw TimeoutException('chat request', _timeout));
+        .timeout(_timeout,
+            onTimeout: () => throw TimeoutException('chat request', _timeout));
 
     // [통신] [수업:6장 비동기HTTP] 상태 코드 확인: 200이 아니면 ChatApiException
     if (response.statusCode != 200) {
       throw ChatApiException(response.statusCode);
     }
     // [통신] [수업:6장 비동기HTTP] jsonDecode: JSON 문자열 → Map<String, dynamic> (status·answer·references)
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 }

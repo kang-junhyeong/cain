@@ -20,7 +20,15 @@ import '../services/speech_service.dart';
 
 /// [상태관리] 화면은 이 값(vm.reviewState)을 보고 질문 중·듣는 중·정리 중·미리보기·저장 중·완료 화면을 바꾼다.
 /// 장면 06 정보 확인 단계 상태
-enum ReviewState { idle, asking, listening, polishing, preview, saving, drafted }
+enum ReviewState {
+  idle,
+  asking,
+  listening,
+  polishing,
+  preview,
+  saving,
+  drafted
+}
 
 /// [구조] [상태관리] ApplicationViewModel: FormWorkScreen 수명 ViewModel
 /// 장면 05~06: 신청서 AI 작업 진행 + 부족한 정보(신청 사유) 받기와 확인
@@ -82,6 +90,8 @@ class ApplicationViewModel extends ChangeNotifier {
   String? _reviewError;
   // [비동기] [수업:8장 실시간통신] 침묵 Timer (_resetTimer에서 다시 건다)
   Timer? _timer;
+  Timer? _listenRestart;
+  bool _startingSpeech = false;
 
   // [수업:2장 Dart] getter로만 공개, allStepsDone은 => 계산 getter
   ApplicationForm? get form => _form;
@@ -200,7 +210,8 @@ class ApplicationViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       // [AI] [비동기] VoiceRepository.speak: 영어 질문(reasonQuestion) 재생이 끝날 때까지 기다린다.
-      await _voice.speak(const AppStrings(_studentLang).reasonQuestion, lang: _studentLang);
+      await _voice.speak(const AppStrings(_studentLang).reasonQuestion,
+          lang: _studentLang);
     } catch (_) {
       // 질문 음성 실패는 화면 질문 문구로 대신한다
     }
@@ -216,35 +227,45 @@ class ApplicationViewModel extends ChangeNotifier {
   // 9장 27~28쪽 listen + 최신 문장 교체, 5초 침묵이면 끝, 10초 무응답이면 다시 묻기,
   // 안드로이드 자동 종료 시 다시 듣기, 상태를 먼저 바꾼 뒤 stop()
   Future<void> _startListening() async {
-    if (_disposed) return;
-    // [비동기] 음성 인식 준비(권한·엔진)를 기다린다. 실패하면 preview 상태로 두고 오류 문구
-    if (!await _speech.prepare()) {
+    if (_disposed || _startingSpeech) return;
+    _startingSpeech = true;
+    _listenRestart?.cancel();
+    try {
+      // [비동기] 음성 인식 준비(권한·엔진)를 기다린다. 실패하면 preview 상태로 두고 오류 문구
+      if (!await _speech.prepare()) {
+        if (_disposed) return;
+        _reviewError = _strings.speechUnavailable;
+        _reviewState = ReviewState.preview; // [다시 말하기]로 재시도
+        // [상태관리] 오류 표시 알림
+        notifyListeners();
+        return;
+      }
       if (_disposed) return;
-      _reviewError = _strings.speechUnavailable;
-      _reviewState = ReviewState.preview; // [다시 말하기]로 재시도
-      // [상태관리] 오류 표시 알림
+      // [상태관리] 듣는 중으로 바꾸고 문장·초안 초기화
+      _reviewState = ReviewState.listening;
+      _confirmedText = '';
+      _currentText = '';
+      _draft = null;
+      // [상태관리] 듣는 중 표시 알림
       notifyListeners();
-      return;
+      // [비동기] 10초 무응답 Timer 시작 → 만료되면 _onNoSpeech
+      _resetTimer(_noSpeech, _onNoSpeech);
+      // [수업:8장 실시간통신] 인식 시작: 결과는 _onText, 상태 변화는 _onStatus 콜백으로 들어온다.
+      await _speech.start(
+          onText: _onText,
+          onStatus: _onStatus,
+          localeId: _studentLocaleId,
+          onError: _onSpeechError);
+    } finally {
+      _startingSpeech = false;
     }
-    if (_disposed) return;
-    // [상태관리] 듣는 중으로 바꾸고 문장·초안 초기화
-    _reviewState = ReviewState.listening;
-    _confirmedText = '';
-    _currentText = '';
-    _draft = null;
-    // [상태관리] 듣는 중 표시 알림
-    notifyListeners();
-    // [비동기] 10초 무응답 Timer 시작 → 만료되면 _onNoSpeech
-    _resetTimer(_noSpeech, _onNoSpeech);
-    // [수업:8장 실시간통신] 인식 시작: 결과는 _onText, 상태 변화는 _onStatus 콜백으로 들어온다.
-    await _speech.start(onText: _onText, onStatus: _onStatus, localeId: _studentLocaleId);
   }
 
   /// [흐름:신청서작성 3] [수업:8장 실시간통신] 음성 인식 결과 콜백
   /// 다음 단계: 5초 동안 새 단어가 없으면 Timer → _finishListening()
   void _onText(String words, bool isFinal) {
     if (_disposed || _reviewState != ReviewState.listening) return;
-    if (words.isEmpty) return; // [강의 밖] 빈 결과 무시 (CallViewModel과 같은 이유)
+    if (words.trim().isEmpty) return; // [강의 밖] 빈 결과 무시 (CallViewModel과 같은 이유)
     // [상태관리] 확정 문장 + 최신 인식 문장으로 교체
     _currentText = '$_confirmedText $words'.trim();
     _reviewError = null;
@@ -258,10 +279,33 @@ class ApplicationViewModel extends ChangeNotifier {
   void _onStatus(String status) {
     if (_disposed) return;
     if (status == 'done' && _reviewState == ReviewState.listening) {
-      _confirmedText = _currentText;
-      // [수업:8장 실시간통신] 다시 듣기 (같은 콜백 연결)
-      _speech.start(onText: _onText, onStatus: _onStatus, localeId: _studentLocaleId);
+      // [강의 밖] 통화와 동일하게 엔진 종료가 정리된 뒤 한 번만 재시작한다.
+      _listenRestart?.cancel();
+      _listenRestart = Timer(const Duration(milliseconds: 500), () async {
+        if (_disposed ||
+            _reviewState != ReviewState.listening ||
+            _speech.speech.isListening) {
+          return;
+        }
+        _confirmedText = _currentText;
+        await _speech.start(
+            onText: _onText,
+            onStatus: _onStatus,
+            localeId: _studentLocaleId,
+            onError: _onSpeechError);
+      });
     }
+  }
+
+  // [강의 밖] 권한/엔진 오류는 다시 말하기가 가능한 상태로 돌린다.
+  void _onSpeechError() {
+    if (_disposed || _reviewState != ReviewState.listening) return;
+    _listenRestart?.cancel();
+    _timer?.cancel();
+    _reviewState = ReviewState.preview;
+    _reviewError = _strings.speechUnavailable;
+    _speech.stop();
+    notifyListeners();
   }
 
   /// [흐름:신청서작성 3] [비동기] 5초 침묵 Timer 만료 → 듣기를 끝낸다.
@@ -281,7 +325,9 @@ class ApplicationViewModel extends ChangeNotifier {
   /// [흐름:신청서작성 3] [비동기] 10초 무응답 Timer 만료 → 질문을 다시 재생한다.
   /// 이전 단계: _startListening()의 _resetTimer(_noSpeech, _onNoSpeech) → 다음 단계: _ask()
   Future<void> _onNoSpeech() async {
-    if (_reviewState != ReviewState.listening || _currentText.isNotEmpty) return;
+    if (_reviewState != ReviewState.listening || _currentText.isNotEmpty) {
+      return;
+    }
     _reviewState = ReviewState.asking; // 듣기를 끝내고 질문을 다시 재생
     // [상태관리] 질문 중 표시 알림
     notifyListeners();
@@ -312,7 +358,8 @@ class ApplicationViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       // [AI] [비동기] TranslationRepository.polishReason: Api면 AI가 JSON {korean, backTranslation} → ReasonDraft, Demo면 대체 결과
-      final draft = await _translation.polishReason(_currentText, from: _studentLang);
+      final draft =
+          await _translation.polishReason(_currentText, from: _studentLang);
       if (_disposed) return;
       // [상태관리] 정리된 사유 초안 저장
       _draft = draft;
@@ -372,7 +419,9 @@ class ApplicationViewModel extends ChangeNotifier {
   Future<void> confirm(Map<String, String> extraValues) async {
     final draft = _draft;
     // [비동기] 초안이 없거나 미리보기 상태가 아니면 무시 (중복 저장 차단)
-    if (draft == null || _reviewState != ReviewState.preview || _disposed) return;
+    if (draft == null || _reviewState != ReviewState.preview || _disposed) {
+      return;
+    }
     // [상태관리] 저장 중으로 바꾸고 알림
     _reviewState = ReviewState.saving;
     _reviewError = null;
@@ -403,6 +452,7 @@ class ApplicationViewModel extends ChangeNotifier {
   // [수업:4장 상태관리] dispose: 화면을 나가면 ChangeNotifierProvider가 호출 → 자원 해제
   @override
   void dispose() {
+    _listenRestart?.cancel();
     // [비동기] 이후 콜백·notifyListeners 차단
     _disposed = true;
     // [비동기] [수업:8장 실시간통신] Timer cancel, StreamSubscription 2개 cancel
