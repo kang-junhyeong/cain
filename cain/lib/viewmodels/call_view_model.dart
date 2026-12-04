@@ -440,8 +440,12 @@ class CallViewModel extends ChangeNotifier {
   String _aiError(Object e, String fallback) {
     if (e is TimeoutException) return _strings.aiTimeout;
     if (e is AiApiException) {
-      if (e.statusCode == 401) return _strings.aiKeyInvalid;
-      if (e.statusCode == 429) return _strings.aiBusy;
+      // [강의 밖] 오류 종류(kind)별 문구: 키 없음 / 키 값 오류 / 사용 제한 키 / 사용량 초과 / 모델 이름
+      if (e.kind == 'noKey') return _strings.aiNoKey;
+      if (e.kind == 'invalidKey') return _strings.aiKeyInvalid;
+      if (e.kind == 'blocked') return _strings.aiKeyBlocked;
+      if (e.kind == 'quota') return _strings.aiBusy;
+      if (e.kind == 'model') return _strings.aiModelNotFound;
     }
     return fallback;
   }

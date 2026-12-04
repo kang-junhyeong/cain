@@ -75,8 +75,12 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
   String _aiError(AppStrings strings, Object e) {
     if (e is TimeoutException) return strings.aiTimeout;
     if (e is AiApiException) {
-      if (e.statusCode == 401) return strings.aiKeyInvalid;
-      if (e.statusCode == 429) return strings.aiBusy;
+      // [강의 밖] 오류 종류(kind)별 문구: 키 없음 / 키 값 오류 / 사용 제한 키 / 사용량 초과 / 모델 이름
+      if (e.kind == 'noKey') return strings.aiNoKey;
+      if (e.kind == 'invalidKey') return strings.aiKeyInvalid;
+      if (e.kind == 'blocked') return strings.aiKeyBlocked;
+      if (e.kind == 'quota') return strings.aiBusy;
+      if (e.kind == 'model') return strings.aiModelNotFound;
     }
     return strings.summaryFailed;
   }

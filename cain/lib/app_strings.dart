@@ -671,17 +671,36 @@ class AppStrings {
   // CallViewModel._aiError, ApplicationViewModel._aiError 등이 사용. 아래 callEndFailed는 통화 종료 실패 문구
   // P10: 통역·요약·사유 화면의 AI 사용량 초과 (429). AI 질문 화면은 기존 aiRateLimited 그대로
   String get aiBusy => _t(
-    ko: 'AI 사용량이 많아요. 잠시 후 다시 시도해 주세요.',
+    ko: '사용량 한도를 초과했어요. 잠시 후 다시 시도해 주세요.',
     en: 'The AI is busy right now. Please try again in a moment.',
     zh: 'AI 使用量较多，请稍后再试。',
     bn: 'AI এখন ব্যস্ত। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
   );
   // P10: AI 키 오류 (401). 시간 초과는 기존 aiTimeout 재사용
   String get aiKeyInvalid => _t(
-    ko: 'AI 키가 올바르지 않아요. env.json의 GEMINI_API_KEY를 확인해 주세요.',
-    en: 'The AI key is invalid. Please check GEMINI_API_KEY in env.json.',
-    zh: 'AI 密钥无效，请检查 env.json 中的 GEMINI_API_KEY。',
-    bn: 'AI কী সঠিক নয়। env.json-এর GEMINI_API_KEY দেখুন।',
+    ko: 'AI 키 값이 잘못됐어요. env.json의 GEMINI_API_KEY를 확인해 주세요.',
+    en: 'The AI key value is wrong. Please check GEMINI_API_KEY in env.json.',
+    zh: 'AI 密钥值错误，请检查 env.json 中的 GEMINI_API_KEY。',
+    bn: 'AI কী-এর মান ভুল। env.json-এর GEMINI_API_KEY দেখুন।',
+  );
+  // [강의 밖] AI 키 진단 문구: 키 없음 / Gemini 사용 제한 키 / 모델 이름 오류
+  String get aiNoKey => _t(
+    ko: 'env.json이 실행 옵션으로 전달되지 않았어요.',
+    en: 'env.json was not passed as a run option.',
+    zh: 'env.json 未作为运行选项传入。',
+    bn: 'env.json রান অপশন হিসেবে দেওয়া হয়নি।',
+  );
+  String get aiKeyBlocked => _t(
+    ko: '이 키는 Gemini API 사용이 제한돼 있어요(Firebase 전용 키일 수 있음).',
+    en: 'This key is restricted from the Gemini API (it may be a Firebase-only key).',
+    zh: '此密钥被限制使用 Gemini API（可能是 Firebase 专用密钥）。',
+    bn: 'এই কী দিয়ে Gemini API ব্যবহার সীমিত (এটি Firebase-এর কী হতে পারে)।',
+  );
+  String get aiModelNotFound => _t(
+    ko: '모델 이름이 잘못됐어요.',
+    en: 'The model name is wrong.',
+    zh: '模型名称错误。',
+    bn: 'মডেলের নাম ভুল।',
   );
   String get callEndFailed => _t(
     ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',

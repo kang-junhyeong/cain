@@ -6,34 +6,74 @@
 // 관련 흐름: [흐름:통역통화 6] [흐름:통화요약 3] [흐름:신청서작성 4]
 // 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:2장 Dart]
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
+import 'gemini_models.dart';
 
 // 5장 askAi: 키는 실행 시 --dart-define-from-file=env.json 으로 주입
 // [AI] [수업:5장 생성형AI] 키 값은 코드에 쓰지 않고 실행할 때 주입받는다 (비어 있으면 main이 Demo 구현을 고른다)
 const apiKey = String.fromEnvironment('GEMINI_API_KEY');
 
-// TODO(키 확인): 모델 이름은 Google AI Studio에서 쓸 수 있는 모델로 확인
-const _textModel = 'gemini-2.5-flash';
+// 모델 이름은 gemini_models.dart의 geminiTextModel 한곳에서 관리한다
 
 /// 6장: 서버가 200이 아닌 상태 코드를 돌려줬을 때 던지는 예외 (P3 음성에서도 재사용)
 /// [통신] [수업:6장 비동기HTTP] statusCode를 담아 던진다 → ViewModel._aiError()가 401(키 오류)·429(사용량 초과)를 오류 문구로 바꾼다
 class AiApiException implements Exception {
   final int statusCode;
+  // [강의 밖] 오류 종류: noKey / invalidKey / blocked / quota / model / other
+  // ViewModel._aiError()가 이 값으로 오류 문구를 고른다
+  final String kind;
 
-  const AiApiException(this.statusCode);
+  const AiApiException(this.statusCode, [this.kind = 'other']);
 
   @override
-  String toString() => 'AiApiException($statusCode)';
+  String toString() => 'AiApiException($statusCode, $kind)';
 }
 
-/// Gemini 오류 응답을 화면이 쓰는 상태 코드로 맞춘다.
-/// Gemini는 잘못된 키를 401이 아니라 400(API_KEY_INVALID)이나 403으로 돌려주므로
-/// 화면 쪽 기존 처리(401 키 오류 / 429 사용량 초과)를 그대로 쓰도록 401로 바꾼다.
+/// [강의 밖] 진단 로그: 키는 앞 6자리와 길이만 출력한다 (전체 키는 절대 출력하지 않음)
+void logGeminiKey() {
+  if (apiKey.isEmpty) {
+    debugPrint('[Gemini] 키 없음: env.json이 전달되지 않음 (--dart-define-from-file=env.json 확인)');
+  } else {
+    final head = apiKey.length < 6 ? apiKey : apiKey.substring(0, 6);
+    debugPrint('[Gemini] 키 앞 6자리=$head..., 길이=${apiKey.length}');
+  }
+}
+
+/// 키가 비었으면 호출 전에 막는다 (main은 키가 없으면 Demo를 쓰므로 보통은 오지 않음)
+void checkGeminiKey() {
+  if (apiKey.isEmpty) {
+    logGeminiKey();
+    throw const AiApiException(0, 'noKey');
+  }
+}
+
+/// Gemini 오류 응답을 오류 종류(kind)로 나눈다.
+/// Gemini는 키 오류를 401이 아니라 400(API_KEY_INVALID)·403(PERMISSION_DENIED)으로 돌려준다.
+/// [강의 밖] 실패하면 statusCode, error.status, error.message를 debugPrint로 남긴다.
 AiApiException geminiError(http.Response response) {
   final code = response.statusCode;
-  if (code == 403 || (code == 400 && response.body.contains('API_KEY_INVALID'))) {
-    return const AiApiException(401);
+  var status = '';
+  var message = '';
+  try {
+    final error = jsonDecode(utf8.decode(response.bodyBytes))['error'];
+    status = error['status'] ?? '';
+    message = error['message'] ?? '';
+  } catch (_) {
+    // body가 JSON이 아니면 상태 코드만으로 나눈다
   }
+  debugPrint('[Gemini] 실패 statusCode=$code, error.status=$status, error.message=$message');
+  logGeminiKey();
+
+  final body = response.body;
+  if (code == 400 && body.contains('API_KEY_INVALID')) {
+    return AiApiException(code, 'invalidKey');
+  }
+  if (code == 403 || status == 'PERMISSION_DENIED' || body.contains('API_KEY_SERVICE_BLOCKED')) {
+    return AiApiException(code, 'blocked');
+  }
+  if (code == 429 || status == 'RESOURCE_EXHAUSTED') return AiApiException(code, 'quota');
+  if (code == 404) return AiApiException(code, 'model');
   return AiApiException(code);
 }
 
@@ -48,10 +88,11 @@ class AiTextService {
   // - 신청서작성 4: 이전 단계: ApplicationViewModel._polish() → ApiTranslationRepository.polishReason() → ask() → 다음 단계: _decodeObject() → ReasonDraft.fromJson()
   // 매개변수: prompt(완성된 지시문), maxOutputTokens(답 길이 상한, 명명된 선택 매개변수). 반환: AI 답 글자
   Future<String> ask(String prompt, {int maxOutputTokens = 300}) async {
+    checkGeminiKey(); // [강의 밖] 키가 비면 호출하지 않고 noKey 오류
     // [통신] [비동기] [수업:6장 비동기HTTP] await http.post: 응답이 올 때까지 기다린다 (Future)
     final response = await http
         .post(
-          Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$_textModel:generateContent'),
+          Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$geminiTextModel:generateContent'),
           // [통신] 헤더: x-goog-api-key 키 인증 + body가 JSON이라고 알림
           headers: {
             'x-goog-api-key': apiKey,
@@ -68,8 +109,9 @@ class AiTextService {
             ],
             'generationConfig': {
               'maxOutputTokens': maxOutputTokens,
-              // 생각(thinking) 토큰이 출력 한도를 먹지 않게 끈다 (5장 effort none과 같은 목적)
-              'thinkingConfig': {'thinkingBudget': 0},
+              // 생각(thinking)을 최소로 줄여 출력 한도를 먹지 않게 한다 (5장 effort none과 같은 목적)
+              // Gemini 3.x는 thinkingBudget: 0을 거부(400)하므로 thinkingLevel: 'minimal'을 쓴다
+              'thinkingConfig': {'thinkingLevel': 'minimal'},
             },
           }),
         )

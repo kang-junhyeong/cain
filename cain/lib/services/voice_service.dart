@@ -14,10 +14,9 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:http/http.dart' as http;
 import 'ai_text_service.dart';
+import 'gemini_models.dart';
 
-// TODO(키 확인): 모델·목소리 이름은 Google AI Studio에서 확인
-// [AI] TTS 모델·목소리 이름 (상수)
-const _ttsModel = 'gemini-2.5-flash-preview-tts';
+// [AI] TTS 목소리 이름 (상수). 모델 이름은 gemini_models.dart의 geminiTtsModel
 const _ttsVoice = 'Kore';
 
 /// [구조] [AI] [강의 밖] AI 음성을 받아 재생. 화면·ViewModel은 VoiceRepository를 통해서만 쓴다
@@ -39,11 +38,12 @@ class VoiceService {
   Future<void> speak(String text) async {
     // [강의 밖] 시작할 때의 세대 번호를 기억한다 (응답 뒤 stop() 여부 확인용)
     final generation = _generation;
+    checkGeminiKey(); // [강의 밖] 키가 비면 호출하지 않고 noKey 오류
     // 5장 askAi 모양: http.post + String.fromEnvironment 키, 응답은 JSON 안의 base64 음성
     // [통신] [비동기] [수업:6장 비동기HTTP] await http.post: TTS 응답을 기다린다
     final response = await http
         .post(
-          Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$_ttsModel:generateContent'),
+          Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$geminiTtsModel:generateContent'),
           // [통신] x-goog-api-key 키 인증 + JSON body 헤더 (키는 ai_text_service.dart의 apiKey 재사용)
           headers: {
             'x-goog-api-key': apiKey,
@@ -76,11 +76,13 @@ class VoiceService {
     // 예: 통화 종료·화면 나가기 뒤에 늦게 온 음성이 재생되거나 다음 차례와 겹치는 것을 막는다.
     if (generation != _generation) return;
 
-    // [강의 밖] Gemini 음성은 base64로 된 PCM(16bit, mono)이라 WAV 머리말을 붙여야 재생된다.
+    // [강의 밖] Gemini 음성은 base64로 온다. 모델에 따라 WAV이거나 PCM(16bit, mono)이며, PCM은 WAV 머리말을 붙여야 재생된다.
     final data = jsonDecode(utf8.decode(response.bodyBytes));
     final inline = data['candidates'][0]['content']['parts'][0]['inlineData'];
-    final pcm = base64Decode(inline['data']);
-    final wav = _pcmToWav(pcm, _sampleRate(inline['mimeType'] ?? ''));
+    final audio = base64Decode(inline['data']);
+    final String mimeType = inline['mimeType'] ?? '';
+    // [강의 밖] 이미 WAV(audio/wav)면 그대로, PCM(audio/L16 등)이면 WAV 머리말을 붙인다
+    final wav = mimeType.contains('wav') ? audio : _pcmToWav(audio, _sampleRate(mimeType));
 
     // [강의 밖] 재생 완료 감지: onPlayerComplete는 stop()에서는 오지 않으므로
     // Completer 하나를 '완료 이벤트' 또는 'stop()' 중 먼저 오는 쪽이 완료시킨다.
