@@ -1,7 +1,7 @@
 import '../services/voice_service.dart';
 import 'voice_repository.dart';
 
-/// VoiceService로 AI 음성을 재생하는 실제 구현 (OPENAI_API_KEY가 있을 때) [강의 밖]
+/// VoiceService로 AI 음성을 재생하는 실제 구현 (GEMINI_API_KEY가 있을 때) [강의 밖]
 class ApiVoiceRepository implements VoiceRepository {
   final VoiceService _service;
 

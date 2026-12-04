@@ -5,7 +5,7 @@ import '../models/call_summary.dart';
 import '../services/ai_text_service.dart';
 import 'translation_repository.dart';
 
-/// AiTextService로 번역하는 실제 구현 (OPENAI_API_KEY가 있을 때)
+/// AiTextService로 번역하는 실제 구현 (GEMINI_API_KEY가 있을 때)
 class ApiTranslationRepository implements TranslationRepository {
   final AiTextService _service;
 

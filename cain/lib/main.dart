@@ -55,11 +55,11 @@ Future<void> main() async {
   final FormRepository formRepository = DemoFormRepository(service: cloudCallService, fill: FormFillService());
 
   // 장학금 통역 통화: CAIN_API_BASE 방식을 확장. 키가 없으면 Demo로 P2~P8 전체를 시험한다
-  const openAiKey = String.fromEnvironment('OPENAI_API_KEY');
-  final TranslationRepository translationRepository = openAiKey.isEmpty
+  const geminiKey = String.fromEnvironment('GEMINI_API_KEY');
+  final TranslationRepository translationRepository = geminiKey.isEmpty
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());
-  final VoiceRepository voiceRepository = openAiKey.isEmpty
+  final VoiceRepository voiceRepository = geminiKey.isEmpty
       ? DemoVoiceRepository() // 소리 없이 글자 수만큼 대기 후 '재생 완료'
       : ApiVoiceRepository(VoiceService()); // [강의 밖] AI 음성 + audioplayers
 

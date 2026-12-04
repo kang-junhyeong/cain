@@ -32,7 +32,7 @@
 
 | 파일 | 내용 | 만드는 법 |
 |---|---|---|
-| `cain/env.json` | `MAPS_API_KEY`, `TMAP_APP_KEY`, `OPENAI_API_KEY` | `cain/env.example.json`을 복사해 값 입력. `OPENAI_API_KEY`는 비워도 됨(Demo 모드) |
+| `cain/env.json` | `MAPS_API_KEY`, `TMAP_APP_KEY`, `GEMINI_API_KEY` | `cain/env.example.json`을 복사해 값 입력. `GEMINI_API_KEY`는 비워도 됨(Demo 모드) |
 | `cain/lib/config/firebase_config.dart` | `firebaseOptions` (apiKey, appId, messagingSenderId, projectId, storageBucket) | 10장 lab10 형식. 팀원에게 받기 |
 
 - 두 파일과 `flutterfire configure` 생성물(`lib/firebase_options.dart`, `android/app/google-services.json`, `firebase.json`)은 `.gitignore`에 있다. **커밋하지 않는다.**
@@ -46,7 +46,7 @@ flutter run --dart-define-from-file=env.json
 
 ### 3. Demo / Api 모드
 
-`OPENAI_API_KEY`가 비어 있으면 Demo, 값이 있으면 Api 구현을 쓴다 (`main.dart`에서 교체).
+`GEMINI_API_KEY`가 비어 있으면 Demo, 값이 있으면 Api 구현을 쓴다 (`main.dart`에서 교체).
 
 | 기능 | Demo (키 없음) | Api (키 있음) |
 |---|---|---|
