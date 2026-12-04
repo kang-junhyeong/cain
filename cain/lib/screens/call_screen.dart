@@ -1,3 +1,10 @@
+// ===== [구조] call_screen.dart =====
+// 역할: 학생·담당자 두 폰이 차례대로 말하고(음성 인식) AI 번역을 듣는 통역 통화 화면(장면 02~04). 학생에게는 신청서 실시간 패널도 보인다.
+// 계층: View
+// 누가 나를 쓰나: ScholarshipInquiryScreen _InquiryBodyState._startCall()(role 'student'), StaffWaitingScreen _WaitingBody._accept()(role 'staff')
+// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), LocaleProvider, FormLivePanel, CallSummaryScreen, CallMessage
+// 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 8] [흐름:통화요약 1] [흐름:신청서작성 1]
+// 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_strings.dart';
@@ -13,6 +20,8 @@ import '../widgets/form_live_panel.dart';
 import 'call_summary_screen.dart';
 
 /// 장면 02~04 통화 화면: 연결 → 차례대로 듣기·번역·재생 → 종료
+/// [구조] StatelessWidget. 생성자로 callId(통화방 id)와 role('student' | 'staff')을 받는다
+/// 결과: 학생 쪽은 요약 화면에서 'home'이 오면 pop(context, 'home'), 담당자 쪽은 값 없이 pop
 class CallScreen extends StatelessWidget {
   final String callId;
   final String role; // 'student' | 'staff'
@@ -22,6 +31,8 @@ class CallScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 7장: ChangeNotifierProvider(create:)로 ViewModel 수명을 화면에 맞춤
+    // [상태관리] [흐름:통역통화 3] ChangeNotifierProvider(create: CallViewModel..start())
+    // start → watchCall/watchMessages(학생은 watchForm도) listen [수업:8장 실시간통신]. 화면이 닫히면 Provider가 dispose → 구독 해제
     return ChangeNotifierProvider(
       create: (context) => CallViewModel(
         callRepo: context.read<CallRepository>(),
@@ -45,25 +56,33 @@ class _CallBody extends StatefulWidget {
 }
 
 class _CallBodyState extends State<_CallBody> {
+  // [상태관리] _vm: initState에서 read로 한 번 잡아 둔 ViewModel (addListener/removeListener용)
+  // _handledEnd: 종료 이동을 한 번만 하기 위한 플래그 / _panelOpen: setState로 바꾸는 패널 펼침 상태
   late final CallViewModel _vm;
   bool _handledEnd = false;
   bool _panelOpen = true; // 신청서 패널 접기·펼치기 (기본 펼침)
 
+  /// [흐름:통역통화 3] [상태관리] [수업:4장 상태관리] initState: addListener(_onVmChanged) 등록
   @override
   void initState() {
     super.initState();
     // [강의 밖] 7장 ChangeNotifier.addListener: 종료 순간에 한 번만 화면 이동을 하기 위해
     // (ViewModel은 Navigator를 쓸 수 없으므로 화면이 상태 변화를 듣고 이동한다)
     _vm = context.read<CallViewModel>();
+    // [상태관리] notifyListeners가 올 때마다 _onVmChanged 호출 (build 재빌드와 별개로 "종료 이벤트"를 받는 용도)
     _vm.addListener(_onVmChanged);
   }
 
+  /// [수업:4장 상태관리] dispose: removeListener로 리스너 해제 (ViewModel 자체는 Provider가 dispose)
   @override
   void dispose() {
     _vm.removeListener(_onVmChanged);
     super.dispose();
   }
 
+  /// [흐름:통역통화 8] [상태관리] 상태가 CallState.ended가 되는 순간 한 번만 화면 이동
+  /// 학생 → _openSummary() / 담당자 → _returnToWaiting()
+  /// 이전 단계: CallViewModel.end() → _onRoom → _endLocal() → 다음 단계: [흐름:통화요약 1] _openSummary()
   void _onVmChanged() {
     if (_handledEnd || _vm.state != CallState.ended) return;
     _handledEnd = true;
@@ -75,16 +94,21 @@ class _CallBodyState extends State<_CallBody> {
   }
 
   /// 학생: 요약 화면. 'home'이면 위로 전달 (기존 S11 방식)
+  /// [흐름:통화요약 1] [화면이동] 생성자로 callId 전달, pop으로 String('home')을 돌려받는다
+  /// 이전 단계: [흐름:통역통화 8] _onVmChanged() → 다음 단계: [흐름:통화요약 2] _CallSummaryScreenState._load()
   Future<void> _openSummary() async {
+    // [화면이동] [비동기] await Navigator.push<String>(CallSummaryScreen(callId))
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => CallSummaryScreen(callId: _vm.callId)),
     );
     if (!mounted) return;
+    // [화면이동] 'home'이면 통화 화면도 pop(context, 'home') → ScholarshipInquiryScreen으로 전달
     if (result == 'home') Navigator.pop(context, 'home');
   }
 
   /// 담당자: "통화가 종료되었어요" 표시 후 2초 뒤 대기 화면으로
+  /// [흐름:통역통화 8] [비동기] [화면이동] Future.delayed 2초 → mounted 확인 → 값 없이 pop → StaffWaitingScreen
   Future<void> _returnToWaiting() async {
     await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
@@ -97,6 +121,8 @@ class _CallBodyState extends State<_CallBody> {
     return '$m:$s';
   }
 
+  /// CallState별 상태 문구: connecting(연결 중) / listening(🎤 듣는 중) / translating(⏳ 번역 중)
+  /// waitingOther(상대 차례) / playing(번역 재생) / ended(종료). introPlaying이면 안내 음성 문구가 우선
   String _stateLabel(AppStrings strings, CallViewModel vm) {
     if (vm.introPlaying) return '🔊 ${strings.introPlaying}';
     switch (vm.state) {
@@ -115,9 +141,14 @@ class _CallBodyState extends State<_CallBody> {
     }
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar: 언어쌍 + 통화 시간) > SafeArea > Column[
+  ///   상태 Container(상태 문구, 진행 바, 음소거·오류), Expanded(ListView: _MessageBubble들 + 인식 중 문장),
+  ///   FormLivePanel(학생만), 하단 버튼(Row: 음소거·종료 / 종료 후: 요약 보기·나가기)]
+  /// CallState별: connecting·translating → 진행 바 / listening → 인식 중 문장 / connecting 외 → 통화 시간 / ended → 하단이 요약·나가기 버튼
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(context.watch<LocaleProvider>().locale);
+    // [상태관리] watch: 상태·메시지·통화 시간(Timer.periodic 1초)·신청서가 바뀔 때마다 재빌드
     final vm = context.watch<CallViewModel>();
     final ended = vm.state == CallState.ended;
 
@@ -167,6 +198,7 @@ class _CallBodyState extends State<_CallBody> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // [수업:8장 실시간통신] vm.messages: watchMessages(snapshots)로 받은 발화 목록. 내 발화는 오른쪽 정렬
                   for (final m in vm.messages) _MessageBubble(message: m, isMine: m.speaker == vm.role, strings: strings),
                   // 인식 중인 문장
                   if (vm.state == CallState.listening && vm.currentText.isNotEmpty)
@@ -188,6 +220,7 @@ class _CallBodyState extends State<_CallBody> {
             ),
 
             // 장면 05: 신청서 실시간 패널 (학생만)
+            // [흐름:신청서작성 1] vm.form: watchForm 스트림 값 → FormLivePanel이 통화 중 채워지는 칸을 실시간 표시
             if (vm.role == 'student')
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -198,6 +231,7 @@ class _CallBodyState extends State<_CallBody> {
                       form: vm.form,
                       strings: strings,
                       expanded: _panelOpen,
+                      // [상태관리] 패널 헤더 탭 → setState로 접기·펼치기
                       onHeaderTap: () => setState(() => _panelOpen = !_panelOpen),
                     ),
                   ),
@@ -212,7 +246,9 @@ class _CallBodyState extends State<_CallBody> {
                       width: double.infinity,
                       // 학생은 요약 화면에서 뒤로 돌아온 경우 다시 요약을 볼 수 있게
                       child: vm.role == 'student'
+                          // [화면이동] 학생: [요약 보기] → _openSummary()
                           ? FilledButton(onPressed: _openSummary, child: Text(strings.viewSummary))
+                          // [화면이동] 담당자: [나가기] → 값 없이 pop
                           : FilledButton(onPressed: () => Navigator.pop(context), child: Text(strings.leaveCall)),
                     )
                   : Row(
@@ -222,6 +258,7 @@ class _CallBodyState extends State<_CallBody> {
                           children: [
                             IconButton.filledTonal(
                               iconSize: 32,
+                              // [상태관리] 음소거 토글 → CallViewModel.toggleMute()
                               onPressed: vm.toggleMute,
                               icon: Icon(vm.muted ? Icons.mic_off : Icons.mic),
                             ),
@@ -233,6 +270,7 @@ class _CallBodyState extends State<_CallBody> {
                             IconButton.filled(
                               iconSize: 32,
                               style: IconButton.styleFrom(backgroundColor: Colors.red),
+                              // [흐름:통역통화 8] [종료] → CallViewModel.end() → CallRepository.end(status 'ended'). 종료 처리 중에는 비활성화
                               onPressed: vm.isEnding ? null : vm.end,
                               icon: const Icon(Icons.call_end),
                             ),
@@ -250,6 +288,7 @@ class _CallBodyState extends State<_CallBody> {
 }
 
 /// 발화 1개: 화자, 원문, 번역 자막
+/// [수업:2장 Dart] message, isMine(내 발화 여부), strings를 생성자로 받는다
 class _MessageBubble extends StatelessWidget {
   final CallMessage message;
   final bool isMine;
@@ -257,6 +296,7 @@ class _MessageBubble extends StatelessWidget {
 
   const _MessageBubble({required this.message, required this.isMine, required this.strings});
 
+  /// [수업:3장 레이아웃] 위젯 트리: Align(내 발화는 오른쪽) > Container > Column[화자, 원문, 번역문]
   @override
   Widget build(BuildContext context) {
     final speaker = message.speaker == 'student' ? strings.roleStudent : strings.roleStaff;

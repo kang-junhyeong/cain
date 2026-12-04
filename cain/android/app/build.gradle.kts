@@ -1,3 +1,6 @@
+// ===== [구조] android/app/build.gradle.kts (팀이 수정한 플랫폼 파일) =====
+// 역할: env.json의 MAPS_API_KEY를 읽어 AndroidManifest의 ${MAPS_API_KEY} 자리에 넣는다(manifestPlaceholders).
+// 키 값은 저장소에 없다. Dart 쪽 키(GEMINI_API_KEY, TMAP_APP_KEY)는 --dart-define-from-file=env.json → String.fromEnvironment로 받는다.
 // API 키는 cain/env.json에서 읽는다 (Git 제외 파일, env.example.json 참고)
 val envJson = rootProject.file("../env.json")
 @Suppress("UNCHECKED_CAST")

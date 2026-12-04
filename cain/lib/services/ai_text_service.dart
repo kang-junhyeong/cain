@@ -1,13 +1,22 @@
+// ===== [구조] ai_text_service.dart =====
+// 역할: Gemini API(generateContent)에 프롬프트를 보내 글자 답을 받는 HTTP 서비스 (번역·요약·신청 사유 정리 공용)
+// 계층: Service
+// 누가 나를 쓰나: ApiTranslationRepository (main.dart에서 GEMINI_API_KEY가 있을 때 AiTextService() 생성), VoiceService(apiKey·AiApiException 재사용), CallViewModel·ApplicationViewModel._aiError(AiApiException 상태 코드 분기)
+// 내가 쓰는 것: http, dart:convert(jsonEncode/jsonDecode), String.fromEnvironment('GEMINI_API_KEY')
+// 관련 흐름: [흐름:통역통화 6] [흐름:통화요약 3] [흐름:신청서작성 4]
+// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:2장 Dart]
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 // 5장 askAi: 키는 실행 시 --dart-define-from-file=env.json 으로 주입
+// [AI] [수업:5장 생성형AI] 키 값은 코드에 쓰지 않고 실행할 때 주입받는다 (비어 있으면 main이 Demo 구현을 고른다)
 const apiKey = String.fromEnvironment('GEMINI_API_KEY');
 
 // TODO(키 확인): 모델 이름은 Google AI Studio에서 쓸 수 있는 모델로 확인
 const _textModel = 'gemini-2.5-flash';
 
 /// 6장: 서버가 200이 아닌 상태 코드를 돌려줬을 때 던지는 예외 (P3 음성에서도 재사용)
+/// [통신] [수업:6장 비동기HTTP] statusCode를 담아 던진다 → ViewModel._aiError()가 401(키 오류)·429(사용량 초과)를 오류 문구로 바꾼다
 class AiApiException implements Exception {
   final int statusCode;
 
@@ -29,17 +38,26 @@ AiApiException geminiError(http.Response response) {
 }
 
 /// 번역·요약·정리용 AI 텍스트 호출 (5장 askAi와 같은 모양, Gemini API)
+/// [구조] [AI] Repository가 프롬프트만 넘기면 AI 답 문자열을 돌려준다. 화면·ViewModel은 직접 쓰지 않는다
 class AiTextService {
   // 5장 askAi 모양: http.post → jsonDecode → candidates[0].content.parts[0].text
   // [강의 밖] maxOutputTokens 선택 인자: 요약 5항목은 300토큰이면 잘릴 수 있어 요약만 늘린다
+  // [AI] [비동기] [흐름:통역통화 6] [흐름:통화요약 3] [흐름:신청서작성 4]
+  // - 통역통화 6: 이전 단계: CallViewModel._finishTurn() → ApiTranslationRepository.translate() → ask() → 다음 단계: CallRepository.sendMessage()
+  // - 통화요약 3: 이전 단계: ApiTranslationRepository.summarize()(5개 키 JSON 프롬프트, maxOutputTokens: 600) → ask() → 다음 단계: _decodeObject() → CallSummary.fromJson()
+  // - 신청서작성 4: 이전 단계: ApplicationViewModel._polish() → ApiTranslationRepository.polishReason() → ask() → 다음 단계: _decodeObject() → ReasonDraft.fromJson()
+  // 매개변수: prompt(완성된 지시문), maxOutputTokens(답 길이 상한, 명명된 선택 매개변수). 반환: AI 답 글자
   Future<String> ask(String prompt, {int maxOutputTokens = 300}) async {
+    // [통신] [비동기] [수업:6장 비동기HTTP] await http.post: 응답이 올 때까지 기다린다 (Future)
     final response = await http
         .post(
           Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$_textModel:generateContent'),
+          // [통신] 헤더: x-goog-api-key 키 인증 + body가 JSON이라고 알림
           headers: {
             'x-goog-api-key': apiKey,
             'Content-Type': 'application/json',
           },
+          // [통신] [AI] [수업:5장 생성형AI] body: Map → jsonEncode로 JSON 문자열. 'input'에 프롬프트를 넣는다
           body: jsonEncode({
             'contents': [
               {
@@ -55,9 +73,13 @@ class AiTextService {
             },
           }),
         )
+        // [비동기] 20초 안에 응답이 없으면 TimeoutException → ViewModel catch에서 aiTimeout 문구
         .timeout(const Duration(seconds: 20));
+    // [통신] [수업:6장 비동기HTTP] 상태 코드 확인: 200이 아니면 geminiError()로 AiApiException (429 = 사용량 초과 등)
     if (response.statusCode != 200) throw geminiError(response); // 6장
+    // [통신] [수업:6장 비동기HTTP] jsonDecode: JSON 문자열 → Map (한글이 깨지지 않게 bodyBytes를 utf8로 풀어서)
     final data = jsonDecode(utf8.decode(response.bodyBytes));
+    // [AI] [수업:5장 생성형AI] 응답 파싱 경로: data['candidates'][0]['content']['parts'][0]['text'] 가 AI 답 글자
     return data['candidates'][0]['content']['parts'][0]['text'];
   }
 }

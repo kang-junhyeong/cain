@@ -1,3 +1,10 @@
+// ===== [구조] form_review_screen.dart =====
+// 역할: 원본 양식(PDF)에 채운 신청서를 미리보기하고, 내용 수정·공유·원본 공지·통화 요약·제출 전 체크리스트를 제공한다(장면 07).
+// 계층: View
+// 누가 나를 쓰나: FormWorkScreen _FormWorkBodyState._openReview()
+// 내가 쓰는 것: FormRepository(buildFile, watchForm, saveStudentAnswers), CallRepository(watchCall), ScholarshipRepository(getAll), LocaleProvider, ApplicationForm(kFormFieldKeys), Scholarship, FormEditScreen, CallSummaryScreen, share_plus, syncfusion_flutter_pdfviewer, url_launcher
+// 관련 흐름: [흐름:신청서작성 6] [흐름:신청서작성 7] [흐름:신청서작성 8]
+// 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:6장 비동기HTTP]
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +23,8 @@ import 'call_summary_screen.dart';
 import 'form_edit_screen.dart';
 
 /// 장면 07: 원본 양식에 채운 결과 미리보기 · 수정 · 공유 · 제출 전 체크리스트
+/// [구조] StatefulWidget(setState 구조, ViewModel 없음). 생성자로 callId를 받는다
+/// 결과: 통화 요약 화면에서 'home'이 돌아오면 pop(context, 'home')
 class FormReviewScreen extends StatefulWidget {
   final String callId;
 
@@ -26,6 +35,7 @@ class FormReviewScreen extends StatefulWidget {
 }
 
 class _FormReviewScreenState extends State<FormReviewScreen> {
+  // [상태관리] setState로 바꾸는 상태: 파일 경로, 칸 값, 장학금, 로딩·오류, 미리보기 버전, 체크리스트
   String? _path;
   Map<String, String> _values = {};
   Scholarship? _scholarship;
@@ -34,6 +44,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   int _version = 0; // 같은 경로에 다시 만들었을 때 미리보기를 새로 그리기 위한 값
   final Set<int> _checked = {};
 
+  /// [흐름:신청서작성 6] [수업:4장 상태관리] initState에서 _load()로 파일 생성 시작
   @override
   void initState() {
     super.initState();
@@ -41,17 +52,23 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   }
 
   // CLAUDE.md 비동기 로드 규칙: try { … if (!mounted) return; setState } catch { 오류 문구 } finally { 로딩 해제 }
+  /// [흐름:신청서작성 6] [비동기] 원본 양식에 값을 채운 파일 생성 → 미리보기용 setState
+  /// 이전 단계: [흐름:신청서작성 5] _FormWorkBodyState._openReview() → 다음 단계: [흐름:신청서작성 7] _edit() / [흐름:신청서작성 8] _share()
   Future<void> _load() async {
     final forms = context.read<FormRepository>();
     final calls = context.read<CallRepository>();
     final scholarships = context.read<ScholarshipRepository>();
     final locale = context.read<LocaleProvider>().locale;
     try {
+      // [비동기] [흐름:신청서작성 6] FormRepository.buildFile: Demo 구현은 FormFillService로 원본 PDF를 채워 저장하고 경로를 돌려준다
       final path = await forms.buildFile(widget.callId); // 원본 양식에서 새로 채움 → status ready
+      // [통신] 스트림의 첫 값(.first)만 받아 현재 칸 값 읽기 (통화방도 같은 방식)
+      // [강의 밖] Stream.first: 스트림의 첫 값 하나만 Future로 받는다. 이유: 10장은 한 번 읽기를 get(), 계속 받기를 snapshots().listen으로만 다룬다. Repository 계약에 한 번 읽기 함수가 없어 기존 watch 스트림의 첫 값을 쓴다.
       final form = await forms.watchForm(widget.callId).first;
       final room = await calls.watchCall(widget.callId).first;
       final all = await scholarships.getAll();
       if (!mounted) return;
+      // [상태관리] 성공: 경로·칸 값·장학금 저장, _version++로 미리보기를 새로 그림
       setState(() {
         _path = path;
         _values = {for (final key in kFormFieldKeys) key: form.fields[key]?.value ?? ''};
@@ -62,12 +79,15 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
       });
     } catch (_) {
       if (!mounted) return;
+      // [비동기] 실패: 파일 생성 실패 문구
       setState(() => _errorMessage = AppStrings(locale).fileBuildFailed);
     } finally {
+      // [비동기] finally: 로딩 해제
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
+  /// [상태관리] [다시 시도]: setState로 로딩 표시 → _load()
   void _retry() {
     setState(() {
       _isLoading = true;
@@ -77,19 +97,24 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   }
 
   /// [내용 수정]: 4주차 데이터 왕복 — 현재 값 전달 → pop(수정값) → update 후 파일 다시 생성
+  /// [흐름:신청서작성 7] [화면이동] [수업:4장 상태관리] push<Map<String, String>>로 FormEditScreen(values)을 열고, pop<Map>으로 바뀐 칸만 돌려받는다
+  /// 이전 단계: [흐름:신청서작성 6] _load() 미리보기 → 다음 단계: saveStudentAnswers → _load()로 파일 다시 생성
   Future<void> _edit() async {
     final forms = context.read<FormRepository>();
     final locale = context.read<LocaleProvider>().locale;
+    // [화면이동] 생성자로 현재 칸 값 Map(_values) 전달. 뒤로 가기로 닫으면 null
     final changed = await Navigator.push<Map<String, String>>(
       context,
       MaterialPageRoute(builder: (_) => FormEditScreen(values: _values)),
     );
+    // [비동기] mounted 확인 + 취소(null)·변경 없음이면 아무것도 하지 않는다
     if (!mounted || changed == null || changed.isEmpty) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
     try {
+      // [비동기] [통신] 바뀐 칸을 신청서에 저장
       await forms.saveStudentAnswers(widget.callId, changed);
     } catch (_) {
       if (!mounted) return;
@@ -99,10 +124,12 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
       });
       return;
     }
+    // [흐름:신청서작성 7] 저장 후 _load()로 파일 다시 생성
     await _load();
   }
 
   /// [다운로드(공유·열기)] [강의 밖] share_plus 공유 시트 (이메일 첨부·파일 앱 저장·다른 앱으로 열기)
+  /// [흐름:신청서작성 8] [비동기] 실패하면 SnackBar 문구
   Future<void> _share() async {
     final path = _path;
     if (path == null) return;
@@ -115,6 +142,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     }
   }
 
+  /// [비동기] 원본 공지 URL을 외부 브라우저로 연다 (url_launcher)
   Future<void> _openNotice() async {
     final url = _scholarship?.noticeUrl;
     if (url == null) return;
@@ -125,15 +153,19 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   }
 
   /// [통화 요약]: 'home'이면 위로 전달 (기존 S11 방식)
+  /// [흐름:신청서작성 8] [화면이동] 생성자로 callId 전달 → CallSummaryScreen. pop으로 String('home')을 돌려받는다
   Future<void> _openSummary() async {
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => CallSummaryScreen(callId: widget.callId)),
     );
     if (!mounted) return;
+    // [화면이동] [흐름:신청서작성 8] 'home'이면 위(FormWorkScreen)로 pop(context, 'home') 전달
     if (result == 'home') Navigator.pop(context, 'home');
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > ListView[상태 배지, 미리보기 Container(로딩 / 다시 시도 / SfPdfViewer), 오류 Text, Row[내용 수정, 다운로드], Row[원본 공지, 통화 요약], 체크리스트 Container(CheckboxListTile x4)]
+  /// 상태별 표시: _isLoading → 로딩 + "파일 만드는 중" / path 없음 → [다시 시도] / 경로 있음 → PDF 미리보기. 로딩 중에는 수정·다운로드 비활성화
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(context.watch<LocaleProvider>().locale);
@@ -202,6 +234,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
+                  // [흐름:신청서작성 7] [내용 수정] → _edit()
                   onPressed: _isLoading || path == null ? null : _edit,
                   icon: const Icon(Icons.edit),
                   label: Text(strings.editContent),
@@ -210,6 +243,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
+                  // [흐름:신청서작성 8] [다운로드(공유·열기)] → _share()
                   onPressed: _isLoading || path == null ? null : _share,
                   icon: const Icon(Icons.download),
                   label: Text(strings.downloadShare),
@@ -230,6 +264,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
+                  // [흐름:신청서작성 8] [통화 요약] → _openSummary()
                   onPressed: _openSummary,
                   icon: const Icon(Icons.summarize),
                   label: Text(strings.viewCallSummary),
@@ -257,6 +292,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
                   CheckboxListTile(
                     dense: true,
                     value: _checked.contains(i),
+                    // [상태관리] 체크 → setState로 _checked Set 갱신 (화면 표시용, 저장하지 않음)
                     onChanged: (v) => setState(() => v == true ? _checked.add(i) : _checked.remove(i)),
                     title: Text(checklist[i]),
                   ),

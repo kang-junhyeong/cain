@@ -1,3 +1,10 @@
+// ===== [구조] scholarship_inquiry_screen.dart =====
+// 역할: 학생이 장학금 공지 URL로 담당 부서를 찾고, 통역 통화를 요청하는 화면(장면 01).
+// 계층: View
+// 누가 나를 쓰나: home_screen.dart _ScholarshipCallCard (Navigator.push)
+// 내가 쓰는 것: ScholarshipInquiryViewModel, ScholarshipRepository·ContactRepository·CallRepository·FormRepository(read로 ViewModel에 주입), ProfileViewModel, LocaleProvider, CallScreen, url_launcher
+// 관련 흐름: [흐름:장학금문의 1] [흐름:장학금문의 2] [흐름:장학금문의 3] [흐름:장학금문의 4] [흐름:장학금문의 5]
+// 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM]
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,12 +20,17 @@ import '../viewmodels/scholarship_inquiry_view_model.dart';
 import 'call_screen.dart';
 
 /// 장면 01: 학생이 장학금 문의(통역 통화)를 요청한다.
+/// [구조] StatelessWidget: ViewModel을 만들어 _InquiryBody에 내려주는 껍데기
+/// [흐름:장학금문의 1] home_screen.dart _ScholarshipCallCard에서 Navigator.push로 열린다 (생성자 인자 없음)
+/// 결과: 통화 쪽에서 'home'이 돌아오면 pop(context, 'home')
 class ScholarshipInquiryScreen extends StatelessWidget {
   const ScholarshipInquiryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     // 7장: ChangeNotifierProvider(create:)로 ViewModel 수명을 화면에 맞춤
+    // [상태관리] [흐름:장학금문의 2] ChangeNotifierProvider(create): 화면이 열릴 때 ScholarshipInquiryViewModel 생성, 닫히면 dispose
+    // Repository 4개는 main의 MultiProvider에 등록된 것을 context.read로 주입
     return ChangeNotifierProvider(
       create: (context) => ScholarshipInquiryViewModel(
         scholarships: context.read<ScholarshipRepository>(),
@@ -39,11 +51,13 @@ class _InquiryBody extends StatefulWidget {
 }
 
 class _InquiryBodyState extends State<_InquiryBody> {
+  // [입력검증] [수업:4장 상태관리] 요청 메모 최대 300자, Form 키, URL·요청 TextEditingController
   static const _maxLength = 300;
   final _formKey = GlobalKey<FormState>();
   final _urlCtrl = TextEditingController();
   final _requestCtrl = TextEditingController();
 
+  /// [수업:4장 상태관리] dispose: 컨트롤러 2개 정리
   @override
   void dispose() {
     _urlCtrl.dispose();
@@ -51,28 +65,38 @@ class _InquiryBodyState extends State<_InquiryBody> {
     super.dispose();
   }
 
+  /// [흐름:장학금문의 2] [부서 찾기] 버튼: Form validate → vm.lookup(url, locale)
+  /// 이전 단계: [흐름:장학금문의 1] 화면 진입 → 다음 단계: [흐름:장학금문의 3] ScholarshipInquiryViewModel.lookup()
   Future<void> _lookup() async {
     // 4주차 Form + validator
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     final locale = context.read<LocaleProvider>().locale;
+    // [비동기] [상태관리] read로 ViewModel 호출. 결과(scholarship·contact·errorMessage)는 build의 watch가 받아 _ResultCard로 표시
     await context.read<ScholarshipInquiryViewModel>().lookup(_urlCtrl.text, locale);
   }
 
+  /// [흐름:장학금문의 4] [흐름:장학금문의 5] [통화 요청] 버튼: vm.startCall → callId를 받으면 CallScreen으로 이동
+  /// 이전 단계: [흐름:장학금문의 3] lookup() 결과 카드 → 다음 단계: [흐름:통역통화 3] CallScreen
   Future<void> _startCall() async {
     final locale = context.read<LocaleProvider>().locale;
+    // [상태관리] 가입 때 저장한 프로필(앱 전체 ProfileViewModel) → 신청서 초기값(FormRepository.initFromProfile)에 쓰인다
     final profile = context.read<ProfileViewModel>().profile;
+    // [비동기] [흐름:장학금문의 4] startCall: CallRepository.createCall(status 'calling') → FormRepository.initFromProfile. 실패하면 null
     final callId = await context.read<ScholarshipInquiryViewModel>().startCall(locale, profile);
     if (!mounted || callId == null) return; // await 뒤 mounted 확인
     // 4주차: Navigator.push(MaterialPageRoute) + 생성자 전달, pop 결과 'home'은 위로 전달
+    // [화면이동] [흐름:장학금문의 5] 생성자로 callId, role: 'student' 전달. pop으로 String('home')을 돌려받는다
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => CallScreen(callId: callId, role: 'student')),
     );
     if (!mounted) return;
+    // [화면이동] 'home'이면 이 화면도 pop(context, 'home')으로 위(HomeScreen)에 전달
     if (result == 'home') Navigator.pop(context, 'home');
   }
 
+  /// [비동기] 연락처 출처(officialUrl)를 외부 브라우저로 연다 (url_launcher)
   Future<void> _openUrl(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
@@ -80,11 +104,15 @@ class _InquiryBodyState extends State<_InquiryBody> {
     }
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > ListView[Form(Column[URL TextFormField, 요청 TextFormField]), [부서 찾기] 버튼, 진행 바, 오류 Text, _ResultCard + [통화 요청] 버튼]
+  /// 상태별 표시: isLoading·isStarting → LinearProgressIndicator / errorMessage → 오류 문구 / scholarship·contact가 있으면 결과 카드
   @override
   Widget build(BuildContext context) {
     final locale = context.watch<LocaleProvider>().locale;
     final strings = AppStrings(locale);
+    // [상태관리] watch: ViewModel이 notifyListeners할 때마다 재빌드
     final vm = context.watch<ScholarshipInquiryViewModel>();
+    // [비동기] 조회 중·통화 생성 중에는 버튼을 막는다
     final busy = vm.isLoading || vm.isStarting;
 
     return Scaffold(
@@ -107,6 +135,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
                   controller: _requestCtrl,
                   maxLines: 3,
                   decoration: InputDecoration(labelText: strings.requestLabel, hintText: strings.requestHint),
+                  // [입력검증] 요청 메모 300자 초과 차단 (URL 칸에는 validator가 없다)
                   validator: (value) {
                     if ((value ?? '').trim().length > _maxLength) return strings.requestTooLong(_maxLength);
                     return null;
@@ -129,6 +158,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
             const SizedBox(height: 12),
             Text(vm.errorMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
+          // [흐름:장학금문의 3] lookup 성공 → 결과 카드와 [통화 요청] 버튼 표시
           if (vm.scholarship != null && vm.contact != null) ...[
             const SizedBox(height: 20),
             _ResultCard(
@@ -143,6 +173,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
+              // [흐름:장학금문의 4] [통화 요청] → _startCall()
               onPressed: busy ? null : _startCall,
               icon: const Icon(Icons.call),
               label: Text(strings.startInterpretCall),
@@ -155,6 +186,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
 }
 
 /// 결과 카드: 장학금 이름 · 담당 부서 · 연락처 출처 · 통역 언어
+/// [수업:2장 Dart] 표시 값과 onOpenUrl 콜백을 생성자로 받는 StatelessWidget
 class _ResultCard extends StatelessWidget {
   final AppStrings strings;
   final String scholarshipName;
@@ -176,6 +208,7 @@ class _ResultCard extends StatelessWidget {
     required this.onOpenUrl,
   });
 
+  /// [수업:3장 레이아웃] 위젯 트리: Container > Column[_row(장학금), _row(마감), _row(부서·번호), 출처 링크, _row(통역 언어), _row(요청)]
   @override
   Widget build(BuildContext context) {
     String two(int n) => n.toString().padLeft(2, '0');

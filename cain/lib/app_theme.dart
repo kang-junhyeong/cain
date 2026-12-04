@@ -1,6 +1,16 @@
+// ===== [구조] app_theme.dart =====
+// 역할: 앱 전체 색 상수와 ThemeData(AppTheme.light)를 한곳에 모아 둔다.
+// 계층: 앱 진입점 (공용 테마 설정)
+// 누가 나를 쓰나: main.dart CainApp(theme: AppTheme.light), 대부분의 screens·widgets(AppTheme.primary 등 색 상수)
+// 내가 쓰는 것: flutter/material.dart
+// 관련 흐름: 없음
+// 수업 개념: [수업:2장 Dart]
 import 'package:flutter/material.dart';
 
+/// [구조] AppTheme: 색 상수(static const)와 테마 getter만 있는 클래스. 객체를 만들지 않고 AppTheme.xxx로 쓴다.
+/// [수업:2장 Dart] static const 상수, getter
 class AppTheme {
+  // [수업:2장 Dart] 앱 공용 색. 화면마다 색 값을 직접 쓰지 않고 이 상수를 쓴다.
   static const Color primary = Color(0xFF1565C0);
   static const Color primaryLight = Color(0xFF1976D2);
   static const Color accent = Color(0xFFFF8F00);
@@ -12,6 +22,8 @@ class AppTheme {
   static const Color success = Color(0xFF16A34A);
   static const Color warning = Color(0xFFF59E0B);
 
+  /// [수업:2장 Dart] getter: MaterialApp(theme:)에 넘길 ThemeData를 만든다.
+  /// AppBar·Card·버튼·입력칸·하단 탭 바의 기본 모양을 여기서 정한다.
   static ThemeData get light {
     return ThemeData(
       useMaterial3: true,

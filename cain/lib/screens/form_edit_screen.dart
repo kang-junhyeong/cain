@@ -1,3 +1,10 @@
+// ===== [구조] form_edit_screen.dart =====
+// 역할: 신청서 칸 값을 Form으로 고치고, 바뀐 칸만 Map으로 돌려주는 수정 화면(장면 07 [내용 수정]).
+// 계층: View
+// 누가 나를 쓰나: FormReviewScreen _FormReviewScreenState._edit() (Navigator.push<Map<String, String>>)
+// 내가 쓰는 것: ApplicationForm(kFormFieldKeys), LocaleProvider, AppStrings, AppTheme
+// 관련 흐름: [흐름:신청서작성 7]
+// 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리]
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_strings.dart';
@@ -7,6 +14,7 @@ import '../viewmodels/locale_provider.dart';
 
 /// 장면 07 [내용 수정]: 현재 값을 생성자로 받아 Form으로 고치고, 바뀐 값만 pop으로 돌려준다
 /// (4주차 데이터 왕복: Navigator.push<Map<String, String>> + 생성자 전달 + pop<T>)
+/// [흐름:신청서작성 7] [화면이동] 생성자로 values(현재 칸 값 Map)를 받는다 → 결과: pop<Map<String, String>>(바뀐 칸)
 class FormEditScreen extends StatefulWidget {
   final Map<String, String> values;
 
@@ -17,14 +25,18 @@ class FormEditScreen extends StatefulWidget {
 }
 
 class _FormEditScreenState extends State<FormEditScreen> {
+  // [입력검증] 일반 칸 100자, 신청 사유 500자 제한
   static const _maxLength = 100;
   static const _maxReasonLength = 500;
 
+  // [입력검증] [수업:4장 상태관리] Form 키 + 칸마다 TextEditingController
+  // [수업:2장 Dart] late: widget.values를 쓰려고 처음 쓸 때 만든다. Map 리터럴 안의 컬렉션 for
   final _formKey = GlobalKey<FormState>();
   late final Map<String, TextEditingController> _ctrls = {
     for (final key in kFormFieldKeys) key: TextEditingController(text: widget.values[key] ?? ''),
   };
 
+  /// [수업:4장 상태관리] dispose: 컨트롤러 모두 정리
   @override
   void dispose() {
     for (final c in _ctrls.values) {
@@ -33,6 +45,7 @@ class _FormEditScreenState extends State<FormEditScreen> {
     super.dispose();
   }
 
+  /// [흐름:신청서작성 7] [저장]: validate → 원래 값과 다른 칸만 changed에 담아 pop<Map>으로 돌려준다
   void _save() {
     // 4주차 Form + validator
     if (!_formKey.currentState!.validate()) return;
@@ -41,9 +54,11 @@ class _FormEditScreenState extends State<FormEditScreen> {
       final value = ctrl.text.trim();
       if (value != (widget.values[key] ?? '')) changed[key] = value;
     });
+    // [화면이동] [수업:4장 상태관리] pop<T> 결과 반환 → _FormReviewScreenState._edit()의 await가 changed를 받는다
     Navigator.pop<Map<String, String>>(context, changed);
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > Form > ListView[칸마다 Padding(TextFormField), [저장] FilledButton]
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(context.watch<LocaleProvider>().locale);
@@ -63,6 +78,7 @@ class _FormEditScreenState extends State<FormEditScreen> {
                   controller: _ctrls[key],
                   maxLines: key == 'reason' ? 6 : 1,
                   decoration: InputDecoration(labelText: strings.formFieldLabel(key)),
+                  // [입력검증] 신청 사유는 빈 값 금지, 길이 제한 초과 차단
                   validator: (value) {
                     final text = (value ?? '').trim();
                     // 신청 사유는 비울 수 없다 (장면 06에서 학생이 확인한 칸)

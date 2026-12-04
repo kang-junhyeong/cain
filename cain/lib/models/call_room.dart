@@ -1,6 +1,14 @@
+// ===== [구조] call_room.dart =====
+// 역할: 통화방(calls/{callId}) 모델: 학생·담당자, 부서, 장학금, 언어, 상태(status), 차례(turn)
+// 계층: Model
+// 누가 나를 쓰나: FirebaseCallRepository, CallRepository, CallViewModel, StaffWaitingViewModel, StaffWaitingScreen
+// 내가 쓰는 것: cloud_firestore(Timestamp)
+// 관련 흐름: [흐름:통역통화 1] [흐름:통역통화 3] [흐름:통역통화 4] [흐름:통역통화 8]
+// 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신]
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 통화방 calls/{callId} (기획서 1-5)
+/// [수업:2장 Dart] final 필드 + const 생성자. staffUid는 담당자가 받기 전 null
 class CallRoom {
   final String id;
   final String studentUid;
@@ -27,6 +35,9 @@ class CallRoom {
   });
 
   // [이전 개념 복습: 2주차 factory fromJson, 9장 13쪽 null 검사]
+  // [통신] [수업:2장 Dart] [흐름:통역통화 1] [흐름:통역통화 3] Firestore 문서(id + Map) → CallRoom
+  // 이전 단계: CloudCallService.incomingSnapshots/callSnapshots → FirebaseCallRepository.watchIncoming()/watchCall() → 다음 단계: StaffWaitingViewModel._requests / CallViewModel._onRoom() [흐름:통역통화 4]
+  // null 처리: createdAt은 내 폰 첫 snapshot에서 null(Timestamp?), staffUid는 받기 전 없음, 언어·turn은 없으면 기본값('en'/'ko'/'student')
   factory CallRoom.fromDoc(String id, Map<String, dynamic> json) {
     final ts = json['createdAt'] as Timestamp?;
     return CallRoom(

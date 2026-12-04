@@ -1,3 +1,10 @@
+// ===== [구조] staff_waiting_screen.dart =====
+// 역할: 담당자 홈. 내 부서로 들어오는 통화 요청을 실시간으로 보여 주고 [받기]로 통화를 연결한다(장면 02).
+// 계층: View
+// 누가 나를 쓰나: main.dart _StartScreen.build() (profile이 담당자일 때 departmentId를 넘겨 표시)
+// 내가 쓰는 것: StaffWaitingViewModel(start, accept, requests), CallRepository·ContactRepository(read로 주입), LocaleProvider, CallRoom, CallScreen
+// 관련 흐름: [흐름:통역통화 1] [흐름:통역통화 2]
+// 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_strings.dart';
@@ -10,6 +17,8 @@ import '../viewmodels/staff_waiting_view_model.dart';
 import 'call_screen.dart';
 
 /// 장면 02: 담당자 홈. 내 부서로 들어오는 통화 요청을 기다린다.
+/// [구조] StatelessWidget. 생성자로 departmentId(담당 부서 id)를 받는다
+/// [흐름:통역통화 1] 이전 단계: [흐름:가입 5] / [흐름:앱시작 6] _StartScreen 분기 → 다음 단계: [흐름:통역통화 2] _WaitingBody._accept()
 class StaffWaitingScreen extends StatelessWidget {
   final String departmentId;
 
@@ -17,6 +26,8 @@ class StaffWaitingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // [상태관리] [흐름:통역통화 1] ChangeNotifierProvider(create: StaffWaitingViewModel..start(locale))
+    // start → CallRepository.watchIncoming(where + snapshots) 구독 → requests 갱신 → notifyListeners
     return ChangeNotifierProvider(
       create: (context) => StaffWaitingViewModel(
         calls: context.read<CallRepository>(),
@@ -31,20 +42,28 @@ class StaffWaitingScreen extends StatelessWidget {
 class _WaitingBody extends StatelessWidget {
   const _WaitingBody();
 
+  /// [흐름:통역통화 2] [받기]: vm.accept(callId) → CallRepository.accept(status 'talking') → CallScreen(role: 'staff')
+  /// 이전 단계: [흐름:통역통화 1] 요청 목록 → 다음 단계: [흐름:통역통화 3] CallScreen
   Future<void> _accept(BuildContext context, CallRoom request) async {
     final locale = context.read<LocaleProvider>().locale;
+    // [비동기] [상태관리] read로 ViewModel 호출, 수락 성공 여부 bool
     final accepted = await context.read<StaffWaitingViewModel>().accept(request.id, locale);
+    // [비동기] StatelessWidget이라 State.mounted 대신 context.mounted로 확인
     if (!context.mounted || !accepted) return; // await 뒤 mounted 확인
+    // [화면이동] 생성자로 callId(request.id), role: 'staff' 전달. 통화가 끝나면 CallScreen이 값 없이 pop → 이 대기 화면으로 복귀
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => CallScreen(callId: request.id, role: 'staff')),
     );
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar + 부서명 bottom) > ListView[진행 바, 오류 Text, 빈 목록 안내(Column), 요청마다 Card(ListTile + [받기] FilledButton)]
+  /// 상태별 표시: isAccepting → 진행 바 / requests가 비면 "요청 기다리는 중" / 있으면 요청 카드
   @override
   Widget build(BuildContext context) {
     final locale = context.watch<LocaleProvider>().locale;
     final strings = AppStrings(locale);
+    // [상태관리] [수업:8장 실시간통신] watch: Firestore snapshots로 requests가 바뀔 때마다 목록 재빌드
     final vm = context.watch<StaffWaitingViewModel>();
 
     return Scaffold(
@@ -91,6 +110,7 @@ class _WaitingBody extends StatelessWidget {
                 title: Text(strings.incomingCallTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(strings.languagePair),
                 trailing: FilledButton(
+                  // [흐름:통역통화 2] [받기] → _accept(). 수락 처리 중에는 비활성화(중복 수락 방지)
                   onPressed: vm.isAccepting ? null : () => _accept(context, request),
                   child: Text(strings.acceptCall),
                 ),

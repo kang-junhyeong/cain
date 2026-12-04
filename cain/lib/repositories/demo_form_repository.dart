@@ -1,3 +1,11 @@
+// ===== [구조] demo_form_repository.dart =====
+// 역할: 키 없이 시연용: AI 항목 추출 대신 시나리오 키워드로 정해진 칸·값을 채우는 Demo 구현. 저장은 실제 Firestore에 한다. 선택 조건: 키와 상관없이 항상(main.dart: DemoFormRepository(service: cloudCallService, fill: FormFillService())).
+// 계층: Repository
+// 누가 나를 쓰나: main.dart(Provider<FormRepository>.value 등록) → ScholarshipInquiryViewModel, CallViewModel, ApplicationViewModel, FormReviewScreen
+// 내가 쓰는 것: CloudCallService(setForm·updateForm·getForm·formSnapshots), FormFillService(fillBytes·saveFile), ApplicationForm·FormFieldValue·FormStep·kFormFieldKeys, UserProfile
+// 관련 흐름: [흐름:앱시작 1] [흐름:장학금문의 4] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6] [흐름:신청서작성 7]
+// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart]
+
 import '../models/application_form.dart';
 import '../models/user_profile.dart';
 import '../services/cloud_call_service.dart';
@@ -5,7 +13,9 @@ import '../services/form_fill_service.dart';
 import 'form_repository.dart';
 
 /// 시나리오 키워드로 정해진 칸을 채우는 Demo 구현. 저장은 실제 Firestore(calls/{id}/form/current)에 한다.
+/// [구조] [수업:7장 Provider MVVM] FormRepository의 Demo 구현. 키 없이 정해진 값(키워드 → 칸)을 채운다.
 class DemoFormRepository implements FormRepository {
+  // 생성자로 주입: Firestore 접근(CloudCallService), PDF 채우기(FormFillService)
   final CloudCallService _service;
   final FormFillService _fill;
 
@@ -31,6 +41,7 @@ class DemoFormRepository implements FormRepository {
   static const _documentsValue = '신청서, 재학증명서, 성적증명서';
   static const _englishOk = '(영문 가능)';
 
+  /// [흐름:장학금문의 4] [통신] 가입 정보 6칸(source 'profile')으로 신청서 문서를 처음 만든다. 나머지 칸은 빈 값.
   @override
   Future<void> initFromProfile(String callId, UserProfile profile) async {
     final profileValues = {
@@ -44,6 +55,7 @@ class DemoFormRepository implements FormRepository {
     final fields = <String, dynamic>{};
     for (final key in kFormFieldKeys) {
       final value = profileValues[key] ?? '';
+      // [통신] 모델(FormFieldValue) → Map(toJson)으로 바꿔 Firestore에 넣는다
       fields[key] = FormFieldValue(
         label: _labels[key]!,
         value: value,
@@ -51,6 +63,7 @@ class DemoFormRepository implements FormRepository {
       ).toJson();
     }
     // 10장 30쪽: doc('current').set()
+    // [통신] [비동기] form/current 문서 set (status 'filling')
     await _service.setForm(callId, {'fields': fields, 'status': 'filling'});
   }
 
@@ -58,6 +71,8 @@ class DemoFormRepository implements FormRepository {
   /// - 학생: grade ← second-year | sophomore | 학년
   /// - 담당자: eligibility ← 신청 대상 / documents ← 재학증명서 | 성적증명서
   ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
+  /// [흐름:신청서작성 1] [AI] AI 추출 대신 키워드 표로 칸을 채우는 Demo.
+  /// 이전 단계: CallViewModel._updateForm() → 다음 단계: watchForm 스트림 → FormLivePanel 갱신
   @override
   Future<void> updateFromMessage(
     String callId, {
@@ -68,12 +83,14 @@ class DemoFormRepository implements FormRepository {
     required int elapsed,
   }) async {
     // 보완 a) 현재 값을 한 번 읽어, 통화로 이미 채운 칸은 다시 채우지 않는다 (덮어쓰기·재강조 방지)
+    // [통신] [비동기] 현재 문서 Map을 한 번 읽어 ApplicationForm.fromJson
     final data = await _service.getForm(callId);
     final current = data == null ? null : ApplicationForm.fromJson(data);
     bool filledByCall(String key) => current?.fields[key]?.source == 'call';
 
     final text = '$original\n$translated';
     final updates = <String, dynamic>{};
+    // 지역 함수: 채울 칸을 'fields.키' 점 표기 Map에 모은다 (source 'call', 근거 messageId, 경과 시간 filledAt)
     void fill(String key, String value) {
       updates['fields.$key'] = FormFieldValue(
         label: _labels[key]!,
@@ -121,6 +138,7 @@ class DemoFormRepository implements FormRepository {
 
     if (updates.isEmpty) return;
     // 10장 30쪽: update({'fields.deadline': {...}}) — 점 표기로 칸 하나만 바꾼다
+    // [통신] [비동기] 바뀐 칸만 update
     await _service.updateForm(callId, updates);
   }
 
@@ -132,14 +150,19 @@ class DemoFormRepository implements FormRepository {
   bool _hasWord(String text, String word) =>
       RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false).hasMatch(text);
 
+  /// [흐름:신청서작성 1] [흐름:신청서작성 2] [통신] [수업:8장 실시간통신] form/current snapshots() → where(존재) → map(ApplicationForm.fromJson)
   @override
   Stream<ApplicationForm> watchForm(String callId) {
+    // [강의 밖] Stream.where: 스트림에서 조건에 맞는 값만 통과시킨다. 이유: 10장은 Firestore 쿼리의 where(필드 조건)만 다루고,
+    // 스트림 자체를 거르는 Stream.where는 다루지 않는다. 문서가 없는 snapshot(data() == null)을 map 전에 걸러야 한다.
     return _service
         .formSnapshots(callId)
         .where((snap) => snap.exists)
+        // [통신] 스냅샷 Map → ApplicationForm 모델 (fromJson)
         .map((snap) => ApplicationForm.fromJson(snap.data()!));
   }
 
+  /// [흐름:신청서작성 5] [흐름:신청서작성 7] [통신] 학생 입력 칸(source 'student') + status 'drafted'를 update 한 번으로 저장
   @override
   Future<void> saveStudentAnswers(String callId, Map<String, String> values) async {
     final updates = <String, dynamic>{'status': 'drafted'};
@@ -154,24 +177,35 @@ class DemoFormRepository implements FormRepository {
     await _service.updateForm(callId, updates);
   }
 
+  /// [흐름:신청서작성 6] [비동기] Firestore 신청서 읽기 → 값 Map → FormFillService.fillBytes(원본 PDF 채우기)
+  /// → FormFillService.saveFile(파일 저장) → status 'ready' → 파일 경로 반환
+  /// 이전 단계: _FormReviewScreenState._load() → 다음 단계: _load()가 setState로 미리보기
   @override
   Future<String> buildFile(String callId) async {
+    // [통신] [비동기] 현재 신청서 Map 읽기 (없으면 StateError)
     final data = await _service.getForm(callId);
     if (data == null) throw StateError('no form');
     final form = ApplicationForm.fromJson(data);
+    // 칸 키 → 값 Map (컬렉션 for) [수업:2장 Dart]
     final values = {for (final key in kFormFieldKeys) key: form.fields[key]?.value ?? ''};
     // 항상 assets의 원본 양식에서 다시 채운다 (FormFillService)
+    // [비동기] FormFillService.fillBytes: assets 원본 양식에 값을 채운 바이트
     final filled = await _fill.fillBytes(values);
+    // [비동기] FormFillService.saveFile: 기기에 파일로 저장 → 경로
     final path = await _fill.saveFile(filled.bytes, values['name'] ?? '');
+    // [통신] status 'ready'로 갱신
     await _service.updateForm(callId, {'status': 'ready'});
     return path;
   }
 
   /// [강의 밖] async* + yield: Future.delayed로 한 단계씩 진행 상황을 흘려보낸다
+  /// [흐름:신청서작성 2] [비동기] [수업:8장 실시간통신] Stream을 돌려주는 함수: 1.5초마다 FormStep(index 0~2)을 하나씩 yield
+  /// → ApplicationViewModel.start()가 listen으로 단계 표시. AI가 공지에서 양식을 찾는 과정을 흉내 낸 Demo (noticeUrl은 쓰지 않음)
   @override
   Stream<FormStep> findForm(String noticeUrl) async* {
     for (var i = 0; i < 3; i++) {
       await Future.delayed(const Duration(milliseconds: 1500));
+      // yield: Stream에 값 1개를 내보내고 다음 반복으로
       yield FormStep(index: i, done: true);
     }
   }

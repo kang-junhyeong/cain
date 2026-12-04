@@ -1,3 +1,10 @@
+// ===== [구조] form_work_screen.dart =====
+// 역할: AI가 공지에서 신청서 양식을 찾는 진행 단계(장면 05)와, 부족한 정보(신청 사유)를 음성으로 묻고 확인받는 과정(장면 06)을 한 화면에 보여 준다.
+// 계층: View
+// 누가 나를 쓰나: CallSummaryScreen _CallSummaryScreenState._openFormWork()
+// 내가 쓰는 것: ApplicationViewModel·ReviewState, CallRepository·ScholarshipRepository·FormRepository·TranslationRepository·VoiceRepository(read로 주입), LocaleProvider, FormLivePanel, FormReviewScreen, url_launcher
+// 관련 흐름: [흐름:신청서작성 2] [흐름:신청서작성 3] [흐름:신청서작성 4] [흐름:신청서작성 5]
+// 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,6 +22,8 @@ import 'form_review_screen.dart';
 
 /// 장면 05: AI가 공지에서 신청서 양식을 찾는 과정 (데모, AI 작업 화면 공유처럼)
 /// 장면 06: 같은 화면 아래에서 부족한 정보(신청 사유)를 묻고 확인한다
+/// [구조] StatelessWidget. 생성자로 callId를 받아 ApplicationViewModel에 넘긴다
+/// 결과: 검토 화면에서 'home'이 오면 pop(context, 'home')
 class FormWorkScreen extends StatelessWidget {
   final String callId;
 
@@ -22,6 +31,8 @@ class FormWorkScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // [상태관리] [흐름:신청서작성 2] ChangeNotifierProvider(create: ApplicationViewModel..start(locale))
+    // start: watchForm listen, watchCall.first + ScholarshipRepository.getAll로 장학금 찾기, FormRepository.findForm 단계 진행 listen
     return ChangeNotifierProvider(
       create: (context) => ApplicationViewModel(
         calls: context.read<CallRepository>(),
@@ -49,11 +60,14 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
   static const _maxExtraLength = 100;
 
   // 장면 06: 다른 빈 칸 키보드 입력 (4주차 Form + validator)
+  // [입력검증] [수업:4장 상태관리] Form 키 + 칸 이름별 TextEditingController Map (필요할 때 _ctrl로 만든다)
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _extraCtrls = {};
 
+  // [수업:2장 Dart] => 화살표 함수 + putIfAbsent: 없으면 새 컨트롤러를 만들어 Map에 넣고 돌려준다
   TextEditingController _ctrl(String key) => _extraCtrls.putIfAbsent(key, () => TextEditingController());
 
+  /// [수업:4장 상태관리] dispose: 만든 컨트롤러 모두 정리
   @override
   void dispose() {
     for (final c in _extraCtrls.values) {
@@ -62,6 +76,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     super.dispose();
   }
 
+  /// [비동기] 원본 공지 URL을 외부 브라우저로 연다 (url_launcher)
   Future<void> _openNotice(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
@@ -69,20 +84,29 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     }
   }
 
+  /// [흐름:신청서작성 5] [맞아요]: Form validate → vm.confirm(extraValues) → drafted면 _openReview()
+  /// 이전 단계: [흐름:신청서작성 4] ApplicationViewModel._polish() 미리보기 → 다음 단계: [흐름:신청서작성 6] _FormReviewScreenState._load()
   Future<void> _confirm(ApplicationViewModel vm) async {
+    // [입력검증] 추가 입력 칸이 없으면 Form이 화면에 없어 currentState가 null → true로 통과
     if (!(_formKey.currentState?.validate() ?? true)) return;
+    // [비동기] [흐름:신청서작성 5] confirm: FormRepository.saveStudentAnswers(신청 사유 + 추가 칸) → reviewState drafted
+    // [수업:2장 Dart] Map 리터럴 안의 컬렉션 for로 {칸 이름: 입력값} 생성
     await vm.confirm({for (final key in vm.extraKeys) key: _ctrl(key).text});
+    // [비동기] 저장 실패(preview로 되돌아감)면 이동하지 않는다
     if (!mounted || vm.reviewState != ReviewState.drafted) return; // await 뒤 mounted 확인
     await _openReview(vm.callId); // 장면 06 [맞아요] 다음 → 장면 07
   }
 
   /// 장면 07 검토 화면. 'home'이면 위로 전달 (기존 S11 방식)
+  /// [흐름:신청서작성 5] [화면이동] 생성자로 callId 전달 → FormReviewScreen. pop으로 String('home')을 돌려받는다
   Future<void> _openReview(String callId) async {
+    // [화면이동] [비동기] await Navigator.push<String>(FormReviewScreen(callId))
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => FormReviewScreen(callId: callId)),
     );
     if (!mounted) return;
+    // [화면이동] 'home'이면 위(CallSummaryScreen)로 전달
     if (result == 'home') Navigator.pop(context, 'home');
   }
 
@@ -91,10 +115,13 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > ListView[진행 단계 Container(Column: ListTile x3), 오류 Text, [원본 공지] 버튼, [다음: 정보 확인] 버튼, _buildReview(장면 06), FormLivePanel]
+  /// 상태별 표시: stepsDone으로 단계 아이콘(✅ 완료 / ⏳ 진행 / ⚪ 대기), allStepsDone && ReviewState.idle → [다음] 버튼, idle이 아니면 _buildReview
   @override
   Widget build(BuildContext context) {
     final locale = context.watch<LocaleProvider>().locale;
     final strings = AppStrings(locale);
+    // [상태관리] watch: 단계 진행·신청서·ReviewState가 바뀔 때마다 재빌드
     final vm = context.watch<ApplicationViewModel>();
     final scholarship = vm.scholarship;
 
@@ -119,6 +146,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
             decoration: _boxDecoration,
             child: Column(
               children: [
+                // [흐름:신청서작성 2] findForm 스트림이 올린 stepsDone만큼 단계 완료 표시
                 for (var i = 0; i < ApplicationViewModel.stepCount; i++)
                   ListTile(
                     dense: true,
@@ -145,6 +173,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
             ),
           if (vm.allStepsDone && vm.reviewState == ReviewState.idle) ...[
             const SizedBox(height: 8),
+            // [흐름:신청서작성 3] [다음: 정보 확인] → ApplicationViewModel.startReview() → _ask()(질문 음성) → _startListening()
             FilledButton(onPressed: vm.startReview, child: Text(strings.nextReviewInfo)),
           ],
 
@@ -155,12 +184,17 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
           ],
 
           const SizedBox(height: 16),
+          // [수업:8장 실시간통신] vm.form: watchForm 스트림 값을 공용 패널에 표시
           FormLivePanel(form: vm.form, strings: strings),
         ],
       ),
     );
   }
 
+  /// [흐름:신청서작성 3] [흐름:신청서작성 4] 장면 06 영역. ReviewState별 표시:
+  /// drafted → 완료 문구 + [다음: 검토](_openReview) / asking → 🔊 질문 중 / listening → 🎤 듣는 중 + 인식 문장
+  /// polishing → ⏳ 정리 중 + 진행 바 / preview → 한국어 정리본·영어 역번역 + 추가 입력 Form + [다시 말하기]·[맞아요](정리 실패면 [다시 시도])
+  /// saving → 진행 바, 버튼 비활성화
   Widget _buildReview(ApplicationViewModel vm, AppStrings strings) {
     final state = vm.reviewState;
     if (state == ReviewState.drafted) {
@@ -172,6 +206,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
           children: [
             Text('✅ ${strings.draftCompleted}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
+            // [화면이동] drafted 상태에서 검토 화면으로 (검토 화면에서 뒤로 왔다가 다시 갈 때)
             FilledButton(onPressed: () => _openReview(vm.callId), child: Text(strings.nextFormReview)),
           ],
         ),
@@ -217,6 +252,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
             Text(vm.currentText),
           ],
           // 한국어 정리본 + 영어 역번역
+          // [AI] [흐름:신청서작성 4] draft: _polish()가 TranslationRepository.polishReason으로 만든 ReasonDraft(korean, backTranslation)
           if (draft != null) ...[
             const SizedBox(height: 12),
             Container(
@@ -251,6 +287,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
                     TextFormField(
                       controller: _ctrl(key),
                       decoration: InputDecoration(labelText: strings.formFieldLabel(key)),
+                      // [입력검증] 추가 칸은 비워도 되고 100자 초과만 막는다
                       validator: (value) =>
                           (value ?? '').trim().length > _maxExtraLength ? strings.extraInfoTooLong(_maxExtraLength) : null,
                     ),
@@ -268,6 +305,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
               children: [
                 Expanded(
                   child: OutlinedButton(
+                    // [흐름:신청서작성 4] [다시 말하기] → ApplicationViewModel.retell() (다시 듣기)
                     onPressed: busy ? null : vm.retell,
                     child: Text(strings.speakAgain),
                   ),
@@ -276,10 +314,12 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
                 Expanded(
                   child: draft != null
                       ? FilledButton(
+                          // [흐름:신청서작성 5] [맞아요] → _confirm()
                           onPressed: busy ? null : () => _confirm(vm),
                           child: Text(strings.confirmCorrect),
                         )
                       : FilledButton(
+                          // [AI] [흐름:신청서작성 4] 정리 실패 시 [다시 시도] → ApplicationViewModel.retryPolish()
                           onPressed: busy ? null : vm.retryPolish,
                           child: Text(strings.retry),
                         ),

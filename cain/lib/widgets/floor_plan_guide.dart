@@ -1,8 +1,17 @@
+// ===== [구조] floor_plan_guide.dart =====
+// 역할: 건물 층별 배치도 이미지 위에 현위치 → 목적지 경로를 움직이는 점선으로 그려주는 공용 위젯.
+//       AnimationController 반복 값으로 CustomPainter(_RoutePainter)를 다시 그리고, 탭하면 전체 화면 확대 다이얼로그를 연다.
+// 계층: 공용 위젯
+// 누가 나를 쓰나: guide_step_screen.dart(_GuideStepViewState._buildStepVisual, _floorPlanSteps 단계)
+// 내가 쓰는 것: AppStrings(범례·안내 문구), AppTheme, Image.asset(배치도 이미지), CustomPainter, AnimationController, InteractiveViewer
+// 관련 흐름: [흐름:서비스안내 5]
+// 수업 개념: [수업:2장 Dart], [수업:3장 레이아웃], [수업:4장 상태관리]
 import 'package:flutter/material.dart';
 
 import '../app_strings.dart';
 import '../app_theme.dart';
 
+/// [구조] 배치도 안내 위젯 본체. 자신은 StatelessWidget이고 애니메이션 상태는 _PlanWithRoute가 가진다.
 /// 건물 층별 배치도 위에 현위치 → 목적지 경로를 그려주는 안내 위젯.
 ///
 /// - 대피 안내도처럼 파란 점(현위치)에서 빨간 점(목적지)까지 움직이는 점선으로 길을 보여준다.
@@ -26,6 +35,14 @@ class FloorPlanGuide extends StatelessWidget {
     required this.locale,
   });
 
+  // [수업:3장 레이아웃] 위젯 트리 요약
+  // Column
+  //  ├ GestureDetector(탭 → 전체 화면) > Container > Stack
+  //  │   ├ _PlanWithRoute(배치도 + 경로 애니메이션)
+  //  │   ├ Positioned 층 표시 라벨
+  //  │   └ Positioned 확대 아이콘
+  //  ├ Wrap > _LegendItem 3개(현위치·목적지·경로 범례)
+  //  └ 확대 안내 Text
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(locale);
@@ -96,6 +113,8 @@ class FloorPlanGuide extends StatelessWidget {
     );
   }
 
+  /// [화면이동] showDialog로 전체 화면 다이얼로그(Dialog.fullscreen)를 연다. InteractiveViewer로 두 손가락 확대(최대 5배)
+  /// 닫기 버튼은 Navigator.pop(dialogContext)로 다이얼로그만 닫는다 (돌려주는 값 없음)
   void _openFullScreen(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -114,6 +133,7 @@ class FloorPlanGuide extends StatelessWidget {
               right: 12,
               child: SafeArea(
                 child: IconButton.filled(
+                  // [화면이동] 다이얼로그 닫기
                   onPressed: () => Navigator.pop(dialogContext),
                   style: IconButton.styleFrom(backgroundColor: Colors.white24),
                   icon: const Icon(Icons.close, color: Colors.white),
@@ -131,6 +151,7 @@ const Color _youAreHereColor = Color(0xFF1E5BD8);
 const Color _destinationColor = Color(0xFFE53935);
 const Color _routeColor = Color(0xFFE53935);
 
+/// [수업:4장 상태관리] AnimationController를 만들고 dispose해야 해서 StatefulWidget
 /// 배치도 이미지 + 애니메이션 경로 오버레이
 class _PlanWithRoute extends StatefulWidget {
   final String imagePath;
@@ -144,15 +165,19 @@ class _PlanWithRoute extends StatefulWidget {
 }
 
 class _PlanWithRouteState extends State<_PlanWithRoute> with SingleTickerProviderStateMixin {
+  // [비동기] [수업:4장 상태관리] AnimationController: 1.4초 동안 0→1 값을 만들고 ..repeat()로 계속 반복
+  // vsync: this → SingleTickerProviderStateMixin이 화면 프레임마다 값을 갱신한다
   late final AnimationController _controller =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
 
+  // [수업:4장 상태관리] dispose: 화면이 사라질 때 AnimationController 정리 (반복 애니메이션 중단)
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
+  // [수업:3장 레이아웃] AspectRatio > Stack(expand) > Image.asset(배치도) + AnimatedBuilder > CustomPaint(_RoutePainter)
   @override
   Widget build(BuildContext context) {
     return AspectRatio(
@@ -161,6 +186,7 @@ class _PlanWithRouteState extends State<_PlanWithRoute> with SingleTickerProvide
         fit: StackFit.expand,
         children: [
           Image.asset(widget.imagePath, fit: BoxFit.fill),
+          // [상태관리] AnimatedBuilder: setState 없이 _controller 값이 바뀔 때마다 builder만 다시 실행 → progress 전달
           AnimatedBuilder(
             animation: _controller,
             builder: (_, __) => CustomPaint(
@@ -173,6 +199,8 @@ class _PlanWithRouteState extends State<_PlanWithRoute> with SingleTickerProvide
   }
 }
 
+/// CustomPainter: Canvas에 직접 그린다. route(0~1 비율 좌표)를 실제 크기로 바꿔
+/// 흰 바탕선 → progress만큼 앞으로 밀린 빨간 점선 → 현위치 파란 점 → 목적지 빨간 점 + 퍼지는 원 순서로 그린다
 class _RoutePainter extends CustomPainter {
   final List<Offset> route;
 
@@ -239,6 +267,7 @@ class _RoutePainter extends CustomPainter {
     canvas.drawCircle(dest, unit * 0.024, Paint()..color = _destinationColor);
   }
 
+  // progress나 route가 바뀌었을 때만 다시 그린다
   @override
   bool shouldRepaint(_RoutePainter oldDelegate) =>
       oldDelegate.progress != progress || oldDelegate.route != route;

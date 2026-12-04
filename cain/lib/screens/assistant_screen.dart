@@ -1,3 +1,10 @@
+// ===== [구조] assistant_screen.dart =====
+// 역할: AI 도우미 화면(S09). 질문을 Form으로 받아 AssistantViewModel.send()로 보내고, 답·출처·오류 문구를 보여 준다.
+// 계층: View
+// 누가 나를 쓰나: screens/home_screen.dart _AiAssistantCard (인자 없이 push), screens/guide_step_screen.dart GuideStepScreen의 _openAssistant() (serviceId, stepId를 넘기고 await push<String>)
+// 내가 쓰는 것: viewmodels/assistant_view_model.dart AssistantViewModel, repositories/chat_repository.dart ChatRepository(context.read), models/chat_message.dart ChatMessage, viewmodels/locale_provider.dart LocaleProvider
+// 관련 흐름: [흐름:AI도우미 1], [흐름:AI도우미 2], [흐름:AI도우미 3], [흐름:AI도우미 6], [흐름:AI도우미 7]
+// 수업 개념: [수업:4장 상태관리] (Form, dispose, pop<T>), [수업:5장 생성형AI] (로딩/에러 화면), [수업:7장 Provider MVVM] (ChangeNotifierProvider, watch/read), [수업:3장 레이아웃]
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
@@ -7,17 +14,25 @@ import '../repositories/chat_repository.dart';
 import '../viewmodels/assistant_view_model.dart';
 import '../viewmodels/locale_provider.dart';
 
+// [입력검증] 질문 최대 길이. validator에서 300자 초과를 막는다.
 const int _kMaxQuestionLength = 300;
 
+/// [구조] S09 AI 도우미 화면의 바깥 위젯. ViewModel을 만들어 아래 _AssistantView에 제공한다.
+/// [화면이동] 생성자로 serviceId, stepId(둘 다 선택)를 받는다. 홈에서는 null, 단계 화면(S05)에서는 값을 넘긴다.
+/// [화면이동] 결과: 단계 화면에서 열렸을 때만 추천 서비스 id를 Navigator.pop<String>으로 돌려준다.
 class AssistantScreen extends StatelessWidget {
   final String? serviceId;
   final String? stepId;
 
   const AssistantScreen({super.key, this.serviceId, this.stepId});
 
+  /// [흐름:AI도우미 2] ChangeNotifierProvider(create)로 AssistantViewModel을 만든다(화면 수명과 같음).
+  /// 이전 단계: _AiAssistantCard / _GuideStepViewState._openAssistant()의 Navigator.push → 다음 단계: _AssistantViewState._submit()
   @override
   Widget build(BuildContext context) {
+    // [상태관리] [수업:7장 Provider MVVM] ChangeNotifierProvider(create): 화면이 닫히면 ViewModel도 dispose된다.
     return ChangeNotifierProvider(
+      // [상태관리] main의 MultiProvider에 등록된 ChatRepository(Demo/Api)를 context.read로 받아 ViewModel에 주입한다.
       create: (context) => AssistantViewModel(
         repository: context.read<ChatRepository>(),
         serviceId: serviceId,
@@ -28,6 +43,7 @@ class AssistantScreen extends StatelessWidget {
   }
 }
 
+/// [구조] 실제 화면. 입력 컨트롤러·스크롤 컨트롤러를 가지므로 StatefulWidget이다.
 class _AssistantView extends StatefulWidget {
   final String? serviceId;
   final String? stepId;
@@ -39,10 +55,13 @@ class _AssistantView extends StatefulWidget {
 }
 
 class _AssistantViewState extends State<_AssistantView> {
+  // [입력검증] Form 상태 키: _submit()에서 validate() 호출에 쓴다.
   final _formKey = GlobalKey<FormState>();
+  // [입력검증] 질문 입력 TextEditingController
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
 
+  // [수업:4장 상태관리] dispose: 컨트롤러를 정리한다(메모리 누수 방지).
   @override
   void dispose() {
     _inputCtrl.dispose();
@@ -50,10 +69,20 @@ class _AssistantViewState extends State<_AssistantView> {
     super.dispose();
   }
 
+  // [수업:3장 레이아웃] 위젯 트리 요약:
+  // Scaffold(AppBar) > Column
+  //   ├ (serviceId 있을 때) 컨텍스트 배지 Container > Row
+  //   ├ Expanded > _EmptyState 또는 ListView.builder(_MessageBubble)
+  //   ├ (전송 중) LinearProgressIndicator
+  //   ├ (오류 있을 때) 오류 문구 Container > Text
+  //   └ 입력창 Container > Form > Row(Expanded(TextFormField), IconButton.filled)
+  /// [흐름:AI도우미 6] watch 재빌드: isSending → LinearProgressIndicator, errorMessage → 오류 문구, messages → _MessageBubble.
   @override
   Widget build(BuildContext context) {
+    // [상태관리] context.watch<LocaleProvider>: 언어가 바뀌면 문구를 다시 그린다.
     final locale = context.watch<LocaleProvider>().locale;
     final strings = AppStrings(locale);
+    // [상태관리] context.watch<AssistantViewModel>: send()의 notifyListeners마다 이 build가 다시 실행된다.
     final vm = context.watch<AssistantViewModel>();
 
     return Scaffold(
@@ -91,6 +120,8 @@ class _AssistantViewState extends State<_AssistantView> {
                       message: vm.messages[i],
                       strings: strings,
                       // 추천 서비스를 받는 화면은 단계 화면(S05)뿐이다.
+                      // [흐름:AI도우미 7] [화면이동] 추천 서비스 탭 → Navigator.pop<String>(context, id)로 서비스 id를 돌려준다.
+                      // → _GuideStepViewState._openAssistant()가 받아 vm.serviceTitle()로 제목을 찾고 SnackBar 표시. 홈에서 열면 null(탭 불가).
                       onServiceTap: widget.serviceId != null
                           ? (id) => Navigator.pop<String>(context, id)
                           : null,
@@ -99,9 +130,11 @@ class _AssistantViewState extends State<_AssistantView> {
           ),
 
           // 전송 중 표시
+          // [AI] [비동기] [수업:5장 생성형AI] 로딩 화면: AI 응답을 기다리는 동안 LinearProgressIndicator
           if (vm.isSending) const LinearProgressIndicator(),
 
           // 오류 문구
+          // [AI] [수업:5장 생성형AI] 에러 화면: ViewModel이 만든 오류 문구(타임아웃·409·429·기타)를 표시
           if (vm.errorMessage != null)
             Container(
               width: double.infinity,
@@ -117,6 +150,7 @@ class _AssistantViewState extends State<_AssistantView> {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             color: Colors.white,
+            // [입력검증] [수업:4장 상태관리] Form + GlobalKey<FormState>로 입력칸을 묶는다.
             child: Form(
               key: _formKey,
               child: Row(
@@ -128,6 +162,7 @@ class _AssistantViewState extends State<_AssistantView> {
                         hintText: strings.assistantHint,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
+                      // [입력검증] validator: 빈 값 → questionEmpty, 300자 초과 → questionTooLong, 통과 → null
                       validator: (value) {
                         final text = value?.trim() ?? '';
                         if (text.isEmpty) return strings.questionEmpty;
@@ -136,11 +171,13 @@ class _AssistantViewState extends State<_AssistantView> {
                         }
                         return null;
                       },
+                      // 키보드 완료 키로도 전송
                       onFieldSubmitted: (_) => _submit(),
                     ),
                   ),
                   const SizedBox(width: 10),
                   IconButton.filled(
+                    // [상태관리] 전송 중(vm.isSending)에는 onPressed를 null로 두어 버튼을 비활성화한다(중복 전송 차단).
                     onPressed: vm.isSending ? null : _submit,
                     icon: const Icon(Icons.send, size: 20),
                     style: IconButton.styleFrom(
@@ -162,20 +199,28 @@ class _AssistantViewState extends State<_AssistantView> {
     );
   }
 
+  /// [흐름:AI도우미 3] 질문 전송: validate(빈 값·300자 초과 차단) → vm.send(text, locale).
+  /// 이전 단계: AssistantScreen.build()의 ChangeNotifierProvider → 다음 단계: AssistantViewModel.send() ([흐름:AI도우미 4])
   Future<void> _submit() async {
+    // [상태관리] 이벤트 처리 안에서는 context.read로 ViewModel을 가져온다.
     final vm = context.read<AssistantViewModel>();
     if (vm.isSending) return;
+    // [입력검증] _formKey.currentState!.validate(): validator가 하나라도 문구를 돌려주면 전송하지 않는다.
     if (!_formKey.currentState!.validate()) return;
 
     final text = _inputCtrl.text.trim();
     _inputCtrl.clear();
+    // [AI] [비동기] send()를 먼저 시작해 두고(Future 보관) 질문 말풍선이 보이도록 바로 스크롤한다.
     final sending = vm.send(text, context.read<LocaleProvider>().locale);
     _scrollToBottom();
+    // [비동기] AI 답(또는 오류)이 올 때까지 기다린다.
     await sending;
+    // [비동기] await 뒤 화면이 닫혔으면 중단
     if (!mounted) return;
     _scrollToBottom();
   }
 
+  // 다음 프레임이 그려진 뒤 목록 맨 아래로 스크롤한다.
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
@@ -189,6 +234,8 @@ class _AssistantViewState extends State<_AssistantView> {
   }
 }
 
+/// [구조] 말풍선 하나. 사용자 질문은 오른쪽, AI 답은 왼쪽에 출처 라벨·피드백 버튼과 함께 그린다.
+/// [수업:2장 Dart] onServiceTap: 추천 서비스 탭 시 부모가 넘긴 콜백(ValueChanged<String>)을 호출한다.
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final AppStrings strings;
@@ -248,6 +295,7 @@ class _MessageBubble extends StatelessWidget {
             Text(message.text, style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary, height: 1.6)),
 
             // 출처 라벨
+            // [AI] AI 응답의 references(Map 목록)에서 kind·label·serviceId를 꺼내 Wrap으로 라벨을 그린다.
             if (message.references.isNotEmpty) ...[
               const SizedBox(height: 10),
               Wrap(
@@ -257,6 +305,7 @@ class _MessageBubble extends StatelessWidget {
                   final label = ref['label'] as String? ?? '';
                   final serviceId = ref['serviceId'] as String?;
                   return GestureDetector(
+                    // [흐름:AI도우미 7] serviceId가 있고 콜백이 있을 때만 탭 가능 → onServiceTap(serviceId) → pop<String>
                     onTap: serviceId != null && onServiceTap != null
                         ? () => onServiceTap!(serviceId)
                         : null,
@@ -282,6 +331,7 @@ class _MessageBubble extends StatelessWidget {
             ],
 
             // 도움 됐어요 / 다시 질문
+            // 두 버튼의 onTap은 현재 빈 함수다(동작 없음).
             const SizedBox(height: 10),
             Row(
               children: [
@@ -329,6 +379,7 @@ class _FeedbackButton extends StatelessWidget {
   }
 }
 
+// 메시지가 하나도 없을 때 보여 주는 안내 화면
 class _EmptyState extends StatelessWidget {
   final AppStrings strings;
   const _EmptyState({required this.strings});

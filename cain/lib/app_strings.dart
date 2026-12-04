@@ -1,3 +1,12 @@
+// ===== [구조] app_strings.dart =====
+// 역할: 지원 언어 목록(kSupportedLocales)과 화면 고정 문구(AppStrings)를 4개 언어(ko/en/zh/bn)로 모아 둔다.
+// 계층: 앱 진입점 (공용 다국어 문구)
+// 누가 나를 쓰나: 거의 모든 screens·widgets(AppStrings(locale).xxx), ViewModel 오류 문구(AssistantViewModel, CallViewModel, ApplicationViewModel 등), LocaleProvider·LanguageSelectScreen·home_screen.dart(kSupportedLocales)
+// 내가 쓰는 것: 없음 (순수 Dart)
+// 관련 흐름: [흐름:언어선택 4] (AppStrings(locale)로 문구 교체), 각 기능 문구 묶음은 아래 구역 주석 참고
+// 수업 개념: [수업:2장 Dart]
+// 규칙: 하드코딩 오류 문구는 여기에 두고 지원 언어 전부에 넣는다 (CLAUDE.md 코드 규칙 6)
+/// [구조] [수업:2장 Dart] const List: 언어 선택 화면·설정 탭이 이 목록으로 언어 버튼을 만든다.
 /// 지원 언어 목록
 const List<AppLocale> kSupportedLocales = [
   AppLocale(code: 'ko', label: '한국어', flag: '🇰🇷'),
@@ -6,6 +15,8 @@ const List<AppLocale> kSupportedLocales = [
   AppLocale(code: 'bn', label: 'বাংলা', flag: '🇧🇩'),
 ];
 
+/// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
+/// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
 class AppLocale {
   final String code;
   final String label;
@@ -14,6 +25,9 @@ class AppLocale {
   const AppLocale({required this.code, required this.label, required this.flag});
 }
 
+/// [구조] AppStrings: 화면 고정 문구 모음. AppStrings(locale).xxx로 꺼내 쓴다.
+/// 화면은 context.watch<LocaleProvider>().locale을 넘기므로 언어가 바뀌면 재빌드되어 문구가 바뀐다 [흐름:언어선택 4]
+/// [수업:2장 Dart] const 생성자 + getter(=>) + 매개변수가 있는 문구는 메서드
 /// 다국어 UI 문자열 (앱 고정 텍스트)
 /// TODO(zh): 중국어 번역 완성 필요
 /// TODO(bn): 벵골어 번역 완성 필요
@@ -30,6 +44,8 @@ class AppStrings {
     bn: 'ক্যাম্পাস সুবিধা ও সেবা গাইড',
   );
 
+  // ===== 구역: 기존 안내 화면 문구 (S01~S11: 탭·홈·서비스 목록·상세·준비물·단계·완료·전화번호부·온라인) =====
+  // [흐름:서비스안내 1]~[흐름:서비스안내 6], [흐름:서비스검색 1]
   // 탭 바
   String get tabHome => _t(ko: '홈', en: 'Home', zh: '首页', bn: 'হোম');
   String get tabSearch => _t(ko: '검색', en: 'Search', zh: '搜索', bn: 'অনুসন্ধান');
@@ -112,6 +128,10 @@ class AppStrings {
   String get syllabus => _t(ko: '강의계획서', en: 'Syllabus', zh: '课程计划书', bn: 'সিলেবাস');
   String get elSystem => _t(ko: 'EL (e-Learning)', en: 'EL (e-Learning)', zh: 'EL（网络学习）', bn: 'EL (ই-লার্নিং)');
 
+  // ===== 구역: [AI] AI 도우미 문구 묶음 [흐름:AI도우미 6] =====
+  // - [입력검증] questionEmpty / questionTooLong: 질문 Form validator 문구 (빈 값, 300자 초과)
+  // - [AI] AI 오류 문구: aiVersionMismatch(409) / aiRateLimited(429) / aiTimeout(시간 초과) / aiUnavailable(그 밖) → AssistantViewModel.send()
+  // - [AI] demoAnswer / demoNoMatch / aiRecommendedService: Demo 응답·추천 서비스 문구
   // AI 챗봇
   String get assistantTitle => _t(ko: 'AI 도우미', en: 'AI Assistant', zh: 'AI助手', bn: 'AI সহকারী');
   String get assistantHint => _t(ko: '질문을 입력하세요', en: 'Type your question', zh: '请输入问题', bn: 'আপনার প্রশ্ন লিখুন');
@@ -174,6 +194,7 @@ class AppStrings {
     bn: 'AI সেবা সাময়িকভাবে অনুপলব্ধ।\nঅ্যাপ গাইড দেখুন বা সংশ্লিষ্ট অফিসে যোগাযোগ করুন।',
   );
 
+  // ===== 구역: 설정·캠퍼스 지도·완료 후속 안내 문구 =====
   // 설정
   String get settingsTitle => _t(ko: '설정', en: 'Settings', zh: '设置', bn: 'সেটিংস');
   String get languageSection => _t(ko: '언어', en: 'Language', zh: '语言', bn: 'ভাষা');
@@ -216,6 +237,7 @@ class AppStrings {
     bn: 'প্রয়োজনে সংরক্ষণ বা প্রিন্ট করতে পারবেন।',
   );
 
+  // ===== 구역: 언어 선택 문구 [흐름:언어선택 1] =====
   // 언어 선택
   String get selectLanguage => _t(
     ko: '사용 언어를 선택하세요',
@@ -232,6 +254,7 @@ class AppStrings {
   String get confirm => _t(ko: '확인', en: 'Confirm', zh: '确认', bn: 'নিশ্চিত করুন');
   String get complete => _t(ko: '완료', en: 'Done', zh: '完成', bn: 'সম্পন্ন');
 
+  // ===== 구역: 공통 문구 (retry는 _LoadErrorView 다시 시도 버튼에도 사용) =====
   // 공통
   String get loading => _t(ko: '로딩 중...', en: 'Loading...', zh: '加载中...', bn: 'লোড হচ্ছে...');
   String get error => _t(ko: '오류가 발생했습니다', en: 'An error occurred', zh: '发生了错误', bn: 'একটি ত্রুটি হয়েছে');
@@ -240,6 +263,7 @@ class AppStrings {
   String get close => _t(ko: '닫기', en: 'Close', zh: '关闭', bn: 'বন্ধ করুন');
   String get back => _t(ko: '뒤로', en: 'Back', zh: '返回', bn: 'পেছনে' );
 
+  // ===== 구역: 단계 안내 지도·건물 배치도 문구 [흐름:서비스안내 5] =====
   // 단계 안내 지도 (도보 길찾기)
   String get myLocation => _t(ko: '내 위치', en: 'My location', zh: '我的位置', bn: 'আমার অবস্থান');
   String get mapTapMyLocation => _t(
@@ -301,6 +325,8 @@ class AppStrings {
     bn: 'বড় করে দেখতে ফ্লোর প্ল্যানে চাপুন।',
   );
 
+  // ===== 구역: 장학금 통역 통화 문구 묶음 (기획서 추가 범위, 이 아래 파일 끝까지) =====
+  // [흐름:통역통화 5] [흐름:통역통화 6] 듣기·번역 상태 문구, pleaseSayAgain은 10초 무응답 안내(_onNoSpeech)
   // 장학금 통역 통화: 듣기·침묵 감지·번역 (P2, 통화 화면에서 사용)
   String get listeningNow => _t(ko: '듣는 중', en: 'Listening', zh: '正在聆听', bn: 'শুনছি');
   String get translatingNow => _t(ko: '번역 중', en: 'Translating', zh: '正在翻译', bn: 'অনুবাদ হচ্ছে');
@@ -314,6 +340,7 @@ class AppStrings {
     zh: '翻译失败，请再说一遍。',
     bn: 'অনুবাদ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার বলুন।',
   );
+  // [AI] [흐름:통역통화 7] AI 음성 재생 상태·실패 문구
   // P3: AI 음성 재생
   String get playingNow => _t(ko: '재생 중', en: 'Playing', zh: '正在播放', bn: 'চলছে');
   String get voiceFailed => _t(
@@ -322,6 +349,7 @@ class AppStrings {
     zh: '语音播放失败，请查看字幕。',
     bn: 'ভয়েস চালানো যায়নি। অনুগ্রহ করে সাবটাইটেল দেখুন।',
   );
+  // [AI] [흐름:통역통화 4] CallViewModel._playIntro()가 AppStrings(_myLang).callIntro로 읽어 재생
   // P4 통화 연결 안내문: ko는 담당자가, en·zh·bn은 학생이 듣는 문장
   String get callIntro => _t(
     ko: 'CAIN AI 통역을 사용하는 학생의 전화입니다. 학생의 말은 한국어로, 담당자님의 말씀은 영어로 전달됩니다. 말씀을 마치신 뒤 5초간 기다려 주시면 전달됩니다.',
@@ -335,6 +363,7 @@ class AppStrings {
     zh: '无法使用语音识别，请检查麦克风权限。',
     bn: 'ভয়েস শনাক্তকরণ ব্যবহার করা যাচ্ছে না। মাইক্রোফোনের অনুমতি দেখুন।',
   );
+  // ===== 구역: 역할 선택·가입 문구 [흐름:가입 1] [흐름:가입 2] [입력검증] =====
   // 역할 선택·가입 (장학금 통역 통화 장면 00)
   String get roleSelectTitle => _t(
     ko: '어떤 사용자로 시작할까요?',
@@ -404,6 +433,7 @@ class AppStrings {
     bn: 'দপ্তরের তালিকা লোড করা যায়নি।',
   );
 
+  // ===== 구역: 장학금 문의 문구 [흐름:장학금문의 2] [흐름:장학금문의 3] =====
   // 장면 01: 장학금 문의 (P4)
   String get scholarshipInquiry => _t(ko: '장학금 문의 (통역 통화)', en: 'Scholarship inquiry (interpreted call)', zh: '奖学金咨询（翻译通话）', bn: 'বৃত্তি জিজ্ঞাসা (দোভাষী কল)');
   String get scholarshipInquiryDesc => _t(
@@ -454,6 +484,7 @@ class AppStrings {
     bn: 'কল শুরু করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
 
+  // ===== 구역: 담당자 대기·받기 문구 [흐름:통역통화 1] [흐름:통역통화 2] =====
   // 장면 02: 담당자 대기·받기 (P4)
   String get staffWaitingTitle => _t(ko: '통화 요청 대기', en: 'Waiting for calls', zh: '等待通话请求', bn: 'কলের অপেক্ষা');
   String get waitingForCalls => _t(
@@ -477,6 +508,7 @@ class AppStrings {
     bn: 'কল অনুরোধ লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
 
+  // ===== 구역: 통화 화면 문구 [흐름:통역통화 3] [흐름:통역통화 8] =====
   // 통화 화면 (P4: 연결·시간·종료)
   String get callConnecting => _t(ko: '연결 중', en: 'Connecting', zh: '正在连接', bn: 'সংযোগ হচ্ছে');
   String get callTalking => _t(ko: '통화 중', en: 'In call', zh: '通话中', bn: 'কলে আছেন');
@@ -501,6 +533,7 @@ class AppStrings {
     zh: '无法切换发言顺序，请检查网络连接。',
     bn: 'পালা বদলানো যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
+  // ===== 구역: 통화 요약 문구 [흐름:통화요약 4] =====
   // 장면 04 끝: 통화 요약 (P6)
   String get callSummaryTitle => _t(ko: '통화 요약', en: 'Call summary', zh: '通话摘要', bn: 'কলের সারাংশ');
   String get summaryEligibility => _t(ko: '신청 대상', en: 'Eligibility', zh: '申请资格', bn: 'যোগ্যতা');
@@ -516,6 +549,7 @@ class AppStrings {
     zh: '无法生成摘要，请重试。',
     bn: 'সারাংশ তৈরি করা যায়নি। আবার চেষ্টা করুন।',
   );
+  // ===== 구역: 신청서 실시간 패널·AI 작업 진행 문구 [흐름:신청서작성 1] [흐름:신청서작성 2] =====
   // 장면 05: 신청서 실시간 패널·AI 작업 (P7)
   String get formPanelTitle => _t(
     ko: '📝 장학금 신청서 작성 중 (AI 작업)',
@@ -556,6 +590,7 @@ class AppStrings {
     zh: '无法加载申请表信息，请检查网络连接。',
     bn: 'আবেদনপত্রের তথ্য লোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন।',
   );
+  // ===== 구역: 신청 사유 받기 문구 [흐름:신청서작성 3] [흐름:신청서작성 4] [입력검증] =====
   // 장면 06: 부족한 정보(신청 사유) 받기 (P8). reasonQuestion의 en은 학생에게 재생하는 질문 음성
   String get reasonQuestion => _t(
     ko: '이 장학금에 신청하는 이유를 말씀해 주세요.',
@@ -600,6 +635,7 @@ class AppStrings {
   );
   String get draftCompleted => _t(ko: '신청서 초안이 완성됐어요', en: 'Your application draft is ready', zh: '申请表草稿已完成', bn: 'আপনার আবেদনপত্রের খসড়া তৈরি');
   String get nextFormReview => _t(ko: '다음: 신청서 검토', en: 'Next: Review the form', zh: '下一步：检查申请表', bn: 'পরবর্তী: আবেদনপত্র যাচাই');
+  // ===== 구역: 원본 양식 검토·수정·공유 문구 [흐름:신청서작성 6] [흐름:신청서작성 7] [흐름:신청서작성 8] =====
   // 장면 07: 원본 양식 검토·수정·공유 (P9)
   String get reviewTitle => _t(ko: '신청서 검토', en: 'Review application', zh: '检查申请表', bn: 'আবেদনপত্র যাচাই');
   String get statusReadyBadge => _t(
@@ -631,6 +667,8 @@ class AppStrings {
   String get checklistEmail => _t(ko: '공지에 적힌 이메일로 제출', en: 'Submit to the email in the notice', zh: '发送至公告中的邮箱', bn: 'নোটিশের ইমেইলে জমা দিন');
   String get editTitle => _t(ko: '신청서 내용 수정', en: 'Edit application', zh: '修改申请表', bn: 'আবেদনপত্র সম্পাদনা');
   String get saveEdit => _t(ko: '저장', en: 'Save', zh: '保存', bn: 'সংরক্ষণ');
+  // ===== 구역: [AI] 통역·요약·사유 화면 AI 오류 문구 (aiBusy 429 / aiKeyInvalid 401) =====
+  // CallViewModel._aiError, ApplicationViewModel._aiError 등이 사용. 아래 callEndFailed는 통화 종료 실패 문구
   // P10: 통역·요약·사유 화면의 AI 사용량 초과 (429). AI 질문 화면은 기존 aiRateLimited 그대로
   String get aiBusy => _t(
     ko: 'AI 사용량이 많아요. 잠시 후 다시 시도해 주세요.',
@@ -652,6 +690,7 @@ class AppStrings {
     bn: 'কল শেষ করা যায়নি। আবার চেষ্টা করুন।',
   );
 
+  // [수업:2장 Dart] 명명된 매개변수(required) + switch: 현재 locale에 맞는 문장 하나를 고른다. 모르는 언어는 en
   String _t({required String ko, required String en, required String zh, required String bn}) {
     switch (locale) {
       case 'ko': return ko;

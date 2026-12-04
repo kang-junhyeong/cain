@@ -1,6 +1,14 @@
+// ===== [구조] call_message.dart =====
+// 역할: 통화 발화 1개(calls/{callId}/messages/{auto}) 모델: 말한 사람, 원문, 번역문, 시각
+// 계층: Model
+// 누가 나를 쓰나: FirebaseCallRepository, CallRepository, CallViewModel, CallScreen, ApiTranslationRepository·DemoTranslationRepository·TranslationRepository
+// 내가 쓰는 것: cloud_firestore(Timestamp)
+// 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 7] [흐름:통화요약 2] [흐름:통화요약 3]
+// 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신]
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 발화 1개 calls/{callId}/messages/{auto} (기획서 1-5)
+/// [수업:2장 Dart] final 필드 + const 생성자. createdAt은 서버 시각이 아직 없을 수 있어 DateTime?
 class CallMessage {
   final String id;
   final String speaker; // 'student' | 'staff'
@@ -17,10 +25,14 @@ class CallMessage {
   });
 
   // [이전 개념 복습: 2주차 factory fromJson, 9장 13쪽 null 검사]
+  // [통신] [수업:2장 Dart] [흐름:통역통화 3] [흐름:통역통화 7] [흐름:통화요약 2] Firestore 문서(id + Map) → CallMessage
+  // 이전 단계: CloudCallService.messageSnapshots/getMessages → FirebaseCallRepository.watchMessages()/getMessages() → 다음 단계: CallViewModel._onMessages() / TranslationRepository.summarize()
+  // null 처리: add() 직후 내 폰 첫 snapshot에는 serverTimestamp가 아직 안 채워져 createdAt이 null → Timestamp?로 받고 ts?.toDate()
   factory CallMessage.fromDoc(String id, Map<String, dynamic> json) {
     final ts = json['createdAt'] as Timestamp?; // ★ 내 폰 첫 snapshot에서는 null
     return CallMessage(
       id: id,
+      // speaker·original·translated는 sendMessage()가 항상 넣으므로 as String (null 처리 없음)
       speaker: json['speaker'] as String,
       original: json['original'] as String,
       translated: json['translated'] as String,

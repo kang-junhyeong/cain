@@ -1,3 +1,10 @@
+// ===== [구조] form_live_panel.dart =====
+// 역할: 신청서 칸 이름·값·출처 아이콘을 보여 주고, 새로 채워진 칸을 2초간 강조하는 공용 패널(장면 05).
+// 계층: 공용 위젯
+// 누가 나를 쓰나: CallScreen _CallBodyState.build()(학생, 접기·펼치기), FormWorkScreen _FormWorkBodyState.build()
+// 내가 쓰는 것: ApplicationForm·FormFieldValue·kFormFieldKeys, AppStrings, AppTheme, dart:async Timer
+// 관련 흐름: [흐름:신청서작성 1]
+// 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리]
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../app_strings.dart';
@@ -6,6 +13,8 @@ import '../models/application_form.dart';
 
 /// 통화 화면(학생)과 AI 작업 화면이 함께 쓰는 신청서 패널 (기획서 장면 05)
 /// 값은 각 화면의 ViewModel(watchForm)이 넘겨준다. 칸 이름 · 값 · 출처 아이콘
+/// [구조] [흐름:신청서작성 1] watchForm 스트림 → 화면 ViewModel의 form → 이 위젯의 form 인자로 들어와 칸이 채워진다
+/// [수업:2장 Dart] 명명된 매개변수: form·strings는 required, expanded 기본값 true, onHeaderTap은 선택(null이면 접기 기능 없음)
 class FormLivePanel extends StatefulWidget {
   final ApplicationForm? form;
   final AppStrings strings;
@@ -26,9 +35,12 @@ class FormLivePanel extends StatefulWidget {
 
 class _FormLivePanelState extends State<FormLivePanel> {
   // 새로 채워진 칸은 2초간 강조
+  // [상태관리] 강조 중인 칸 이름 Set, 2초 뒤 해제할 Timer 목록
   final Set<String> _highlighted = {};
   final List<Timer> _timers = [];
 
+  /// [수업:4장 상태관리] State 생명주기 didUpdateWidget: 부모가 새 form으로 다시 그릴 때 이전 값과 비교
+  /// [흐름:신청서작성 1] 새로 채워지거나 바뀐 칸을 _highlighted에 넣고 2초 Timer로 해제
   @override
   void didUpdateWidget(covariant FormLivePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -40,6 +52,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
       final oldValue = before.fields[key]?.value ?? '';
       if (newValue.isNotEmpty && newValue != oldValue) {
         _highlighted.add(key);
+        // [비동기] Timer 2초 뒤 mounted 확인 후 setState로 강조 해제
         _timers.add(Timer(const Duration(seconds: 2), () {
           if (!mounted) return;
           setState(() => _highlighted.remove(key));
@@ -48,6 +61,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
     }
   }
 
+  /// [수업:4장 상태관리] [비동기] dispose: 남은 Timer 모두 cancel
   @override
   void dispose() {
     for (final t in _timers) {
@@ -62,6 +76,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
     return '$m:$s';
   }
 
+  /// 출처 아이콘: profile(👤 가입 정보) / call(💬 통화 + 채운 시각 mm:ss) / student(✍️ 학생 입력)
   String _sourceText(FormFieldValue field) {
     final strings = widget.strings;
     switch (field.source) {
@@ -76,6 +91,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
     }
   }
 
+  /// [수업:3장 레이아웃] 위젯 트리: Container > Column[InkWell 헤더(Row: 제목, 펼침 아이콘), expanded면 칸마다 _row]
   @override
   Widget build(BuildContext context) {
     final strings = widget.strings;
@@ -115,6 +131,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
     );
   }
 
+  /// 칸 한 줄: Row[칸 이름(SizedBox 88), Expanded(값 또는 ⚪ 빈 칸), 출처]. 강조 중이면 배경색
   Widget _row(String key, FormFieldValue? field, AppStrings strings) {
     final empty = field == null || field.isEmpty;
     // [강의 밖] AnimatedContainer: 새로 채워진 칸의 배경색을 부드럽게 바꿨다가 되돌림

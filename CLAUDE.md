@@ -43,7 +43,7 @@ Flutter 앱은 `cain/`(pubspec.yaml 위치)에 있다. 팀원 3명이 합의한 
 구현 교체:
 
 - TranslationRepository, VoiceRepository, ScholarshipRepository, FormRepository는 abstract다.
-- main에서 `String.fromEnvironment('OPENAI_API_KEY')`가 비면 Demo 구현(`demo_` 접두어), 아니면 Api 구현(`api_` 접두어)을 쓴다. 실제 구현이 아직 없는 Repository는 Demo만 쓴다.
+- main에서 `String.fromEnvironment('GEMINI_API_KEY')`가 비면 Demo 구현(`demo_` 접두어), 아니면 Api 구현(`api_` 접두어)을 쓴다. 실제 구현이 아직 없는 Repository는 Demo만 쓴다.
 - 기존 ChatRepository의 `CAIN_API_BASE` 교체 규칙은 그대로 둔다.
 
 키 관리:

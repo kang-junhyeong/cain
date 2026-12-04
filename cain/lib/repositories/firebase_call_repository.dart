@@ -1,9 +1,19 @@
+// ===== [구조] firebase_call_repository.dart =====
+// 역할: Firestore로 통화방·발화를 다루는 구현. 선택 조건: 키와 상관없이 항상(main.dart: FirebaseCallRepository(service: cloudCallService), Demo 구현 없음).
+// 계층: Repository
+// 누가 나를 쓰나: main.dart(Provider<CallRepository>.value 등록) → ScholarshipInquiryViewModel, StaffWaitingViewModel, CallViewModel, ApplicationViewModel, CallSummaryScreen, FormReviewScreen
+// 내가 쓰는 것: CloudCallService(services/cloud_call_service.dart), CallRoom.fromDoc, CallMessage.fromDoc, CallRepository
+// 관련 흐름: [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2]
+// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP]
+
 import '../models/call_message.dart';
 import '../models/call_room.dart';
 import '../services/cloud_call_service.dart';
 import 'call_repository.dart';
 
 /// Firestore로 통화방을 다루는 구현. Firestore 문서(Map)를 CallRoom·CallMessage로 바꾼다.
+/// [구조] [통신] [수업:7장 Provider MVVM] CallRepository의 firebase_ 구현.
+/// Firestore 호출은 CloudCallService, 여기서는 Map ↔ 모델(CallRoom·CallMessage) 변환만 한다.
 class FirebaseCallRepository implements CallRepository {
   final CloudCallService _service;
 
@@ -12,6 +22,7 @@ class FirebaseCallRepository implements CallRepository {
   @override
   String? get currentUid => _service.currentUid;
 
+  /// [흐름:장학금문의 4] [통신] calls에 새 문서를 add하고 문서 id(callId)를 돌려준다. 로그인 전이면 StateError.
   @override
   Future<String> createCall({
     required String staffDepartmentId,
@@ -19,6 +30,7 @@ class FirebaseCallRepository implements CallRepository {
   }) async {
     final uid = _service.currentUid;
     if (uid == null) throw StateError('not signed in');
+    // [통신] [비동기] Map을 직접 만들어 저장 (status 'calling', turn 'student')
     return await _service.addCall({
       'studentUid': uid,
       'staffDepartmentId': staffDepartmentId,
@@ -30,37 +42,47 @@ class FirebaseCallRepository implements CallRepository {
     });
   }
 
+  /// [흐름:통역통화 3] [통신] [수업:8장 실시간통신] 문서 snapshots() Stream → where(존재) → map(CallRoom.fromDoc)
   @override
   Stream<CallRoom> watchCall(String callId) {
     // 문서가 없으면(삭제 등) 건너뛴다
+    // [강의 밖] Stream.where: 스트림에서 조건에 맞는 값만 통과시킨다. 이유: 10장은 Firestore 쿼리의 where(필드 조건)만 다루고,
+    // 스트림 자체를 거르는 Stream.where는 다루지 않는다. 문서가 없는 snapshot(data() == null)을 map 전에 걸러야 한다.
     return _service
         .callSnapshots(callId)
         .where((snap) => snap.exists)
+        // [통신] 스냅샷 Map → CallRoom 모델 (fromDoc)
         .map((snap) => CallRoom.fromDoc(snap.id, snap.data()!));
   }
 
+  /// [흐름:통역통화 1] [통신] [수업:8장 실시간통신] 부서로 들어온 요청 쿼리 snapshots() → List<CallRoom>
   @override
   Stream<List<CallRoom>> watchIncoming(String departmentId) {
     return _service
         .incomingSnapshots(departmentId)
+        // [통신] 쿼리 결과 문서마다 CallRoom.fromDoc → 목록
         .map((query) => query.docs.map((d) => CallRoom.fromDoc(d.id, d.data())).toList());
   }
 
+  /// [흐름:통역통화 2] [통신] update: status 'talking', staffUid
   @override
   Future<void> accept(String callId, String staffUid) async {
     await _service.updateCall(callId, {'status': 'talking', 'staffUid': staffUid});
   }
 
+  /// [흐름:통역통화 7] [통신] update: turn = role
   @override
   Future<void> setTurn(String callId, String role) async {
     await _service.updateCall(callId, {'turn': role});
   }
 
+  /// [흐름:통역통화 8] [통신] update: status 'ended' → 양쪽 폰의 watchCall이 종료를 받는다
   @override
   Future<void> end(String callId) async {
     await _service.updateCall(callId, {'status': 'ended'});
   }
 
+  /// [흐름:통역통화 6] [통신] messages 하위 컬렉션에 add → messageId 반환
   @override
   Future<String> sendMessage(
     String callId, {
@@ -75,16 +97,19 @@ class FirebaseCallRepository implements CallRepository {
     });
   }
 
+  /// [흐름:통화요약 2] [통신] [비동기] messages를 Future로 한 번 읽어 CallMessage.fromDoc 목록으로
   @override
   Future<List<CallMessage>> getMessages(String callId) async {
     final query = await _service.getMessages(callId);
     return query.docs.map((d) => CallMessage.fromDoc(d.id, d.data())).toList();
   }
 
+  /// [흐름:통역통화 3] [흐름:통역통화 7] [통신] [수업:8장 실시간통신] messages snapshots() → List<CallMessage>
   @override
   Stream<List<CallMessage>> watchMessages(String callId) {
     return _service
         .messageSnapshots(callId)
+        // [통신] 문서마다 CallMessage.fromDoc → 목록
         .map((query) => query.docs.map((d) => CallMessage.fromDoc(d.id, d.data())).toList());
   }
 }
