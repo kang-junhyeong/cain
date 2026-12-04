@@ -1,3 +1,10 @@
+// ===== [구조] voice_service.dart =====
+// 역할: 글자를 Gemini TTS(generateContent)로 보내 base64 PCM을 받아 WAV로 바꾸고 audioplayers로 재생한다. 재생이 끝나면 Future가 완료된다
+// 계층: Service
+// 누가 나를 쓰나: ApiVoiceRepository (main.dart에서 GEMINI_API_KEY가 있을 때 VoiceService() 생성)
+// 내가 쓰는 것: http, dart:convert(jsonEncode), audioplayers(AudioPlayer, BytesSource), dart:async(Completer), ai_text_service.dart(apiKey, AiApiException)
+// 관련 흐름: [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
+// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:8장 실시간통신]
 // [강의 밖] AI 음성 재생 서비스.
 // 이유: 수업은 STT(speech_to_text)만 다룬다. 요구사항이 AI 음성(ARS 수준)이라
 // 5장 askAi와 같은 http.post 모양으로 Gemini 음성(PCM)을 받아 WAV로 감싼 뒤 audioplayers로 재생한다.
@@ -9,23 +16,40 @@ import 'package:http/http.dart' as http;
 import 'ai_text_service.dart';
 
 // TODO(키 확인): 모델·목소리 이름은 Google AI Studio에서 확인
+// [AI] TTS 모델·목소리 이름 (상수)
 const _ttsModel = 'gemini-2.5-flash-preview-tts';
 const _ttsVoice = 'Kore';
 
+/// [구조] [AI] [강의 밖] AI 음성을 받아 재생. 화면·ViewModel은 VoiceRepository를 통해서만 쓴다
 class VoiceService {
+  // [강의 밖] 상태 변수: 재생기 1개, 지금 재생 중인 음성의 완료 신호(_done)
   final _player = AudioPlayer();
   Completer<void>? _done;
+  // [강의 밖] 세대 번호: stop()이 부를 때마다 1 올린다.
+  // 이유: 음성 데이터를 받는(http) 동안 stop()이 오면 아직 _done이 없어 멈출 대상이 없다.
+  // speak()는 시작할 때 번호를 기억해 두고, 응답 뒤 번호가 바뀌었으면 재생하지 않고 끝낸다.
+  int _generation = 0;
 
   /// 음성을 받아 재생하고, 재생이 끝나거나 stop()되면 완료된다.
+  /// 음성을 받는 중에 stop()되면 재생하지 않고 바로 완료된다(세대 번호 비교).
+  /// [AI] [비동기] [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
+  /// - 통역통화 4: CallViewModel._playIntro() → ApiVoiceRepository.speak() → speak()(안내 음성) → 다음: waitingOther → _checkMyTurn()
+  /// - 통역통화 7: CallViewModel._drainQueue() → _speak()(번역문) → ApiVoiceRepository.speak() → speak() → 다음: CallRepository.setTurn()
+  /// - 신청서작성 3: ApplicationViewModel._ask()(신청 사유 질문) → speak() → 다음: _startListening()
   Future<void> speak(String text) async {
-    // 5장 askAi 모양: http.post + String.fromEnvironment 키
+    // [강의 밖] 시작할 때의 세대 번호를 기억한다 (응답 뒤 stop() 여부 확인용)
+    final generation = _generation;
+    // 5장 askAi 모양: http.post + String.fromEnvironment 키, 응답은 JSON 안의 base64 음성
+    // [통신] [비동기] [수업:6장 비동기HTTP] await http.post: TTS 응답을 기다린다
     final response = await http
         .post(
           Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$_ttsModel:generateContent'),
+          // [통신] x-goog-api-key 키 인증 + JSON body 헤더 (키는 ai_text_service.dart의 apiKey 재사용)
           headers: {
             'x-goog-api-key': apiKey,
             'Content-Type': 'application/json',
           },
+          // [통신] [AI] body: 모델·목소리·읽을 글자(input)를 jsonEncode
           body: jsonEncode({
             'contents': [
               {
@@ -44,8 +68,13 @@ class VoiceService {
             },
           }),
         )
+        // [비동기] 20초 안에 응답이 없으면 TimeoutException
         .timeout(const Duration(seconds: 20));
+    // [통신] [수업:6장 비동기HTTP] 상태 코드 확인: 200이 아니면 geminiError()로 AiApiException (ViewModel._aiError()가 문구로 바꿈)
     if (response.statusCode != 200) throw geminiError(response); // 6장
+    // [강의 밖] 음성을 받는 동안 stop()이 불렸으면(세대 번호가 바뀜) 재생하지 않고 끝낸다.
+    // 예: 통화 종료·화면 나가기 뒤에 늦게 온 음성이 재생되거나 다음 차례와 겹치는 것을 막는다.
+    if (generation != _generation) return;
 
     // [강의 밖] Gemini 음성은 base64로 된 PCM(16bit, mono)이라 WAV 머리말을 붙여야 재생된다.
     final data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -58,24 +87,32 @@ class VoiceService {
     // 짧은 음성이 기다리기 전에 끝나는 경우를 막기 위해 play보다 먼저 구독한다.
     final done = Completer<void>();
     _done = done;
+    // [수업:8장 실시간통신] Stream listen: 재생 완료 이벤트를 받으면 Completer 완료
     final sub = _player.onPlayerComplete.listen((_) {
       if (!done.isCompleted) done.complete();
     });
     try {
+      // [강의 밖] [비동기] WAV로 만든 bytes를 재생하고, done.future로 재생이 끝날 때까지 기다린다
       await _player.play(BytesSource(wav, mimeType: 'audio/wav'));
       await done.future;
     } finally {
+      // [비동기] finally: 구독 해제(StreamSubscription.cancel)와 완료 신호 정리
       await sub.cancel();
       if (identical(_done, done)) _done = null;
     }
   }
 
+  /// [비동기] 재생을 멈추고 기다리던 speak()도 바로 끝나게 한다 (CallViewModel·ApplicationViewModel이 VoiceRepository.stop()으로 부름)
+  /// 음성을 받는 중인 speak()는 세대 번호가 바뀐 것을 보고 재생하지 않는다.
   Future<void> stop() async {
+    // [강의 밖] 세대 번호를 먼저 올린다 (await 전에 바꿔야 응답이 그 사이에 와도 막힌다)
+    _generation++;
     await _player.stop();
     final done = _done;
     if (done != null && !done.isCompleted) done.complete();
   }
 
+  /// [비동기] 재생기 자원 정리 (참고: 현재 lib 안에서 이 dispose()를 부르는 코드는 없음. grep으로 확인)
   Future<void> dispose() async {
     await stop();
     await _player.dispose();
