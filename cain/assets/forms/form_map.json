@@ -1,19 +1,21 @@
 {
-  "source": "assets/forms/장학금신청서_2026_시연용.pdf",
+  "source": "assets/forms/교내장학금신청서.pdf",
   "font": "assets/fonts/NotoSansKR-Regular.ttf",
-  "outputPrefix": "장학금신청서_2026",
+  "outputPrefix": "교내장학금신청서",
   "outputExtension": "pdf",
-  "fields": {
-    "name": { "field": "name", "fontSize": 10, "minFontSize": 8 },
-    "studentId": { "field": "studentId", "fontSize": 10, "minFontSize": 8 },
-    "department": { "field": "department", "fontSize": 10, "minFontSize": 8 },
-    "grade": { "field": "grade", "fontSize": 10, "minFontSize": 8 },
-    "phone": { "field": "phone", "fontSize": 10, "minFontSize": 8 },
-    "email": { "field": "email", "fontSize": 10, "minFontSize": 8 },
-    "eligibility": { "field": "eligibility", "fontSize": 10, "minFontSize": 8 },
-    "documents": { "field": "documents", "fontSize": 10, "minFontSize": 8 },
-    "deadline": { "field": "deadline", "fontSize": 10, "minFontSize": 8 },
-    "submitMethod": { "field": "submitMethod", "fontSize": 10, "minFontSize": 8 },
-    "reason": { "field": "reason", "fontSize": 10, "minFontSize": 8 }
-  }
+  "fields": [
+    { "key": "department", "rect": [145, 106, 108, 25], "fontSize": 10, "minFontSize": 7 },
+    { "key": "studentId", "rect": [291, 106, 116, 25], "fontSize": 10, "minFontSize": 7 },
+    { "key": "name", "rect": [443, 106, 118, 25], "fontSize": 10, "minFontSize": 7 },
+    { "key": "reason", "rect": [104, 232, 456, 66], "fontSize": 10, "minFontSize": 7, "multiline": true },
+    { "key": "phone", "part": 0, "rect": [145, 301, 58, 20], "fontSize": 10 },
+    { "key": "phone", "part": 1, "rect": [211, 301, 48, 20], "fontSize": 10 },
+    { "key": "phone", "part": 2, "rect": [267, 301, 58, 20], "fontSize": 10 },
+    { "key": "applyYear", "value": "2026", "rect": [260, 649, 62, 14], "fontSize": 10 },
+    { "key": "applySemester", "value": "2", "rect": [353, 649, 33, 14], "fontSize": 10 },
+    { "key": "today", "part": 0, "rect": [396, 669, 60, 14], "fontSize": 10 },
+    { "key": "today", "part": 1, "rect": [469, 669, 37, 14], "fontSize": 10 },
+    { "key": "today", "part": 2, "rect": [519, 669, 37, 14], "fontSize": 10 },
+    { "key": "name", "rect": [389, 703, 111, 14], "fontSize": 10, "minFontSize": 7 }
+  ]
 }

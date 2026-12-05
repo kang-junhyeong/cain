@@ -57,7 +57,7 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 
 - `syncfusion_flutter_pdf`, `syncfusion_flutter_pdfviewer`: **Syncfusion Community License**(조건 충족 시 무료) 필요
 - 한글 폰트 `assets/fonts/NotoSansKR-Regular.ttf`: SIL Open Font License 1.1 (`assets/fonts/OFL.txt`)
-- 신청서 양식 `assets/forms/장학금신청서_2026_시연용.pdf`: 시연용으로 만든 양식
+- 신청서 양식 `assets/forms/교내장학금신청서.pdf`: 학교 교내 장학금 신청서 양식 원본(입력 칸 없음). 칸 좌표는 `assets/forms/form_map.json`
 
 ---
 

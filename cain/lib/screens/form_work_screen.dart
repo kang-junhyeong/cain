@@ -54,8 +54,8 @@ class _FormWorkBody extends StatefulWidget {
 }
 
 class _FormWorkBodyState extends State<_FormWorkBody> {
-  // 원본 양식 형식이 정해지면(P9) 확장자를 붙인다
-  static const _attachmentName = '장학금신청서_2026';
+  // 원본 양식 파일 이름 (assets/forms/교내장학금신청서.pdf)
+  static const _attachmentName = '교내장학금신청서.pdf';
   static const _maxExtraLength = 100;
 
   // 장면 06: 다른 빈 칸 키보드 입력 (4주차 Form + validator)

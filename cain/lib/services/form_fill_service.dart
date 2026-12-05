@@ -1,13 +1,13 @@
 // ===== [구조] form_fill_service.dart =====
-// 역할: assets의 원본 신청서 PDF(AcroForm) 칸에 값을 채워 평탄화한 bytes를 만들고, 앱 문서 폴더에 파일로 저장한다
+// 역할: assets의 원본 신청서 PDF(학교 교내 장학금 신청서) 칸 위치에 값을 써 넣은 bytes를 만들고, 앱 문서 폴더에 파일로 저장한다
 // 계층: Service
 // 누가 나를 쓰나: DemoFormRepository.buildFile() (main.dart에서 FormFillService() 생성)
 // 내가 쓰는 것: rootBundle(assets/forms/form_map.json·원본 PDF·한글 폰트), syncfusion_flutter_pdf(PdfDocument), path_provider, dart:io(File)
 // 관련 흐름: [흐름:신청서작성 6]
 // 수업 개념: [수업:6장 비동기HTTP] (Future/async/await, jsonDecode). PDF 편집 자체는 [강의 밖]
 // [강의 밖] 원본 양식 파일에 값 채우기·파일 저장 서비스 (기획서 1-1 FormFillService, 장면 07)
-// 이유: 수업에는 파일 편집이 없다. 원본 신청서 PDF(AcroForm)의 칸을 이름으로 찾아 값을 넣고,
-// 한글 폰트를 지정한 뒤 평탄화(flatten)해서 PC·폰 어느 뷰어에서도 원본 모양 그대로 보이게 한다.
+// 이유: 수업에는 파일 편집이 없다. 학교 양식 PDF에는 입력 칸(AcroForm)이 없어서,
+// 대응표(form_map.json)에 적은 칸 좌표에 한글 폰트로 글자를 직접 그린다. 원본 양식 모양은 그대로 둔다.
 // 패키지: syncfusion_flutter_pdf (Syncfusion Community License 필요), path_provider
 import 'dart:convert';
 import 'dart:io';
@@ -26,10 +26,21 @@ class FilledPdf {
 
 /// [구조] [강의 밖] PDF 채우기 전용 서비스. 칸 값(Map)은 DemoFormRepository가 Firestore에서 읽어 넘긴다
 class FormFillService {
-  // 칸 키 ↔ PDF 필드 이름 대응표 (원본 파일·폰트 경로, 출력 파일명 규칙 포함)
+  // 칸 키 ↔ PDF 칸 좌표 대응표 (원본 파일·폰트 경로, 출력 파일명 규칙 포함)
   static const _mapAsset = 'assets/forms/form_map.json';
 
-  /// 1. 원본 bytes(rootBundle) → 2. 대응표대로 값 채우기 → 3. 한글 폰트 → 평탄화
+  /// 대응표 한 줄의 값: 'value'가 있으면 고정 값, 없으면 values[key].
+  /// 'part'가 있으면 '-'로 나눈 조각 (예: 010-0000-0000의 0번 = 010, 오늘 날짜 2026-12-5의 1번 = 12)
+  static String valueOf(Map<String, dynamic> spec, Map<String, String> values) {
+    final fixed = spec['value'] as String?;
+    final text = fixed ?? values[spec['key']] ?? '';
+    final part = spec['part'] as int?;
+    if (part == null) return text.trim();
+    final parts = text.split('-');
+    return part < parts.length ? parts[part].trim() : '';
+  }
+
+  /// 1. 원본 bytes(rootBundle) → 2. 대응표의 칸 좌표마다 값 그리기(넘치면 글자 크기 줄이기) → 3. 저장
   /// 수정할 때도 항상 assets의 원본 양식에서 다시 채운다 (이전 결과 파일을 고치지 않음)
   /// [비동기] [흐름:신청서작성 6] 이전 단계: _FormReviewScreenState._load() → DemoFormRepository.buildFile()(getForm → values) → fillBytes() → 다음 단계: saveFile()
   Future<FilledPdf> fillBytes(Map<String, String> values) async {
@@ -38,7 +49,10 @@ class FormFillService {
     // [비동기] 원본 PDF와 한글 폰트를 bytes로 읽는다
     final source = (await rootBundle.load(map['source'] as String)).buffer.asUint8List();
     final fontData = (await rootBundle.load(map['font'] as String)).buffer.asUint8List();
-    final fieldMap = map['fields'] as Map<String, dynamic>;
+    final fieldList = map['fields'] as List<dynamic>;
+    // 대응표에 없는 값: 오늘 날짜 (신청서 아래 '년 월 일' 칸, part 0·1·2)
+    final now = DateTime.now();
+    final all = {...values, 'today': '${now.year}-${now.month}-${now.day}'};
 
     // [강의 밖] 원본 bytes로 PDF 문서 객체를 연다 (finally에서 dispose)
     final document = PdfDocument(inputBytes: source);
@@ -48,49 +62,45 @@ class FormFillService {
 
     // [비동기] try/finally: 중간에 실패해도 PDF 객체를 반드시 dispose
     try {
-      // [강의 밖] AcroForm 필드를 하나씩 돌며 글자 칸(PdfTextBoxField)만 채운다
-      final fields = document.form.fields;
-      for (var i = 0; i < fields.count; i++) {
-        final field = fields[i];
-        if (field is! PdfTextBoxField) continue;
-        // 대응표에서 이 PDF 필드에 들어갈 칸 키를 찾는다
-        String? key;
-        Map<String, dynamic>? spec;
-        fieldMap.forEach((k, v) {
-          final s = v as Map<String, dynamic>;
-          if (s['field'] == field.name) {
-            key = k;
-            spec = s;
-          }
-        });
-        if (key == null || spec == null) continue; // signature 등: 비워 둠
-        final value = values[key!] ?? '';
-        if (value.isEmpty) continue;
+      final page = document.pages[0];
+      // [강의 밖] 대응표의 칸을 하나씩 돌며 칸 좌표(rect: 왼쪽, 위, 너비, 높이, 단위 pt)에 글자를 그린다
+      for (final item in fieldList) {
+        final spec = item as Map<String, dynamic>;
+        final value = valueOf(spec, all);
+        if (value.isEmpty) continue; // 비어 있는 칸은 그리지 않는다 (지도교수 추천·서명 칸은 대응표에 없음)
+        final r = (spec['rect'] as List<dynamic>).map((n) => (n as num).toDouble()).toList();
+        final bounds = Rect.fromLTWH(r[0], r[1], r[2], r[3]);
+        final multiline = spec['multiline'] == true;
 
         // 칸을 넘치면 글자 크기를 줄인다 (최소 minFontSize, 기본 8pt). 원본 칸 크기는 바꾸지 않음
-        var size = (spec!['fontSize'] as num? ?? 10).toDouble();
-        final minSize = (spec!['minFontSize'] as num? ?? 8).toDouble();
-        final width = field.bounds.width - 4;
-        final height = field.bounds.height - 4;
+        var size = (spec['fontSize'] as num? ?? 10).toDouble();
+        final minSize = (spec['minFontSize'] as num? ?? 8).toDouble();
         // [강의 밖] 글자 크기를 1pt씩 줄여 칸에 맞춘다. 최소 크기로도 넘치면 overflow(overflowKeys)에 기록
         while (true) {
           final font = fontOf(size);
-          final fits = field.multiline
-              ? font.measureString(value, layoutArea: Size(width, 0)).height <= height
-              : font.measureString(value).width <= width;
+          final fits = multiline
+              ? font.measureString(value, layoutArea: Size(bounds.width, 0)).height <= bounds.height
+              : font.measureString(value).width <= bounds.width;
           if (fits) break;
           if (size - 1 < minSize) {
-            overflow.add(key!);
+            overflow.add(spec['key'] as String);
             break;
           }
           size -= 1;
         }
-        // [강의 밖] 맞춘 크기의 한글 폰트를 지정하고 칸에 값을 넣는다
-        field.font = fontOf(size);
-        field.text = value;
+        // [강의 밖] 한 줄 칸은 가운데, 신청 사유처럼 여러 줄 칸은 왼쪽 위부터 줄바꿈해서 그린다
+        page.graphics.drawString(
+          value,
+          fontOf(size),
+          brush: PdfSolidBrush(PdfColor(0, 0, 0)),
+          bounds: bounds,
+          format: PdfStringFormat(
+            alignment: multiline ? PdfTextAlignment.left : PdfTextAlignment.center,
+            lineAlignment: multiline ? PdfVerticalAlignment.top : PdfVerticalAlignment.middle,
+            wordWrap: PdfWordWrapType.word,
+          ),
+        );
       }
-      // 평탄화: 입력 필드를 보통 글자로 굳혀 뷰어의 폰트 대체와 상관없이 한글이 그대로 보이게 한다
-      document.form.flattenAllFields();
       // [비동기] 채운 PDF를 bytes로 만들어 FilledPdf로 돌려준다
       final bytes = await document.save();
       return FilledPdf(bytes: bytes, overflowKeys: overflow);
@@ -99,7 +109,7 @@ class FormFillService {
     }
   }
 
-  /// 4. 앱 문서 폴더에 장학금신청서_2026_{이름}.pdf로 저장 → 5. 경로 반환 (같은 이름이면 새로 덮어씀)
+  /// 4. 앱 문서 폴더에 교내장학금신청서_{이름}.pdf로 저장 → 5. 경로 반환 (같은 이름이면 새로 덮어씀)
   /// [비동기] [흐름:신청서작성 6] 이전 단계: fillBytes() → saveFile() → 다음 단계: DemoFormRepository.buildFile()이 updateForm({'status': 'ready'}) 후 경로 반환 → _FormReviewScreenState._load() setState 미리보기
   Future<String> saveFile(List<int> bytes, String applicantName) async {
     // [통신] [비동기] 대응표에서 출력 파일명 규칙(outputPrefix·outputExtension)을 읽는다
