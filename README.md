@@ -46,6 +46,7 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 
 ## 관련 문서
 
+- [작업 인수인계 (지금 상태·남은 일)](기획/작업_인수인계.md)
 - [앱 실행·구조·기말 시험용 정리](cain/README.md)
 - [장학금 통역통화 기획서](기획/장학금_통역통화_기획서.md)
 - [시연 촬영 시나리오](기획/시연_체크리스트.md)
