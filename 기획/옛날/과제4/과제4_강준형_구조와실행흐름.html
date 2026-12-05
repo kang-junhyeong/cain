@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>과제4 구조와 실행 흐름 정리</title>
+<style>
+@page{size:A4;margin:7mm 8mm 7mm 8mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Malgun Gothic","Noto Sans KR",sans-serif;font-size:7.1pt;line-height:1.32;color:#111}
+code,.m{font-family:Consolas,"D2Coding",monospace;font-size:6.7pt;color:#0b3d91}
+h1{font-size:12pt;margin:0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #14213D;padding-bottom:2px;margin-bottom:4px}
+.head .who{font-size:8.5pt;font-weight:700}
+h2{font-size:9pt;margin:5px 0 3px;padding:1px 5px;background:#14213D;color:#fff;border-radius:2px;break-after:avoid}
+h3{font-size:8pt;margin:4px 0 2px;color:#14213D;border-left:3px solid #F0A23B;padding-left:4px;break-after:avoid}
+p{margin:1px 0 3px}
+ul,ol{margin:1px 0 3px;padding-left:14px}
+li{margin:0}
+table{border-collapse:collapse;width:100%;margin:2px 0 4px;break-inside:auto}
+th,td{border:1px solid #9aa3b5;padding:1px 3px;vertical-align:top;text-align:left}
+th{background:#e7ebf3;font-weight:700}
+tr{break-inside:avoid}
+td code{overflow-wrap:anywhere}
+.cols{column-count:2;column-gap:9px}
+.cols>pre,.cols>.box,.cols>h3{break-inside:avoid}
+.box{border:1px solid #9aa3b5;border-radius:3px;padding:3px 5px;margin:2px 0 4px;background:#fafbfd;break-inside:avoid}
+.key{background:#fff4e0;border-color:#F0A23B}
+pre{font-family:Consolas,monospace;font-size:6.3pt;line-height:1.25;margin:2px 0 4px;padding:3px 5px;background:#f3f5f9;border:1px solid #c9cfdb;border-radius:3px;white-space:pre-wrap;break-inside:avoid}
+.flow{font-size:7pt}
+.arr{color:#c46a00;font-weight:700}
+.small{font-size:6.8pt;color:#333}
+.pb{break-before:page}
+b.o{color:#b35c00}
+</style></head><body>
+
+<div class="head"><h1>과제 4 · 프로젝트의 구조와 실행 흐름 정리 — Cain</h1>
+<div class="who">이름: 강준형 &nbsp;|&nbsp; 팀: Cain 팀(윤우성·강준형·정대윤) &nbsp;|&nbsp; 앱: Cain</div></div>
+<p class="small">기준: 최종 제출 소스 <code>cain/lib/</code>(main). 경로는 <code>lib/</code> 기준.</p>
+
+<h2>0. 앱 한 줄 요약과 기능</h2>
+<p><b>Cain</b> = 외국인 유학생용 4개 언어(ko·en·zh·bn) 캠퍼스 앱. 핵심은 <b>장학금 AI 통역 통화</b>: 학생(영어)이 말하면 담당자 폰에 한국어 AI 음성, 담당자 답은 학생 폰에 영어 음성. 통화 내용으로 <b>신청서 칸이 채워지고</b>, 통화 후 원본 PDF 양식까지 완성·공유.</p>
+<table>
+<tr><th>#</th><th>기능</th><th>대표 코드</th><th>#</th><th>기능</th><th>대표 코드</th></tr>
+<tr><td>1</td><td>언어 선택·변경</td><td><code>LocaleProvider.setLocale</code>, <code>AppStrings(locale)</code></td><td>6</td><td>장학금 문의(공지 링크→부서)</td><td><code>ScholarshipInquiryViewModel.lookup/startCall</code></td></tr>
+<tr><td>2</td><td>역할 선택·가입(학생/담당자)</td><td><code>ProfileViewModel.save</code>, 익명 로그인</td><td>7</td><td><b>AI 통역 통화</b>(핵심)</td><td><code>CallViewModel</code> (STT→번역→Firestore→TTS→turn)</td></tr>
+<tr><td>3</td><td>행정 서비스 단계 안내(지도·배치도)</td><td><code>GuideViewModel</code>, <code>StepRouteMap</code></td><td>8</td><td>통화 요약(5항목)</td><td><code>TranslationRepository.summarize</code></td></tr>
+<tr><td>4</td><td>서비스 검색</td><td><code>HomeViewModel.search</code></td><td>9</td><td>신청서 작성→PDF→수정·공유</td><td><code>ApplicationViewModel</code>, <code>FormFillService</code></td></tr>
+<tr><td>5</td><td>AI 도우미 챗봇</td><td><code>AssistantViewModel.send</code></td><td colspan="3" class="small">※ <code>campus/directory/online_screen.dart</code>는 파일만 있고 여는 코드 없음</td></tr>
+</table>
+
+<h2>1. 전체 구조 (MVVM + Repository)</h2>
+<div class="cols">
+<div class="box key"><b>계층과 화살표</b> (위→아래로 호출, 아래→위로 결과)
+<pre>View  screens/ widgets/      그리기 + 입력만. context.watch/read
+  ↓ watch/read            ↑ notifyListeners() → build() 재실행
+ViewModel viewmodels/       extends ChangeNotifier, private 상태+getter
+  ↓ await                 ↑ Model 객체
+Repository repositories/    abstract 계약 + demo_/api_/local_/firebase_
+  ↓                       ↑ fromJson / fromDoc 로 Model 변환
+Service services/           http·Firestore·STT·TTS·PDF 같은 외부 호출만
+  ↓
+외부: Gemini · 팀 AI 서버 · Firestore · 마이크 · assets/*.json
+main.dart: MultiProvider 로 Repository(Provider&lt;T&gt;.value),
+           LocaleProvider·ProfileViewModel(ChangeNotifierProvider) 등록</pre></div>
+<table>
+<tr><th>폴더</th><th>규칙 (CLAUDE.md)</th><th>예</th></tr>
+<tr><td>models</td><td>필드·생성자·<code>factory fromJson</code>. Firestore 저장용은 <code>toJson</code></td><td><code>CallRoom</code>, <code>CallMessage.fromDoc</code></td></tr>
+<tr><td>services</td><td>http 요청, statusCode 확인, jsonDecode만</td><td><code>AiTextService</code>, <code>CloudCallService</code> 등 7개</td></tr>
+<tr><td>repositories</td><td>abstract 계약+구현. BuildContext·로딩 상태 금지</td><td><code>TranslationRepository</code> ← <code>Api</code>/<code>Demo</code></td></tr>
+<tr><td>viewmodels</td><td><code>ChangeNotifier</code>, <code>_disposed</code>. 위젯·Navigator 금지</td><td><code>CallViewModel</code> 등 9개</td></tr>
+<tr><td>screens</td><td>화면 1개=파일 1개. http·rootBundle·<code>XxxRepository()</code> 직접 생성 금지</td><td><code>call_screen.dart</code></td></tr>
+<tr><td>widgets</td><td>2개 이상 화면이 쓰는 위젯</td><td><code>FormLivePanel</code></td></tr>
+</table>
+<h3>구현 교체 — <code>main()</code> 한 곳에서 결정</h3>
+<table>
+<tr><th>계약(abstract)</th><th><code>fromEnvironment</code></th><th>비었음 / 값 있음 (클래스명 = 접두어+계약명)</th></tr>
+<tr><td>ChatRepository</td><td><code>'CAIN_API_BASE'</code></td><td>Demo / Api(<code>ChatApiService</code>)</td></tr>
+<tr><td>TranslationRepository</td><td><code>'GEMINI_API_KEY'</code></td><td>Demo / Api(<code>AiTextService</code>)</td></tr>
+<tr><td>VoiceRepository</td><td><code>'GEMINI_API_KEY'</code></td><td>Demo(소리 없이 대기) / Api(<code>VoiceService</code>)</td></tr>
+<tr><td>CallRepository</td><td>항상</td><td><code>Firebase…(CloudCallService)</code>, Demo 없음</td></tr>
+<tr><td>FormRepository · ScholarshipRepository</td><td>항상</td><td>Demo만 (Form은 키워드로 칸 채움)</td></tr>
+<tr><td>ServiceRepository</td><td>항상</td><td><code>Local…</code>(<code>services.json</code>)</td></tr>
+</table>
+<p><b>왜?</b> ViewModel은 계약 타입만 알기 때문에 키가 없어도 화면·ViewModel을 고치지 않고 Demo로 전체 흐름이 돈다. 키는 <code>flutter run --dart-define-from-file=env.json</code>으로 실행 때만 주입(저장소엔 없음, <code>env.json</code>·<code>firebase_config.dart</code>는 gitignore).</p>
+<h3>Firestore 구조 (<code>CloudCallService</code>가 전부 담당)</h3>
+<table>
+<tr><th>경로</th><th>내용</th></tr>
+<tr><td><code>users/{uid}</code></td><td>가입 정보 1명=문서 1개 (<code>UserProfile.toJson</code>, <code>role</code>: student|staff)</td></tr>
+<tr><td><code>calls/{callId}</code></td><td><code>status</code> 'calling'→'talking'→'ended', <code>turn</code> 'student'|'staff', <code>studentUid</code>, <code>staffUid</code>(수락 시), <code>staffDepartmentId</code>, <code>scholarshipId</code>, <code>studentLang</code> 'en', <code>staffLang</code> 'ko'</td></tr>
+<tr><td><code>…/messages</code></td><td>발화 1개=문서 1개 <code>{speaker, original, translated, createdAt}</code> (<code>add</code> + serverTimestamp)</td></tr>
+<tr><td><code>…/form/current</code></td><td>신청서 <code>fields.xxx {value, source, messageId}</code>, <code>status</code> 'filling'→'drafted'→'ready'</td></tr>
+</table>
+<p class="small">두 폰은 화면끼리가 아니라 이 문서들과 <code>snapshots()</code> Stream으로 데이터를 주고받는다(별도 소켓 서버 없음). 로그인은 <code>signInAnonymously()</code>.</p>
+<h3>패키지 (pubspec.yaml)</h3>
+<p><code>provider</code>(MVVM 연결) · <code>http</code>(Gemini·팀 서버·TMAP) · <code>shared_preferences</code>(언어 저장) · <code>url_launcher</code>(공지·전화) · <code>google_maps_flutter</code>+<code>geolocator</code>(단계 지도) · <code>speech_to_text</code>(STT) · <code>firebase_core/auth</code>+<code>cloud_firestore</code>(익명 로그인·실시간 DB) · <b class="o">[강의 밖]</b> <code>audioplayers</code>(AI 음성 재생), <code>syncfusion_flutter_pdf(+viewer)</code>(원본 PDF 채우기·미리보기), <code>share_plus</code>+<code>path_provider</code>(파일 저장·공유)</p>
+</div>
+
+<h2>2. 앱 시작 · 언어 · 가입 흐름</h2>
+<div class="cols">
+<h3>앱 시작 → 첫 화면 (push가 아니라 <u>상태 분기</u>)</h3>
+<ol>
+<li><code>main()</code>: <code>WidgetsFlutterBinding.ensureInitialized()</code> → <code>await Firebase.initializeApp(options: firebaseOptions)</code></li>
+<li>키 유무로 Repository 구현 선택 → <code>runApp(MultiProvider(...))</code>. <code>LocaleProvider()..load()</code>는 await 안 함</li>
+<li><code>LocaleProvider.load()</code>: SharedPreferences 읽기 → <code>_isLoaded</code>, <code>_hasSelected</code> → <code>notifyListeners()</code></li>
+<li><code>_StartScreen.build()</code>가 <code>watch&lt;LocaleProvider&gt;</code>: 로딩 중 → <code>CircularProgressIndicator</code>, 저장 언어 없음 → <code>LanguageSelectScreen</code></li>
+<li>언어 있음 → <code>watch&lt;ProfileViewModel&gt;</code> 처음 읽힐 때 생성(지연 생성) → <code>load()</code> → <code>ProfileRepository.load()</code>: <code>ensureSignedIn()</code>(익명) → <code>getUserDoc</code> → <code>UserProfile.fromJson</code></li>
+<li>실패 <code>_LoadErrorView</code> / 문서 없음 <code>RoleSelectScreen</code> / 담당자 <code>StaffWaitingScreen(departmentId)</code> / 학생 <code>HomeScreen</code></li>
+</ol>
+<p><code>MaterialApp(home: _StartScreen)</code> 하나뿐. 언어·가입이 끝나도 push 없이 상태가 바뀌어 다시 그려지며 화면이 바뀐다.</p>
+<h3>언어 선택</h3>
+<p class="flow">언어 탭 <span class="arr">→</span> <code>setState(_selected)</code> <span class="arr">→</span> [확인] <code>_onConfirm()</code> <span class="arr">→</span> <code>context.read&lt;LocaleProvider&gt;().setLocale(code)</code> <span class="arr">→</span> <code>notifyListeners()</code> + <code>SharedPreferences.setString</code> <span class="arr">→</span> watch 중인 모든 화면 재빌드, <code>AppStrings(locale)</code>로 문구 교체 (설정 탭 <code>_LocaleSwitcher</code>도 같은 함수)</p>
+<h3>가입 (장면 00)</h3>
+<p class="flow"><code>RoleSelectScreen._RoleCard</code> <span class="arr">→</span> <code>push&lt;bool&gt;</code>(<code>SignUpScreen</code> | <code>StaffSetupScreen</code>) <span class="arr">→</span> <code>_submit()</code>: <code>_formKey.currentState!.validate()</code> <span class="arr">→</span> <code>UserProfile</code> 생성 <span class="arr">→</span> <code>ProfileViewModel.save()</code>(<code>_isLoading</code>) <span class="arr">→</span> <code>ProfileRepository.save()</code> <span class="arr">→</span> <code>CloudCallService.setUserDoc(uid, toJson())</code> <span class="arr">→</span> <code>_profile</code> 변경 + <code>notifyListeners()</code> <span class="arr">→</span> <code>if(!mounted)return;</code> <code>pop(context, true)</code> <span class="arr">→</span> 밑의 <code>_StartScreen</code>이 Home/StaffWaiting으로 바뀜</p>
+<p>validator: 빈 값 금지, 학번 숫자 10자리, 이메일 <code>@</code> 포함. 담당자는 <code>_loadContacts()</code>→<code>ContactRepository.getAll()</code>로 부서 선택. <b>포인트</b>: 홈 전환은 pop 결과가 아니라 <code>ProfileViewModel</code> 상태 변화로 일어난다.</p>
+</div>
+
+<h2>3. 화면 구성과 이동</h2>
+<table>
+<tr><th>화면 클래스</th><th>생성자로 받는 값</th><th>pop 반환</th><th>상태</th><th>화면 클래스</th><th>생성자로 받는 값</th><th>pop 반환</th><th>상태</th></tr>
+<tr><td><code>_StartScreen</code>(main)</td><td>-</td><td>- (상태 분기)</td><td>watch Locale·Profile</td><td><code>RoleSelectScreen</code></td><td>-</td><td>-</td><td>watch Locale</td></tr>
+<tr><td><code>LanguageSelectScreen</code> S01</td><td>-</td><td>- (<code>setLocale</code>)</td><td>setState</td><td><code>SignUpScreen</code>/<code>StaffSetupScreen</code></td><td>-</td><td><code>true</code></td><td>ProfileVM+Form</td></tr>
+<tr><td><code>HomeScreen</code> S02/S10</td><td>-</td><td>-</td><td>setState(<code>_currentTab</code>)+HomeVM</td><td><code>ScholarshipInquiryScreen</code></td><td>-</td><td>'home' 전달</td><td>ScholarshipInquiryVM</td></tr>
+<tr><td><code>ServiceListScreen</code> S03</td><td><code>categoryId?</code></td><td>'home' 전달</td><td>setState</td><td><code>StaffWaitingScreen</code></td><td><code>departmentId</code></td><td>- (담당자 첫 화면)</td><td>StaffWaitingVM</td></tr>
+<tr><td><code>ServiceDetailScreen</code> S04</td><td><code>serviceId</code></td><td>'home' 전달</td><td>setState</td><td><code>CallScreen</code></td><td><code>callId, role</code></td><td>학생 'home' / 담당자 값 없음</td><td>CallVM+<code>addListener</code></td></tr>
+<tr><td><code>PreVisitScreen</code> S05</td><td><code>serviceId</code></td><td>'home' 전달</td><td>setState(<code>_checks</code>)</td><td><code>CallSummaryScreen</code></td><td><code>callId</code></td><td>'home'</td><td>setState</td></tr>
+<tr><td><code>GuideStepScreen</code> S05</td><td><code>serviceId, stepIndex</code></td><td>'home' 전달</td><td>GuideViewModel</td><td><code>FormWorkScreen</code></td><td><code>callId</code></td><td>'home' 전달</td><td>ApplicationVM</td></tr>
+<tr><td><code>AssistantScreen</code> S09</td><td><code>serviceId?, stepId?</code></td><td>추천 <code>serviceId</code></td><td>AssistantViewModel</td><td><code>FormReviewScreen</code></td><td><code>callId</code></td><td>'home' 전달</td><td>setState</td></tr>
+<tr><td><code>CompletionScreen</code> S11</td><td><code>serviceId</code></td><td><b>'home' / 'again'</b></td><td>setState</td><td><code>FormEditScreen</code></td><td><code>values</code>(Map)</td><td><b><code>Map&lt;String,String&gt;</code></b></td><td>setState+Form</td></tr>
+<tr><td><code>BuildingLocationScreen</code></td><td><code>building, locationText</code></td><td>-</td><td>-</td><td colspan="4" class="small">공용 위젯: <code>FormLivePanel</code>(통화·작업 화면), <code>ServiceCard</code>, <code>StepNavButton</code>, <code>StepRouteMap</code>, <code>FloorPlanGuide</code></td></tr>
+</table>
+<div class="cols">
+<div class="box"><b>이동 지도</b>
+<pre>_StartScreen ─(상태)→ LanguageSelect | RoleSelect | Home | StaffWaiting
+RoleSelect ─push&lt;bool&gt;→ SignUp | StaffSetup ─pop(true)
+Home → ServiceList → ServiceDetail → PreVisit → GuideStep → Completion
+          (모두 push&lt;String&gt;)               └→ Assistant ─pop(serviceId)
+ServiceDetail/PreVisit ─openServiceLocation()→ BuildingLocation
+Home → ScholarshipInquiry ─push&lt;String&gt;→ CallScreen(role:'student')
+StaffWaiting ─push→ CallScreen(role:'staff') ─종료 2초 뒤 pop
+CallScreen(학생) → CallSummary → FormWork → FormReview
+                                      FormReview ─push&lt;Map&gt;→ FormEdit
+                                      FormReview ─push&lt;String&gt;→ CallSummary</pre></div>
+<h3>화면 간 데이터 전달 4가지</h3>
+<ol>
+<li><b>생성자 인자</b>: <code>MaterialPageRoute(builder: (_) =&gt; CallScreen(callId: callId, role: 'student'))</code> — 필요한 값(id)만 넘기고 데이터는 화면이 Repository로 다시 읽음</li>
+<li><b>pop 반환값</b>: <code>final r = await Navigator.push&lt;String&gt;(...)</code> → 자식 <code>Navigator.pop(context, 'home')</code></li>
+<li><b>Provider</b>: Repository·언어·가입 정보는 <code>context.read&lt;T&gt;()</code>/<code>watch</code></li>
+<li><b>Firestore</b>: 다른 폰과는 <code>calls/{callId}</code> + <code>snapshots()</code></li>
+</ol>
+<h3>'home' / 'again' 연쇄 (S11)</h3>
+<p><code>CompletionScreen</code>: [다시 보기] <code>pop(context,'again')</code> → <code>_GuideStepViewState._complete()</code>가 <code>GuideViewModel.restart()</code>(<code>_currentIndex=0</code>). [홈으로] <code>pop('home')</code> → 각 부모가 <code>if (!mounted) return; if (r == 'home') Navigator.pop(context, 'home');</code>로 위로 넘겨 홈까지 감. 통화·신청서 화면들도 같은 방식.</p>
+<h3>신청서 수정 = push/pop 데이터 왕복 (4장)</h3>
+<pre>// FormReviewScreen._edit()
+final changed = await Navigator.push&lt;Map&lt;String, String&gt;&gt;(context,
+    MaterialPageRoute(builder: (_) =&gt; FormEditScreen(values: _values)));
+if (!mounted || changed == null) return;
+// → saveStudentAnswers(changed) → _load()로 PDF 다시 생성
+// FormEditScreen._save(): validate() 후 Navigator.pop&lt;Map&lt;String,String&gt;&gt;(context, changed)</pre>
+<p class="small">금지: <code>pushNamed</code>, <code>onGenerateRoute</code>, <code>PageRouteBuilder</code> (수업 기준). await 뒤에는 항상 <code>mounted</code> 확인.</p>
+</div>
+
+<h2>4. 핵심 기능 실행 흐름: 장학금 문의 → AI 통역 통화 → 요약 → 신청서</h2>
+<h3>① 장학금 문의 (학생 폰)</h3>
+<p class="flow"><code>_ScholarshipCallCard</code> <span class="arr">→</span> push <code>ScholarshipInquiryScreen</code>(<code>ChangeNotifierProvider(ScholarshipInquiryViewModel)</code>) <span class="arr">→</span> 링크 입력 <code>_lookup()</code> <span class="arr">→</span> <code>vm.lookup()</code>: <code>ScholarshipRepository.findByUrl</code> → <code>ContactRepository.getById</code>(담당 부서) → <code>_ResultCard</code> <span class="arr">→</span> [통화] <code>startCall()</code>: <code>CallRepository.createCall</code>(<code>status:'calling'</code>, <code>turn:'student'</code>) + <code>FormRepository.initFromProfile</code>(가입 정보 6칸 <code>source:'profile'</code>) <span class="arr">→</span> <code>await push&lt;String&gt;(CallScreen(callId, role:'student'))</code></p>
+<h3>② 통역 통화 (두 폰) — 앱의 핵심</h3>
+<table>
+<tr><th>#</th><th>함수 (<code>viewmodels/call_view_model.dart</code> 등)</th><th>하는 일</th></tr>
+<tr><td>1</td><td><code>StaffWaitingViewModel.start()</code></td><td>담당자 폰: <code>watchIncoming(departmentId)</code> = <code>where(staffDepartmentId)</code>+<code>where(status=='calling')</code> snapshots를 listen → 요청 카드</td></tr>
+<tr><td>2</td><td><code>_WaitingBody._accept()</code> → <code>accept()</code></td><td><code>status:'talking'</code>, <code>staffUid</code> 저장 → push <code>CallScreen(role:'staff')</code></td></tr>
+<tr><td>3</td><td><code>CallViewModel.start()</code></td><td>양쪽: <code>watchCall</code>·<code>watchMessages</code>(학생은 <code>watchForm</code>도) listen, 구독은 <code>_callSub/_msgSub/_formSub</code>에 저장</td></tr>
+<tr><td>4</td><td><code>_onRoom()</code></td><td>'talking' 수신 → <code>_startClock()</code>(<code>Timer.periodic</code> 1초) + <code>_playIntro()</code> 안내 음성 → <code>waitingOther</code> → <code>_checkMyTurn()</code></td></tr>
+<tr><td>5</td><td><code>_checkMyTurn()</code> → <code>_startListening()</code></td><td><code>turn==role</code>이고 <code>!_myTurnUsed</code>면 <code>SpeechService.prepare()</code> → (await 뒤 음소거·상태·차례 재확인) → <code>start(localeId: _myLocaleId)</code>. <code>_onText()</code>마다 <code>_currentText</code> 갱신 + <b>5초 침묵 타이머</b> 재설정. 처음부터 <b>10초 무응답</b>이면 <code>_onNoSpeech()</code> 안내</td></tr>
+<tr><td>6</td><td><code>_finishTurn()</code></td><td><code>translating</code> → <code>_speech.stop()</code> → <code>translate(from:_myLang, to:_otherLang)</code>(AI) → <code>sendMessage</code>(messages add) → <code>_updateForm()</code> → <code>_myTurnUsed=true</code>, <code>waitingOther</code></td></tr>
+<tr><td>7</td><td>상대 폰 <code>_onMessages()</code> → <code>_drainQueue()</code></td><td>새 메시지 → <code>_queue</code> → <code>playing</code> → <code>_speak(translated)</code>(AI 음성, 끝까지 await) → <b><code>setTurn(callId, role)</code></b> → 내 차례 → 5번 반복</td></tr>
+<tr><td>8</td><td><code>end()</code> → <code>_onRoom()</code> → <code>_endLocal()</code></td><td><code>status:'ended'</code> → 양쪽 snapshot 수신 → 마이크·음성·타이머 정지 → 화면 <code>_onVmChanged()</code>: 학생 <code>_openSummary()</code>, 담당자 <code>_returnToWaiting()</code></td></tr>
+</table>
+<div class="cols">
+<div class="box key"><b>차례 규칙 (무전기 방식)</b>
+<ul>
+<li>기준은 Firestore <code>calls.turn</code> <b>하나</b>. 로컬 변수로 차례를 판단하지 않음</li>
+<li>turn을 바꾸는 곳은 <code>_drainQueue()</code>의 <code>setTurn</code> <b>하나뿐</b>: 상대 음성 재생을 <u>끝낸 폰</u>이 turn을 자기로 가져감 → 재생 중에 마이크가 열려 AI 음성을 다시 인식하는 문제를 막음</li>
+<li><code>_finishTurn()</code>은 상태를 <u>먼저</u> <code>translating</code>으로 바꾸고 <code>stop()</code> → 안드로이드가 듣기를 끝낼 때 <code>_onStatus()</code>가 다시 듣기를 시작하지 않게</li>
+<li><code>_myTurnUsed</code>: 같은 차례에 두 번 듣지 않게. 번역 실패면 false 유지 → 다시 말하기</li>
+<li><code>_seeded</code>: 입장 전 메시지는 '재생함' 처리(재생 안 함)</li>
+<li>언어: 학생 <code>en</code>/<code>en_US</code> → 한국어, 담당자 <code>ko</code>/<code>ko_KR</code> → 영어</li>
+</ul></div>
+<div class="box"><b><code>CallState</code></b> (<code>enum CallState { connecting, listening, translating, waitingOther, playing, ended }</code>)
+<pre>connecting ─talking 수신→ playing(안내) → waitingOther
+waitingOther ─turn==나→ listening ─5초 침묵→ translating
+translating ─sendMessage→ waitingOther
+waitingOther ─새 메시지→ playing ─재생 끝·setTurn→ (내 차례)
+어디서든 ─status 'ended'→ ended</pre>
+타이머 2개: <code>_timer</code>(5초 <code>_silence</code>/10초 <code>_noSpeech</code>), <code>_clock</code>(통화 시간). <code>dispose()</code>에서 전부 cancel, 통화 중이면 <code>_endSilently()</code>.</div>
+<pre>// _finishTurn() 핵심 (요약)
+if (_state != CallState.listening) return;
+_state = CallState.translating;  notifyListeners();
+await _speech.stop();               // ★ 상태 먼저, stop 나중
+try {
+  final translated = await _translation.translate(
+      original, from: _myLang, to: _otherLang);
+  if (_disposed || _state != CallState.translating) return;
+  final id = await _callRepo.sendMessage(callId,
+      speaker: role, original: original, translated: translated);
+  _updateForm(id, role, original, translated); // await 안 함
+  _myTurnUsed = true; _state = CallState.waitingOther;
+} catch (e) {
+  _error = _aiError(e, _strings.translateFailed);
+  _state = CallState.waitingOther; _checkMyTurn(); // 다시 말하기
+} finally { if (!_disposed) notifyListeners(); }</pre>
+<pre>// _drainQueue() 핵심 (상대 폰)
+if (_draining || !_introDone || _disposed) return;
+if (_state != CallState.waitingOther) return;
+_draining = true;
+try { while (_queue.isNotEmpty) {
+    final m = _queue.removeAt(0);
+    _state = CallState.playing; notifyListeners();
+    await _speak(m.translated, _myLang);   // 끝까지 대기
+    if (_disposed || _state == CallState.ended) return;
+    await _callRepo.setTurn(callId, role); // ★ 유일한 turn 변경 (실패 시 turnChangeFailed 문구)
+  } _state = CallState.waitingOther;
+} finally { _draining = false; }</pre>
+</div>
+
+<div class="cols">
+<h3>③ 통화 요약</h3>
+<p class="flow"><code>_onVmChanged()</code>(state==ended, 한 번만) → <code>_openSummary()</code> → <code>push&lt;String&gt;(CallSummaryScreen(callId))</code> → <code>initState</code> → <code>_load()</code>: <code>CallRepository.getMessages()</code> → <code>TranslationRepository.summarize(messages, lang: locale)</code> → (Api) 대화를 <code>학생:</code>/<code>담당자:</code> 줄로 이어 프롬프트, <code>maxOutputTokens: 600</code> → <code>_decodeObject()</code>(``` 제거 + <code>jsonDecode</code>) → <code>CallSummary.fromJson</code>(5키: <code>eligibility, documents, formLocation, submitMethod, deadline</code>, 없으면 <code>?? ''</code>) → <code>setState</code> → <code>_SummaryRow</code> 5줄. 실패 → <code>_aiError()</code> + [다시 시도] <code>_retry()</code>. [신청서 작성] → <code>_openFormWork()</code>. <b>ViewModel 없이 setState</b>로 만든 화면.</p>
+<h3>④ 신청서 작성 (장면 05~07)</h3>
+<ol>
+<li><b>통화 중(학생 폰만, <code>role != 'student'</code>면 return)</b>: 내 발화는 <code>_finishTurn()</code>, 담당자 발화는 <code>_drainQueue()</code>에서 <code>_updateForm()</code> → <code>FormRepository.updateFromMessage()</code> — <code>DemoFormRepository</code>가 원문·번역에서 키워드를 찾아(학생: second-year·학년→학년 / 담당자: 신청 대상→자격, 재학·성적증명서·영문→서류, 12월·마감→마감, 이메일→제출 방법) <code>'fields.deadline': {value, source:'call', messageId}</code> 점 표기 update → <code>watchForm</code> → <code>FormLivePanel</code>이 새 칸을 2초 강조(<code>didUpdateWidget</code>+<code>Timer</code>)</li>
+<li><code>FormWorkScreen</code> → <code>ApplicationViewModel.start()</code>: <code>watchForm</code> listen, <code>watchCall(callId).first</code>로 장학금, <code>findForm()</code>(<code>async*</code>+<code>yield</code>, <code>Future.delayed</code>로 3단계 진행 <code>FormStep</code>) — Demo</li>
+<li>[정보 확인] <code>startReview()</code> → <code>_ask()</code>(질문을 AI 음성으로) → <code>_startListening()</code>(5초 침묵/10초 무응답 동일) → <code>_finishListening()</code></li>
+<li><code>_polish()</code> → <code>polishReason()</code>(AI): 한국어 정리본 + 영어 역번역 <code>ReasonDraft</code> → <code>preview</code>. [다시 말하기] <code>retell()</code></li>
+<li>[맞아요] <code>_FormWorkBodyState._confirm()</code>(빈 칸 <code>validate()</code>) → <code>confirm()</code> → <code>saveStudentAnswers</code>(<code>source:'student'</code>, <code>status:'drafted'</code>) → <code>push FormReviewScreen</code></li>
+<li><code>_FormReviewScreenState._load()</code> → <code>FormRepository.buildFile()</code> → <code>FormFillService.fillBytes()/saveFile()</code>: <code>assets/forms/</code> 원본 PDF(AcroForm)에 <code>form_map.json</code> 대응대로 값 채움 → 저장 → <code>status:'ready'</code> → 미리보기</li>
+<li>[내용 수정] <code>_edit()</code> push/pop Map 왕복 → PDF 재생성 · [공유] <code>_share()</code> <code>SharePlus</code></li>
+</ol>
+<p><code>ReviewState { idle, asking, listening, polishing, preview, saving, drafted }</code>. 칸 출처 <code>source</code>: <code>profile</code>👤 / <code>call</code>💬 / <code>student</code>✍️ → "AI가 임의로 쓰지 않았다"는 근거.</p>
+
+<h2>5. 상태관리</h2>
+<table>
+<tr><th>상태(private)</th><th>클래스</th><th>바꾸는 함수</th></tr>
+<tr><td><code>_locale, _isLoaded, _hasSelected</code></td><td>LocaleProvider (앱 전체)</td><td><code>load, setLocale</code></td></tr>
+<tr><td><code>_profile, _isLoading, _loadFailed</code></td><td>ProfileViewModel (앱 전체)</td><td><code>load, save</code></td></tr>
+<tr><td><code>_featured, _searchResults</code></td><td>HomeViewModel</td><td><code>loadFeatured, search, clearSearch</code></td></tr>
+<tr><td><code>_service, _currentIndex</code></td><td>GuideViewModel</td><td><code>load, next, prev, restart</code></td></tr>
+<tr><td><code>_messages, _isSending, _errorMessage</code></td><td>AssistantViewModel</td><td><code>send</code></td></tr>
+<tr><td><code>_scholarship, _contact, _isStarting</code></td><td>ScholarshipInquiryVM</td><td><code>lookup, startCall</code></td></tr>
+<tr><td><code>_requests, _isAccepting</code></td><td>StaffWaitingVM</td><td><code>start</code>(listen), <code>accept</code></td></tr>
+<tr><td><code>_state, _room, _messages, _currentText, _seconds, _muted, _form</code></td><td>CallViewModel</td><td><code>_onRoom, _onMessages, _onText, _finishTurn, _drainQueue, toggleMute, end</code></td></tr>
+<tr><td><code>_form, _stepsDone, _reviewState, _draft</code></td><td>ApplicationViewModel</td><td><code>start, startReview, _polish, confirm</code></td></tr>
+<tr><td><code>_currentTab</code>, <code>_checks</code>, <code>_summary</code>, <code>_path/_values</code>, <code>_highlighted</code></td><td>각 화면 State (setState)</td><td>탭·체크·<code>_load()</code>·<code>Timer</code></td></tr>
+</table>
+<div class="box key"><b>상태 변경 → 화면 반영 순서</b>
+<ol>
+<li>이벤트(버튼) 또는 비동기 결과(await 응답 · Stream <code>listen</code> 콜백 · <code>Timer</code>)</li>
+<li>ViewModel이 private 변수 변경 → <code>notifyListeners()</code> (단순 화면은 <code>setState(() {…})</code>)</li>
+<li>Provider가 <code>context.watch&lt;T&gt;()</code>/<code>Consumer&lt;T&gt;</code> 위젯을 dirty 표시</li>
+<li>다음 프레임에 <code>build()</code> 재실행 → getter(<code>vm.state</code>, <code>vm.isSending</code>) 새 값으로 그림</li>
+</ol></div>
+<ul>
+<li><b>setState</b>: 한 화면 안의 단순 상태(목록·상세·준비·완료의 <code>_load()</code>, 탭, 체크박스, 요약·PDF 검토). 공유할 필요 없음</li>
+<li><b>ChangeNotifier+Provider</b>: 비동기·Stream·Timer가 얽히거나 여러 위젯이 보는 상태 → 로직을 위젯 밖(MVVM)으로</li>
+<li><b>수명</b>: 화면용 VM은 그 화면 <code>build()</code>의 <code>ChangeNotifierProvider(create: …)</code> → 화면 닫히면 <code>dispose()</code>(<code>_disposed=true</code>, 구독·타이머 cancel). Locale·Profile만 main에서 앱 전체 수명</li>
+<li><b>watch vs read</b>: <code>build()</code> 안 = <code>watch</code>(재빌드 구독), 콜백·<code>initState</code> = <code>read</code>(한 번 읽기)</li>
+<li><b>안전장치</b>: await 뒤 화면 <code>if (!mounted) return;</code>, VM <code>if (_disposed) return;</code>, 중복 요청 <code>if (_isLoading || _disposed) return;</code></li>
+<li><b>ViewModel은 Navigator 금지</b> → <code>CallScreen</code>이 <code>initState</code>에서 <code>_vm.addListener(_onVmChanged)</code>로 듣다가 <code>ended</code>면 한 번만 push</li>
+</ul>
+
+<h2>6. AI 기능의 동작 방식</h2>
+<table>
+<tr><th>AI 경로</th><th>호출 위치 → Repository → Service</th></tr>
+<tr><td>통역·요약·사유 정리</td><td><code>_finishTurn</code>/<code>_load</code>/<code>_polish</code> → <code>ApiTranslationRepository.translate·summarize·polishReason</code> → <code>AiTextService.ask()</code> → Gemini <code>gemini-2.5-flash:generateContent</code></td></tr>
+<tr><td>AI 음성 <b class="o">[강의 밖]</b></td><td><code>_speak</code>/<code>_playIntro</code>/<code>_ask</code> → <code>ApiVoiceRepository.speak</code> → <code>VoiceService.speak()</code> → <code>gemini-2.5-flash-preview-tts</code>(목소리 Kore)</td></tr>
+<tr><td>AI 도우미 챗봇</td><td><code>AssistantViewModel.send</code> → <code>ApiChatRepository.ask</code> → <code>ChatApiService.postChat()</code> → 팀 서버 <code>POST $baseUrl/api/v1/chat</code></td></tr>
+</table>
+<pre>// AiTextService.ask(prompt, {maxOutputTokens = 300})  (5장 askAi와 같은 모양)
+final res = await http.post(Uri.parse('.../models/gemini-2.5-flash:generateContent'),
+  headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json'},
+  body: jsonEncode({'contents': [{'parts': [{'text': prompt}]}],
+    'generationConfig': {'maxOutputTokens': maxOutputTokens,
+                         'thinkingConfig': {'thinkingBudget': 0}}}),
+).timeout(const Duration(seconds: 20));
+if (res.statusCode != 200) throw geminiError(res);   // 400·403 키 오류 → 401로 맞춤
+final data = jsonDecode(utf8.decode(res.bodyBytes));
+return data['candidates'][0]['content']['parts'][0]['text'];</pre>
+<ul>
+<li><b>프롬프트로 역할 제한</b>: 번역 "다음 $from 문장을 $to로 <u>번역만</u> 해. 답변·설명·추가 문장 금지." (AI가 대신 답하지 않게) / 요약 "5개 키 JSON만, 대화에 없으면 빈 문자열" / 사유 "학생이 <u>말하지 않은 사실은 쓰지 마</u>" → <code>{korean, backTranslation}</code> JSON (토큰 한도: 번역 300 · 사유 400 · 요약 600)</li>
+<li><code>thinkingBudget: 0</code>: 생각 토큰이 출력 한도를 먹지 않게(5장 <code>effort: none</code>과 같은 목적)</li>
+<li><b>음성</b>: 같은 generateContent에 <code>responseModalities:['AUDIO']</code> → <code>inlineData.data</code>(base64 PCM, 샘플레이트는 <code>mimeType</code>에서 읽고 기본 24000) → <code>base64Decode</code> → <code>_pcmToWav()</code> 머리말 → <code>audioplayers</code> <code>BytesSource</code> → 재생 완료/<code>stop()</code>까지 <code>Completer</code> 대기. <code>_generation</code> 세대 번호: 받는 중 <code>stop()</code>되면 재생 안 함</li>
+<li><b>에러</b>: 통역·요약·사유의 <code>_aiError()</code>는 <code>TimeoutException</code>→<code>aiTimeout</code>, <code>AiApiException</code> 401→<code>aiKeyInvalid</code>, 429→<code>aiBusy</code>, 그 외→기능별 실패 문구(<code>translateFailed</code> 등). 챗봇(<code>AssistantViewModel</code>)은 timeout 30초→<code>aiTimeout</code>, 409→<code>aiVersionMismatch</code>, 429→<code>aiRateLimited</code>, 그 외→<code>aiUnavailable</code>. 문구는 모두 <code>AppStrings</code> 4개 언어. 번역 실패 → 내 차례 유지, 음성 실패 → 자막만, 요약·사유 실패 → [다시 시도]</li>
+<li><b>Demo</b>: 키가 없으면 <code>DemoTranslationRepository</code>(시나리오 대사 키워드→정해진 번역, 그 외 <code>[DEMO] 원문</code>), <code>DemoVoiceRepository</code>(소리 없이 대기). 같은 계약이라 화면은 동일</li>
+<li><b>실제 Gemini 호출 범위</b>: 통역·음성·요약·사유. 신청서 칸 채우기·양식 찾기는 항상 Demo(키워드 규칙)</li>
+</ul>
+
+<h2>7. 그 밖의 흐름 (요약)</h2>
+<ul>
+<li><b>서비스 안내</b>: <code>HomeViewModel..loadFeatured()</code> → <code>ServiceListScreen._load()</code>(setState) → <code>ServiceDetailScreen._goToPreVisit()</code> → <code>PreVisitScreen._goToSteps()</code> → <code>GuideStepScreen</code>(<code>GuideViewModel.next/prev</code>, <code>StepRouteMap</code> 지도+TMAP 도보 경로 <code>WalkingRouteService</code>, <code>FloorPlanGuide</code>) → <code>CompletionScreen</code></li>
+<li><b>검색</b>: <code>TextField onChanged</code> → <code>HomeViewModel.search(v, locale)</code> → <code>LocalServiceRepository.search()</code>(제목·요약 포함) → <code>notifyListeners()</code> → <code>Consumer&lt;HomeViewModel&gt;</code></li>
+<li><b>챗봇</b>: <code>Form</code>+<code>validator</code>(빈 값·300자 초과) → <code>IconButton.filled(onPressed: vm.isSending ? null : _submit)</code> → <code>validate()</code> → <code>send()</code>(<code>if (_isSending||_disposed) return;</code>) → <code>ChatAnswer.fromJson</code> → <code>_MessageBubble</code>. Demo는 <code>DemoChatScripts.match()</code>. 단계 화면에서 열면 <code>serviceId</code>·<code>stepId</code> 맥락 전달, 출처 탭 → <code>pop&lt;String&gt;(id)</code></li>
+<li><b>비동기 공통 모양</b>: <code>try { await … if (!mounted) return; setState } catch { 오류 문구 } finally { if (mounted) 로딩 해제 }</code>, <code>.then</code> 대신 async/await</li>
+</ul>
+<div class="box"><b>시험 때 저장소에서 찾기</b>: README "기말 시험용 정리" → 태그 Ctrl+F. <code>[구조]</code> <code>[화면이동]</code> <code>[상태관리]</code> <code>[AI]</code> <code>[비동기]</code> <code>[통신]</code> <code>[입력검증]</code> <code>[흐름:앱시작 N]</code> <code>[흐름:가입 N]</code> <code>[흐름:장학금문의 N]</code> <code>[흐름:통역통화 1~8]</code> <code>[흐름:통화요약 N]</code> <code>[흐름:신청서작성 1~8]</code> <code>[수업:7장 Provider MVVM]</code> <code>[수업:8장 실시간통신]</code>. 모든 Dart 파일 첫 줄 <code>// ===== [구조] 파일명.dart =====</code>.</div>
+
+</div>
+<h2>8. 두 폰 사이 한 번의 대화 (시간 순서)</h2>
+<pre>학생 폰 (CallViewModel role:'student')            Firestore calls/{id}              담당자 폰 (role:'staff')
+startCall() ── createCall ─────────────────────▶ status:'calling' turn:'student' ──▶ watchIncoming → 요청 카드
+                                                  status:'talking'  ◀── accept() ─── [받기] → CallScreen
+_onRoom('talking') → _playIntro()                                                    _onRoom('talking') → _playIntro()
+_checkMyTurn(): turn==student → _startListening()                                    _checkMyTurn(): turn≠staff → 대기
+ "Can I apply…?" → _onText … 5초 침묵 → _finishTurn()
+ translate(en→ko) ── sendMessage ──────────────▶ messages.add{original, translated} ─▶ _onMessages → _queue
+                                                                                      _drainQueue → speak("신청할 수 있나요?")
+                                                  turn:'staff' ◀──────── setTurn ──── 재생 끝
+_onRoom: turn≠student → 대기                                                         _checkMyTurn → _startListening()
+                                                  messages.add ◀── sendMessage ───── "네, 2학년이면…" 5초 → translate(ko→en)
+_onMessages → _drainQueue → speak(영어)
+ + _updateForm → 키워드 맞으면 form/current 'fields.xxx'   (학생 화면 FormLivePanel 강조)
+setTurn('student') ─────────────────────────────▶ turn:'student'  … 반복 …
+[종료] end() ───────────────────────────────────▶ status:'ended' ─────────────────▶ _endLocal → 2초 뒤 대기 화면
+_endLocal → _onVmChanged → CallSummaryScreen</pre>
+
+<div class="cols">
+<h2>9. 핵심 코드 모음 (실제 소스 요약)</h2>
+<pre>// main.dart — 구현 선택 + 등록  [수업:7장]
+const geminiKey = String.fromEnvironment('GEMINI_API_KEY');
+final TranslationRepository translationRepository = geminiKey.isEmpty
+    ? const DemoTranslationRepository()
+    : ApiTranslationRepository(AiTextService());
+runApp(MultiProvider(providers: [
+  ChangeNotifierProvider(create: (_) =&gt; LocaleProvider()..load()),
+  Provider&lt;TranslationRepository&gt;.value(value: translationRepository),
+  Provider&lt;CallRepository&gt;.value(value: callRepository), // …
+  ChangeNotifierProvider(create: (context) =&gt; ProfileViewModel(
+      repository: context.read&lt;ProfileRepository&gt;())
+    ..load(context.read&lt;LocaleProvider&gt;().locale)),
+], child: const CainApp()));</pre>
+<pre>// ViewModel 기본 모양 — ProfileViewModel.load()  [수업:7장]
+Future&lt;void&gt; load(String locale) async {
+  if (_isLoading || _disposed) return;      // 중복·폐기 차단
+  _isLoading = true; _loadFailed = false; notifyListeners();
+  try { _profile = await _repository.load(); }
+  catch (_) { _loadFailed = true;
+    _errorMessage = AppStrings(locale).profileLoadFailed; }
+  finally { _isLoading = false; _isLoaded = true;
+    if (!_disposed) notifyListeners(); }
+}
+@override void dispose() { _disposed = true; super.dispose(); }</pre>
+<pre>// 언어 변경 — LocaleProvider.setLocale()
+_locale = code; _hasSelected = true;
+notifyListeners();                          // 먼저 화면 갱신
+final prefs = await SharedPreferences.getInstance();
+await prefs.setString(_prefKey, code);      // 그다음 저장</pre>
+<pre>// 실시간 Stream 3단계  [수업:8장]
+// ① Service: CloudCallService.callSnapshots
+return _db.collection('calls').doc(callId).snapshots();
+// ② Repository: FirebaseCallRepository.watchCall → 모델 Stream
+return _service.callSnapshots(callId)
+    .where((snap) =&gt; snap.exists)           // [강의 밖] Stream.where
+    .map((snap) =&gt; CallRoom.fromDoc(snap.id, snap.data()!));
+// ③ ViewModel: CallViewModel.start()
+_callSub = _callRepo.watchCall(callId).listen(_onRoom, onError: …);
+_msgSub  = _callRepo.watchMessages(callId).listen(_onMessages);
+// dispose(): _callSub?.cancel(); _msgSub?.cancel(); _timer?.cancel();</pre>
+<pre>// 음성 인식 — SpeechService.start()  [9장 STT]
+if (!await prepare()) return;               // 처음 한 번 speech.initialize()
+await speech.listen(
+  onResult: (r) =&gt; onText(r.recognizedWords, r.finalResult),
+  listenOptions: SpeechListenOptions(localeId: localeId,
+                                     partialResults: true));</pre>
+<pre>// 화면 → 종료 이벤트 한 번만 이동 — _CallBodyState
+void initState() { super.initState();
+  _vm = context.read&lt;CallViewModel&gt;(); _vm.addListener(_onVmChanged); }
+void _onVmChanged() { if (_handledEnd || _vm.state != CallState.ended) return;
+  _handledEnd = true;
+  _vm.role == 'student' ? _openSummary() : _returnToWaiting(); }
+void dispose() { _vm.removeListener(_onVmChanged); super.dispose(); }</pre>
+
+<h2>10. 수업 개념 ↔ 우리 코드</h2>
+<table>
+<tr><th>수업</th><th>우리 코드에서 쓴 곳</th></tr>
+<tr><td>2장 Dart</td><td><code>factory fromJson</code>, <code>required this.x</code>, getter, <code>const String.fromEnvironment</code>, abstract class, enum <code>CallState</code></td></tr>
+<tr><td>3장 레이아웃</td><td><code>Scaffold</code>, <code>Column/Row</code>, <code>ListView</code>, <code>Card</code>, <code>IndexedStack</code>(홈 탭), <code>BottomNavigationBar</code></td></tr>
+<tr><td>4장 상태관리</td><td><code>StatefulWidget</code>·<code>setState</code>·<code>initState/dispose</code>, <code>Form</code>+<code>validator</code>, <code>push&lt;T&gt;</code>/<code>pop&lt;T&gt;</code> 데이터 왕복, <code>mounted</code></td></tr>
+<tr><td>5장 생성형AI</td><td><code>AiTextService.ask</code>(askAi 모양), 프롬프트 문자열, 로딩·에러 문구</td></tr>
+<tr><td>6장 비동기 HTTP</td><td><code>async/await</code>, <code>http.post</code>, <code>.timeout</code>, <code>statusCode</code>, <code>jsonDecode</code>, try/catch/finally</td></tr>
+<tr><td>7장 Provider MVVM</td><td><code>ChangeNotifier</code>, <code>MultiProvider</code>, <code>Provider&lt;T&gt;.value</code>, <code>watch/read</code>, abstract Repository 교체</td></tr>
+<tr><td>8장 실시간통신</td><td>Firestore <code>snapshots()</code>·<code>listen</code>·<code>StreamSubscription</code>, <code>Timer.periodic</code>, speech_to_text</td></tr>
+<tr><td>[강의 밖]</td><td>audioplayers, Syncfusion PDF, share_plus, path_provider, <code>Stream.where</code>, <code>async*</code>/<code>yield</code>, <code>addListener</code></td></tr>
+</table>
+
+<h2>11. 예상 질문 → 한 줄 답</h2>
+<ul>
+<li><b>전체 구조?</b> View→ViewModel(ChangeNotifier)→Repository(abstract+Demo/Api)→Service→외부. 연결은 <code>main()</code>의 <code>MultiProvider</code></li>
+<li><b>첫 화면은 어떻게 정해지나?</b> <code>_StartScreen</code>이 <code>LocaleProvider</code>·<code>ProfileViewModel</code>을 watch해서 상태로 분기(push 아님)</li>
+<li><b>두 폰은 어떻게 동기화?</b> Firestore <code>calls/{id}</code>의 <code>snapshots()</code>를 양쪽 VM이 listen. 소켓 서버 없음</li>
+<li><b>차례가 꼬이지 않는 이유?</b> 기준이 <code>calls.turn</code> 하나, 바꾸는 곳은 <code>_drainQueue()</code>의 <code>setTurn</code> 하나(재생 끝낸 폰)</li>
+<li><b>말이 끝난 건 어떻게 아나?</b> <code>_onText</code>마다 <code>_resetTimer(_silence 5초, _finishTurn)</code>. 무응답 10초 → <code>_onNoSpeech</code></li>
+<li><b>AI가 대신 답하면?</b> 번역 프롬프트 "번역만 해. 답변·설명·추가 문장 금지", 사유 "말하지 않은 사실은 쓰지 마"</li>
+<li><b>키가 없으면?</b> <code>String.fromEnvironment</code>가 비면 Demo 구현 등록 → 같은 계약, 화면 코드 변경 0</li>
+<li><b>setState vs Provider?</b> 한 화면 단순 상태 = setState / 비동기·Stream·공유 상태 = ChangeNotifier+Provider</li>
+<li><b>닫힌 화면 갱신 방지?</b> 화면 <code>if (!mounted) return;</code>, VM <code>_disposed</code> + <code>dispose()</code>에서 구독·타이머 cancel</li>
+<li><b>VM에서 화면 이동?</b> 금지. <code>CallScreen</code>이 <code>addListener(_onVmChanged)</code>로 <code>ended</code>를 받아 이동</li>
+<li><b>신청서 값의 출처?</b> <code>FormFieldValue.source</code> profile/call/student (통화 칸은 <code>messageId</code>도 저장)</li>
+<li><b>AI 실패하면?</b> 번역 실패 → 내 차례 유지(<code>_myTurnUsed</code> false), 음성 실패 → 자막, 요약·사유 → [다시 시도]</li>
+<li><b>Demo인 부분?</b> 신청서 칸 채우기(<code>DemoFormRepository</code> 키워드), 양식 찾기(<code>findForm</code>), 장학금 데이터. 담당자도 앱 사용(전화망 아님)</li>
+</ul>
+</div>
+</body></html>
