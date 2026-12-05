@@ -18,7 +18,6 @@ import '../models/scholarship.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
-import '../viewmodels/locale_provider.dart';
 import 'call_summary_screen.dart';
 import 'form_edit_screen.dart';
 
@@ -58,7 +57,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     final forms = context.read<FormRepository>();
     final calls = context.read<CallRepository>();
     final scholarships = context.read<ScholarshipRepository>();
-    final locale = context.read<LocaleProvider>().locale;
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     try {
       // [비동기] [흐름:신청서작성 6] FormRepository.buildFile: Demo 구현은 FormFillService로 원본 PDF를 채워 저장하고 경로를 돌려준다
       final path = await forms.buildFile(widget.callId); // 원본 양식에서 새로 채움 → status ready
@@ -80,7 +79,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     } catch (_) {
       if (!mounted) return;
       // [비동기] 실패: 파일 생성 실패 문구
-      setState(() => _errorMessage = AppStrings(locale).fileBuildFailed);
+      setState(() => _errorMessage = const AppStrings(locale).fileBuildFailed);
     } finally {
       // [비동기] finally: 로딩 해제
       if (mounted) setState(() => _isLoading = false);
@@ -101,7 +100,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   /// 이전 단계: [흐름:신청서작성 6] _load() 미리보기 → 다음 단계: saveStudentAnswers → _load()로 파일 다시 생성
   Future<void> _edit() async {
     final forms = context.read<FormRepository>();
-    final locale = context.read<LocaleProvider>().locale;
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     // [화면이동] 생성자로 현재 칸 값 Map(_values) 전달. 뒤로 가기로 닫으면 null
     final changed = await Navigator.push<Map<String, String>>(
       context,
@@ -119,7 +118,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = AppStrings(locale).answersSaveFailed;
+        _errorMessage = const AppStrings(locale).answersSaveFailed;
         _isLoading = false;
       });
       return;
@@ -133,7 +132,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   Future<void> _share() async {
     final path = _path;
     if (path == null) return;
-    final strings = AppStrings(context.read<LocaleProvider>().locale);
+    const strings = AppStrings(kStudentLang);
     try {
       await SharePlus.instance.share(ShareParams(files: [XFile(path)], subject: path.split('/').last));
     } catch (_) {
@@ -168,7 +167,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   /// 상태별 표시: _isLoading → 로딩 + "파일 만드는 중" / path 없음 → [다시 시도] / 경로 있음 → PDF 미리보기. 로딩 중에는 수정·다운로드 비활성화
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings(context.watch<LocaleProvider>().locale);
+    const strings = AppStrings(kStudentLang);
     final path = _path;
     final checklist = [
       strings.checklistDocuments,

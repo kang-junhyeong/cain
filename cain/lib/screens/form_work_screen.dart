@@ -16,7 +16,6 @@ import '../repositories/scholarship_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/application_view_model.dart';
-import '../viewmodels/locale_provider.dart';
 import '../widgets/form_live_panel.dart';
 import 'form_review_screen.dart';
 
@@ -41,7 +40,7 @@ class FormWorkScreen extends StatelessWidget {
         translation: context.read<TranslationRepository>(),
         voice: context.read<VoiceRepository>(),
         callId: callId,
-      )..start(context.read<LocaleProvider>().locale),
+      )..start(kStudentLang),
       child: const _FormWorkBody(),
     );
   }
@@ -119,8 +118,8 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
   /// 상태별 표시: stepsDone으로 단계 아이콘(✅ 완료 / ⏳ 진행 / ⚪ 대기), allStepsDone && ReviewState.idle → [다음] 버튼, idle이 아니면 _buildReview
   @override
   Widget build(BuildContext context) {
-    final locale = context.watch<LocaleProvider>().locale;
-    final strings = AppStrings(locale);
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
+    const strings = AppStrings(locale);
     // [상태관리] watch: 단계 진행·신청서·ReviewState가 바뀔 때마다 재빌드
     final vm = context.watch<ApplicationViewModel>();
     final scholarship = vm.scholarship;

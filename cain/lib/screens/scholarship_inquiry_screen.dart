@@ -14,7 +14,6 @@ import '../repositories/call_repository.dart';
 import '../repositories/contact_repository.dart';
 import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
-import '../viewmodels/locale_provider.dart';
 import '../viewmodels/profile_view_model.dart';
 import '../viewmodels/scholarship_inquiry_view_model.dart';
 import 'call_screen.dart';
@@ -71,7 +70,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
     // 4주차 Form + validator
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final locale = context.read<LocaleProvider>().locale;
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     // [비동기] [상태관리] read로 ViewModel 호출. 결과(scholarship·contact·errorMessage)는 build의 watch가 받아 _ResultCard로 표시
     await context.read<ScholarshipInquiryViewModel>().lookup(_urlCtrl.text, locale);
   }
@@ -79,7 +78,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
   /// [흐름:장학금문의 4] [흐름:장학금문의 5] [통화 요청] 버튼: vm.startCall → callId를 받으면 CallScreen으로 이동
   /// 이전 단계: [흐름:장학금문의 3] lookup() 결과 카드 → 다음 단계: [흐름:통역통화 3] CallScreen
   Future<void> _startCall() async {
-    final locale = context.read<LocaleProvider>().locale;
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     // [상태관리] 가입 때 저장한 프로필(앱 전체 ProfileViewModel) → 신청서 초기값(FormRepository.initFromProfile)에 쓰인다
     final profile = context.read<ProfileViewModel>().profile;
     // [비동기] [흐름:장학금문의 4] startCall: CallRepository.createCall(status 'calling') → FormRepository.initFromProfile. 실패하면 null
@@ -108,8 +107,8 @@ class _InquiryBodyState extends State<_InquiryBody> {
   /// 상태별 표시: isLoading·isStarting → LinearProgressIndicator / errorMessage → 오류 문구 / scholarship·contact가 있으면 결과 카드
   @override
   Widget build(BuildContext context) {
-    final locale = context.watch<LocaleProvider>().locale;
-    final strings = AppStrings(locale);
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
+    const strings = AppStrings(locale);
     // [상태관리] watch: ViewModel이 notifyListeners할 때마다 재빌드
     final vm = context.watch<ScholarshipInquiryViewModel>();
     // [비동기] 조회 중·통화 생성 중에는 버튼을 막는다

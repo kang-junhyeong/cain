@@ -14,7 +14,6 @@ import '../models/call_summary.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../services/ai_text_service.dart' show AiApiException;
-import '../viewmodels/locale_provider.dart';
 import 'form_work_screen.dart';
 
 /// 장면 04 끝: 통화 종료 후 대화 요약 5항목
@@ -51,7 +50,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     // [상태관리] await 전에 read로 Repository·언어를 미리 꺼내 둔다 (await 뒤 context 사용 회피)
     final callRepo = context.read<CallRepository>();
     final translation = context.read<TranslationRepository>();
-    final locale = context.read<LocaleProvider>().locale;
+    const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     try {
       // [통신] [비동기] [흐름:통화요약 2] CallRepository.getMessages: 이 통화의 발화 목록 읽기
       final messages = await callRepo.getMessages(widget.callId);
@@ -63,7 +62,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     } catch (e) {
       if (!mounted) return;
       // [비동기] [흐름:통화요약 4] 실패: _aiError로 오류 종류별 문구 → 오류 화면 + [다시 시도]
-      setState(() => _errorMessage = _aiError(AppStrings(locale), e));
+      setState(() => _errorMessage = _aiError(const AppStrings(locale), e));
     } finally {
       // [비동기] finally: 성공·실패 모두 로딩 해제
       if (mounted) setState(() => _isLoading = false);
@@ -113,7 +112,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
   /// 상태별 표시: _isLoading → CircularProgressIndicator / _errorMessage → 오류 문구 + [다시 시도] / 성공 → 요약 5항목
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings(context.watch<LocaleProvider>().locale);
+    const strings = AppStrings(kStudentLang);
     final summary = _summary;
 
     return Scaffold(

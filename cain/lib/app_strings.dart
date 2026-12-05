@@ -15,6 +15,10 @@ const List<AppLocale> kSupportedLocales = [
   AppLocale(code: 'bn', label: 'বাংলা', flag: '🇧🇩'),
 ];
 
+/// [시연 고정] 장학금 통역 통화에서 학생 쪽 언어. 앱 언어 설정과 상관없이
+/// 학생 화면(장학금 문의·통화·요약·신청서 작성·검토·수정)과 통역은 영어, 담당자는 한국어로 고정한다.
+const String kStudentLang = 'en';
+
 /// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
 /// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
 class AppLocale {

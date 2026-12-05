@@ -6,11 +6,9 @@
 // 관련 흐름: [흐름:신청서작성 7]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리]
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../app_strings.dart';
 import '../app_theme.dart';
 import '../models/application_form.dart';
-import '../viewmodels/locale_provider.dart';
 
 /// 장면 07 [내용 수정]: 현재 값을 생성자로 받아 Form으로 고치고, 바뀐 값만 pop으로 돌려준다
 /// (4주차 데이터 왕복: Navigator.push<Map<String, String>> + 생성자 전달 + pop<T>)
@@ -61,7 +59,7 @@ class _FormEditScreenState extends State<FormEditScreen> {
   /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > Form > ListView[칸마다 Padding(TextFormField), [저장] FilledButton]
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings(context.watch<LocaleProvider>().locale);
+    const strings = AppStrings(kStudentLang);
 
     return Scaffold(
       backgroundColor: AppTheme.background,

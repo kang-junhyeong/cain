@@ -15,7 +15,6 @@ import '../repositories/form_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/call_view_model.dart';
-import '../viewmodels/locale_provider.dart';
 import '../widgets/form_live_panel.dart';
 import 'call_summary_screen.dart';
 
@@ -41,7 +40,7 @@ class CallScreen extends StatelessWidget {
         formRepo: context.read<FormRepository>(),
         callId: callId,
         role: role,
-        locale: context.read<LocaleProvider>().locale,
+        locale: role == 'student' ? kStudentLang : 'ko', // [시연 고정] 오류 문구도 통화 화면 언어와 같게
         pushToTalk: true,
       )..start(),
       child: const _CallBody(),
