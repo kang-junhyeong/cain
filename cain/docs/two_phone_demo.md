@@ -4,19 +4,20 @@
 
 두 폰에 **같은 최신 버전**을 설치하고 새 통화를 시작한다. 이전 버전의 통화방에는 준비 완료·전달 확인 필드가 없으므로 재사용하지 않는다.
 
-PowerShell 작업 위치는 `cain-final\cain`이다. 명령의 옵션은 긴 대시가 아닌 ASCII 하이픈 두 개(`--`)를 사용한다.
+PowerShell 작업 위치는 저장소의 `cain` 폴더다. 명령의 옵션은 긴 대시가 아닌 ASCII 하이픈 두 개(`--`)를 사용한다.
+
+가입·역할 선택·언어 선택 화면은 없다. **역할은 실행할 때 `CAIN_ROLE`로 정한다.** 학생 폰은 기본값(학생, 영어 화면), 담당자 폰은 `CAIN_ROLE=staff`(담당자, 한국어 화면, 학생지원팀)로 실행한다. 학생 프로필(이름·학번 등)은 `lib/repositories/profile_repository.dart`의 `kDemoStudent`에 고정돼 있다.
 
 ```powershell
-cd C:\Users\arnab\StudioProjects\cain-final\cain
+cd cain
 flutter devices
-flutter build apk --debug --dart-define-from-file=env.json --dart-define=CAIN_DEMO=false
 ```
 
 개발 실행은 두 터미널에서 각각 다음 명령을 사용한다. `PHONE_1_ID`, `PHONE_2_ID`는 `flutter devices`에 표시되는 실제 기기 ID로 바꾼다.
 
 ```powershell
-flutter run -d PHONE_1_ID --dart-define-from-file=env.json --dart-define=CAIN_DEMO=false
-flutter run -d PHONE_2_ID --dart-define-from-file=env.json --dart-define=CAIN_DEMO=false
+flutter run -d PHONE_1_ID --dart-define-from-file=env.json
+flutter run -d PHONE_2_ID --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff
 ```
 
 `env.json`의 `GEMINI_API_KEY`는 빌드 시 주입된다. 키를 바꾸면 다시 빌드해야 한다. 키 값을 로그나 발표 화면에 표시하지 않는다. 기본값은 실제 API 모드이며, 키가 없거나 잘못되면 오류를 표시한다. `CAIN_DEMO=true`는 고정 번역·무음 시연 모드이고 화면에 모의 모드 경고가 표시된다.
@@ -25,8 +26,8 @@ Firebase 설정은 기존 `lib/config/firebase_config.dart`를 사용한다. 두
 
 ## 시연 순서
 
-1. 폰 1은 English·학생 계정, 폰 2는 한국어·담당자 계정으로 들어간다. 이미 저장된 역할은 앱 재설치 시 유지될 수 있다.
-2. 담당자는 학생이 문의할 부서를 선택하고 수신 대기 화면을 열어 둔다.
+1. 폰 1(학생)은 앱을 열면 바로 홈 화면, 폰 2(담당자)는 바로 학생지원팀 통화 요청 대기 화면이 나온다.
+2. 담당자는 수신 대기 화면을 열어 둔다.
 3. 학생은 홈의 장학금 문의에서 공지·담당 부서를 확인하고 통역 통화를 시작한다. 담당자 폰의 해당 요청에서 받기를 누른다.
 4. 각 폰에서 자기 언어의 연결 안내가 글과 음성으로 나온다. 마이크 권한을 허용한다. 양쪽 안내와 마이크 준비가 끝나야 학생의 말하기 버튼이 활성화된다.
 5. 학생이 **Start speaking**을 누르고 영어로 말한다. 인식된 영어를 확인하고 **Send**를 누른다. 새 인식 내용 없이 5초가 지나도 자동 전송된다.
