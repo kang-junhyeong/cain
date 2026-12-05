@@ -2,7 +2,7 @@
 // 역할: 학생·담당자 두 폰이 차례대로 말하고(음성 인식) AI 번역을 듣는 통역 통화 화면(장면 02~04). 학생에게는 신청서 실시간 패널도 보인다.
 // 계층: View
 // 누가 나를 쓰나: ScholarshipInquiryScreen _InquiryBodyState._startCall()(role 'student'), StaffWaitingScreen _WaitingBody._accept()(role 'staff')
-// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), LocaleProvider, FormLivePanel, CallSummaryScreen, CallMessage
+// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), kStudentLang(영어 고정), FormLivePanel, CallSummaryScreen, CallMessage
 // 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 8] [흐름:통화요약 1] [흐름:신청서작성 1]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
@@ -106,7 +106,7 @@ class _CallBodyState extends State<_CallBody> {
     }
   }
 
-  /// 학생: 요약 화면. 'home'이면 위로 전달 (기존 S11 방식)
+  /// 학생: 요약 화면. 'home'이면 위로 전달
   /// [흐름:통화요약 1] [화면이동] 생성자로 callId 전달, pop으로 String('home')을 돌려받는다
   /// 이전 단계: [흐름:통역통화 8] _onVmChanged() → 다음 단계: [흐름:통화요약 2] _CallSummaryScreenState._load()
   Future<void> _openSummary() async {

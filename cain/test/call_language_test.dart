@@ -27,12 +27,12 @@ class TestCalls extends Fake implements CallRepository {
   @override
   Future<void> end(String callId) async {}
   // 재생 확인(acknowledge)이 차례를 넘긴다. 시험용 저장소는 changeTurn으로 흉내 낸다
-  Future<void> setTurn(String callId, String role) async {}
+  Future<void> passTurn(String callId, String role) async {}
   @override
   Future<void> markReady(String callId, String role) async {}
   @override
   Future<void> acknowledge(String callId, String messageId, String role) =>
-      setTurn(callId, role);
+      passTurn(callId, role);
   @override
   Future<String> sendMessage(String callId,
       {required String speaker,
@@ -159,7 +159,7 @@ class LinkedCalls extends TestCalls {
   }
 
   @override
-  Future<void> setTurn(String callId, String role) async => changeTurn(role);
+  Future<void> passTurn(String callId, String role) async => changeTurn(role);
 }
 
 class ConversationTranslation extends Fake implements TranslationRepository {
@@ -179,8 +179,6 @@ class ConversationTranslation extends Fake implements TranslationRepository {
 void main() {
   final conversations = {
     'en': ['When is the deadline?', 'The deadline is Friday.'],
-    'zh': ['截止日期是什么时候？', '截止日期是星期五。'],
-    'bn': ['শেষ তারিখ কবে?', 'শেষ তারিখ শুক্রবার।'],
   };
   for (final entry in conversations.entries) {
     testWidgets('two phones translate before speaking: ${entry.key}',
@@ -234,10 +232,10 @@ void main() {
   }
   test('voice repository forwards the recipient language to TTS', () async {
     final service = TestVoiceService();
-    await ApiVoiceRepository(service).speak('Translated message', lang: 'bn');
-    expect(service.receivedLang, 'bn');
+    await ApiVoiceRepository(service).speak('Translated message', lang: 'en');
+    expect(service.receivedLang, 'en');
   });
-  for (final lang in ['en', 'zh', 'bn']) {
+  for (final lang in [kStudentLang]) {
     test('persists selected student language $lang', () async {
       final cloud = TestCloud();
       await FirebaseCallRepository(service: cloud).createCall(
@@ -288,7 +286,7 @@ void main() {
             speech.locale,
             role == 'staff'
                 ? 'ko_KR'
-                : {'en': 'en_US', 'zh': 'zh_CN', 'bn': 'bn_BD'}[lang]);
+                : 'en_US');
         speech.result!('source text', true);
         await tester.pump(const Duration(seconds: 5));
         final target = role == 'staff' ? lang : 'ko';

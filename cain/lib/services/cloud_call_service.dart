@@ -3,7 +3,7 @@
 // 계층: Service
 // 누가 나를 쓰나: ProfileRepository, FirebaseCallRepository, DemoFormRepository (main.dart에서 CloudCallService() 1개를 만들어 함께 넘김)
 // 내가 쓰는 것: firebase_auth(FirebaseAuth), cloud_firestore(FirebaseFirestore, FieldValue.serverTimestamp)
-// 관련 흐름: [흐름:앱시작 5] [흐름:가입 4] [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6]
+// 관련 흐름: [흐름:앱시작 4] [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6]
 // 수업 개념: [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart]
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -21,27 +21,11 @@ class CloudCallService {
   String? get currentUid => _auth.currentUser?.uid;
 
   // 10장 29쪽: 익명 로그인
-  // [통신] [비동기] [흐름:앱시작 5] 이전 단계: ProfileRepository.ensureSignedIn()(uid가 null일 때) → 다음 단계: getUserDoc(uid)
+  // [통신] [비동기] [흐름:앱시작 4] 이전 단계: ProfileRepository.ensureSignedIn()(uid가 null일 때) → 다음 단계: ProfileRepository.load()가 시연용 프로필 반환
   Future<String> signInAnonymously() async {
     // [비동기] await: 로그인이 끝날 때까지 기다린 뒤 uid를 꺼낸다 (user!: 로그인 성공 직후라 null이 아님)
     final credential = await _auth.signInAnonymously();
     return credential.user!.uid;
-  }
-
-  // 10장 32쪽: Future로 문서 한 번 받기. 문서가 없으면 null
-  // [통신] [비동기] [흐름:앱시작 5] 이전 단계: ProfileRepository.load() → ensureSignedIn() → 다음 단계: UserProfile.fromJson(data) (null이면 가입 전 → RoleSelectScreen)
-  Future<Map<String, dynamic>?> getUserDoc(String uid) async {
-    // [통신] users/{uid} 문서를 get()으로 한 번 읽는다
-    final snapshot = await _db.collection('users').doc(uid).get();
-    if (!snapshot.exists) return null;
-    return snapshot.data();
-  }
-
-  // 10장 30쪽: doc(id).set()으로 사용자 1명 = 문서 1개 저장
-  // [통신] [비동기] [흐름:가입 4] 이전 단계: ProfileViewModel.save() → ProfileRepository.save()(profile.toJson()) → 다음 단계: [흐름:가입 5] ProfileViewModel이 _profile 갱신·notifyListeners
-  Future<void> setUserDoc(String uid, Map<String, dynamic> data) async {
-    // [통신] set(): 문서 전체를 덮어쓴다
-    await _db.collection('users').doc(uid).set(data);
   }
 
   // ───────── 통화방 calls (기획서 1-5) ─────────
@@ -191,7 +175,7 @@ class CloudCallService {
       _db.collection('calls').doc(callId).collection('form').doc('current');
 
   // 10장 30쪽: set()
-  // [통신] [비동기] [흐름:장학금문의 4] 이전 단계: ScholarshipInquiryViewModel.startCall() → DemoFormRepository.initFromProfile()(가입 정보로 칸 채움, status 'filling') → 다음 단계: [흐름:장학금문의 5] CallScreen
+  // [통신] [비동기] [흐름:장학금문의 4] 이전 단계: ScholarshipInquiryViewModel.startCall() → DemoFormRepository.initFromProfile()(프로필로 칸 채움, status 'filling') → 다음 단계: [흐름:장학금문의 5] CallScreen
   Future<void> setForm(String callId, Map<String, dynamic> data) async {
     await _formDoc(callId).set(data);
   }

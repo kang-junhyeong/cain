@@ -8,7 +8,7 @@
 /// 신청서 칸 순서 (calls/{id}/form/current의 fields 키)
 /// [수업:2장 Dart] const List: 칸 키 순서를 한 곳에서 정한다
 const kFormFieldKeys = [
-  'name', 'studentId', 'department', 'grade', 'phone', 'email', // 👤 가입 정보
+  'name', 'studentId', 'department', 'grade', 'phone', 'email', // 👤 프로필
   'eligibility', 'documents', 'deadline', 'submitMethod', // 💬 통화
   'reason', // ✍️ 학생 입력 (P8)
 ];

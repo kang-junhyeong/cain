@@ -12,13 +12,9 @@ dependencies:
   flutter:
     sdk: flutter
   provider: ^6.1.2
-  shared_preferences: ^2.2.3
   url_launcher: ^6.3.0
   http: ^1.2.0
 
-  # 단계 안내 지도·도보 경로 (재학증명서 1단계)
-  google_maps_flutter: ^2.19.0
-  geolocator: ^14.1.2
   speech_to_text: ^7.5.0
   # [강의 밖] AI 음성(Gemini PCM을 WAV로 감싼 bytes) 재생과 재생 완료 감지 (수업은 STT만 다룸)
   audioplayers: ^6.8.1
@@ -43,16 +39,9 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/data/manifest.json
     - assets/data/services.json
     - assets/data/contacts.json
-    - assets/data/buildings.json
     - assets/data/scholarships.json
     # 장면 07 원본 양식(시연용)과 칸 대응표, 한글 폰트(Noto Sans KR, SIL OFL 1.1)
     - assets/forms/
     - assets/fonts/
-    # 층별 배치도 (원근 보정본만 등록, 원본 사진은 앱에 포함하지 않음)
-    - assets/map/student_union_2f.jpg
-    - assets/map/student_union_2f_guide.png
-    # 단계 안내 이미지
-    - assets/images/

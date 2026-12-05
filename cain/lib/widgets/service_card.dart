@@ -1,9 +1,9 @@
 // ===== [구조] service_card.dart =====
 // 역할: 서비스 1건을 카드(아이콘·제목·인증 배지·요약·위치)로 보여주는 공용 위젯. 탭 동작은 부모가 onTap 콜백으로 넘긴다.
 // 계층: 공용 위젯
-// 누가 나를 쓰나: home_screen.dart(_HomeTab 주요 서비스·검색 결과, _SearchTab 검색 결과), service_list_screen.dart(_ServiceListScreenState 목록)
+// 누가 나를 쓰나: home_screen.dart(_HomeTab 주요 서비스·검색 결과, _SearchTab 검색 결과)
 // 내가 쓰는 것: ServiceModel, AppStrings(verifiedBadge), AppTheme
-// 관련 흐름: [흐름:서비스안내 1], [흐름:서비스안내 2], [흐름:서비스검색 3]
+// 관련 흐름: [흐름:서비스검색 3]
 // 수업 개념: [수업:2장 Dart], [수업:3장 레이아웃]
 import 'package:flutter/material.dart';
 import '../app_theme.dart';
@@ -12,7 +12,7 @@ import '../models/service.dart';
 
 /// [구조] 서비스 카드. 상태가 없어 StatelessWidget
 /// [수업:2장 Dart] 명명된 매개변수(required)로 service·locale·onTap(VoidCallback 콜백)을 받는다
-/// [화면이동] 카드 자체는 화면을 열지 않고, 부모가 넘긴 onTap에서 ServiceDetailScreen으로 push한다
+/// 카드 자체는 화면을 열지 않고 부모가 넘긴 onTap을 부른다 ([시연 고정] 홈에서는 빈 함수)
 class ServiceCard extends StatelessWidget {
   final ServiceModel service;
   final String locale;

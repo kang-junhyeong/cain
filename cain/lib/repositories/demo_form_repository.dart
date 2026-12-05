@@ -41,7 +41,7 @@ class DemoFormRepository implements FormRepository {
   static const _documentsValue = '신청서, 재학증명서, 성적증명서';
   static const _englishOk = '(영문 가능)';
 
-  /// [흐름:장학금문의 4] [통신] 가입 정보 6칸(source 'profile')으로 신청서 문서를 처음 만든다. 나머지 칸은 빈 값.
+  /// [흐름:장학금문의 4] [통신] 프로필 6칸(source 'profile')으로 신청서 문서를 처음 만든다. 나머지 칸은 빈 값.
   @override
   Future<void> initFromProfile(String callId, UserProfile profile) async {
     final profileValues = {

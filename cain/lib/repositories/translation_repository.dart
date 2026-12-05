@@ -10,7 +10,7 @@ import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_summary.dart';
 
-/// 번역·요약 계약 (Demo / Api 구현 교체, 기존 ChatRepository와 같은 방식)
+/// 번역·요약 계약 (Demo / Api 구현 교체, main.dart의 CAIN_DEMO로 고른다)
 /// from·to는 언어 코드 'en' / 'ko'
 /// [구조] [AI] [수업:7장 Provider MVVM] abstract Repository 계약.
 /// 구현 교체: main.dart에서 CAIN_DEMO=true면 DemoTranslationRepository, 아니면(기본) ApiTranslationRepository(AiTextService()).

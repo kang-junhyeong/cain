@@ -3,7 +3,7 @@
 // 계층: ViewModel
 // 누가 나를 쓰나: home_screen.dart HomeScreen(ChangeNotifierProvider create), _HomeTab/_SearchTab(watch/read)
 // 내가 쓰는 것: ServiceRepository(LocalServiceRepository), ServiceModel
-// 관련 흐름: [흐름:서비스안내 1], [흐름:서비스검색 2] [흐름:서비스검색 3]
+// 관련 흐름: [흐름:서비스검색 2] [흐름:서비스검색 3]
 // 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]
 import 'package:flutter/foundation.dart';
 import '../models/service.dart';
@@ -29,12 +29,11 @@ class HomeViewModel extends ChangeNotifier {
   // [수업:2장 Dart] getter로만 공개, isSearching은 => 계산 getter
   List<ServiceModel> get featured => _featured;
   List<ServiceModel> get searchResults => _searchResults;
-  String get searchQuery => _searchQuery;
   bool get isLoading => _isLoading;
   String? get error => _error;
   bool get isSearching => _searchQuery.isNotEmpty;
 
-  /// [흐름:서비스안내 1] [비동기] 주요 서비스 로드: getAll() 결과에서 앞 4개만 _featured에 둔다.
+  /// [비동기] 주요 서비스 로드: getAll() 결과에서 앞 4개만 _featured에 둔다.
   /// 이전 단계: HomeScreen의 ChangeNotifierProvider create → 다음 단계: _HomeTab이 watch로 ServiceCard 목록 표시
   Future<void> loadFeatured() async {
     // [비동기] 중복 요청 차단

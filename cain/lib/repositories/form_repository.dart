@@ -13,7 +13,7 @@ import '../models/user_profile.dart';
 /// [구조] [수업:7장 Provider MVVM] abstract Repository 계약.
 /// 구현 교체: 실제 구현이 아직 없어 키와 상관없이 항상 DemoFormRepository.
 abstract class FormRepository {
-  /// 장면 01: 통화 시작 시 가입 정보 6칸을 채워 form/current.set()
+  /// 장면 01: 통화 시작 시 프로필 6칸을 채워 form/current.set()
   /// [흐름:장학금문의 4] ScholarshipInquiryViewModel.startCall()이 createCall 뒤에 호출한다.
   Future<void> initFromProfile(String callId, UserProfile profile);
 

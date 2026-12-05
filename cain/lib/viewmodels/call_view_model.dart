@@ -147,14 +147,8 @@ class CallViewModel extends ChangeNotifier {
   String get _studentLang => _room?.studentLang ?? 'en';
   String get _myLang => role == 'student' ? _studentLang : 'ko';
   String get _otherLang => role == 'student' ? 'ko' : _studentLang;
-  String get _myLocaleId =>
-      const {
-        'en': 'en_US',
-        'ko': 'ko_KR',
-        'zh': 'zh_CN',
-        'bn': 'bn_BD',
-      }[_myLang] ??
-      'en_US';
+  // 음성 인식 언어: 학생 영어(en_US), 담당자 한국어(ko_KR)
+  String get _myLocaleId => _myLang == 'ko' ? 'ko_KR' : 'en_US';
   String get languagePair => _strings.languagePairFor(_studentLang);
 
   AppStrings get _strings => AppStrings(_locale);

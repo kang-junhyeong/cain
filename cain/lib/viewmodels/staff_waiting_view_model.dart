@@ -45,7 +45,7 @@ class StaffWaitingViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   /// [흐름:통역통화 1] [비동기] [통신] 부서로 온 'calling' 요청을 실시간 구독하고, 부서 이름을 읽는다.
-  /// 이전 단계: _StartScreen 분기 → StaffWaitingScreen의 ChangeNotifierProvider(create: ..start) [흐름:앱시작 6]
+  /// 이전 단계: _StartScreen 분기 → StaffWaitingScreen의 ChangeNotifierProvider(create: ..start) [흐름:앱시작 5]
   /// 다음 단계: listen 콜백 → _requests → notifyListeners → 요청 카드 표시 → [받기] accept() [흐름:통역통화 2]
   /// [수업:8장 실시간통신] Stream.listen + StreamSubscription
   /// 10장 32쪽: snapshots → listen으로 요청 목록을 계속 받는다

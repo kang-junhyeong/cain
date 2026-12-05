@@ -93,7 +93,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
   /// [흐름:장학금문의 4] [비동기] [통신]
   /// 이전 단계: _ResultCard [통화 요청] 버튼 (lookup 성공 뒤) [흐름:장학금문의 3]
   /// 다음 단계: callId를 받은 화면이 await Navigator.push<String>(CallScreen(callId, role: 'student')) [흐름:장학금문의 5]
-  /// 3. calls.add(status 'calling', turn 'student') → 4. form/current.set(가입 정보). 성공하면 callId
+  /// 3. calls.add(status 'calling', turn 'student') → 4. form/current.set(프로필). 성공하면 callId
   Future<String?> startCall(String locale, UserProfile? profile) async {
     final scholarship = _scholarship;
     final contact = _contact;
@@ -116,7 +116,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
         // 현재 선택 언어를 저장해 담당자 기기에서도 같은 번역 방향을 사용한다.
         studentLang: locale,
       );
-      // [흐름:장학금문의 4] 가입 정보로 신청서(form/current) 칸을 미리 채운다.
+      // [흐름:장학금문의 4] 프로필로 신청서(form/current) 칸을 미리 채운다.
       if (profile != null) {
         try {
           // [비동기] [통신] 신청서 초기화 대기 (실패는 무시)

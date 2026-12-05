@@ -68,8 +68,18 @@ class FirebaseCallRepository implements CallRepository {
     return _service
         .incomingSnapshots(departmentId)
         // [통신] 쿼리 결과 문서마다 CallRoom.fromDoc → 목록
-        .map((query) =>
-            query.docs.map((d) => CallRoom.fromDoc(d.id, d.data())).toList());
+        .map((query) {
+      // [시연 고정] 앱을 끄는 바람에 'calling'으로 남은 예전 요청은 숨기고, 최근 10분 요청만 최신 순으로
+      // createdAt이 null이면 방금 만든 요청(서버 시각이 아직 안 옴)이라 보여 준다
+      final cutoff = DateTime.now().subtract(const Duration(minutes: 10));
+      final rooms = query.docs
+          .map((d) => CallRoom.fromDoc(d.id, d.data()))
+          .where((r) => r.createdAt == null || r.createdAt!.isAfter(cutoff))
+          .toList();
+      rooms.sort((a, b) => (b.createdAt ?? DateTime.now())
+          .compareTo(a.createdAt ?? DateTime.now()));
+      return rooms;
+    });
   }
 
   /// [흐름:통역통화 2] [통신] update: status 'talking', staffUid

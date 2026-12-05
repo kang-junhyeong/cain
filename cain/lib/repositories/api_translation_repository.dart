@@ -23,7 +23,7 @@ class ApiTranslationRepository implements TranslationRepository {
   ApiTranslationRepository(this._service);
 
   // [강의 밖] 언어 코드를 지시문용 이름으로 바꿈. 이유: "en 문장을 ko로"보다 지시가 분명함
-  static const _names = {'en': '영어', 'ko': '한국어', 'zh': '중국어', 'bn': '벵골어'};
+  static const _names = {'en': '영어', 'ko': '한국어'};
 
   /// [흐름:통역통화 6] [AI] [수업:5장 생성형AI] 발화 1개를 상대 언어로 번역한다.
   /// 이전 단계: CallViewModel._finishTurn() → 다음 단계: CallRepository.sendMessage()
@@ -74,7 +74,7 @@ class ApiTranslationRepository implements TranslationRepository {
     final ratio = hangul / letters;
     if (to == 'en') return ratio < 0.3;
     if (to == 'ko') return ratio >= 0.3;
-    return true; // zh·bn은 검사하지 않음 (지금은 학생 영어 고정)
+    return true;
   }
 
   /// [흐름:통화요약 3] [AI] [수업:5장 생성형AI] 통화 대화 전체 → 5항목 요약(CallSummary).

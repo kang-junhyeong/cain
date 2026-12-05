@@ -1,15 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- ===== [구조] AndroidManifest.xml (팀이 수정한 플랫폼 파일) =====
-         역할: 앱 권한과 Google Maps 키 자리를 선언한다.
-         팀이 추가한 것: INTERNET(AI·지도·경로 [통신]), 위치 권한(StepRouteMap의 geolocator),
-                         RECORD_AUDIO + RecognitionService 조회(SpeechService 음성 인식 [수업:8장 실시간통신]),
-                         com.google.android.geo.API_KEY(값은 build.gradle.kts가 env.json에서 주입, 저장소에 키 없음)
-         관련 흐름: [흐름:통역통화 5] [흐름:신청서작성 3] [흐름:서비스안내 5] -->
-    <!-- 지도 타일·도보 경로 API 호출 -->
+         역할: 앱 권한을 선언한다.
+         팀이 추가한 것: INTERNET(AI·Firebase [통신]),
+                         RECORD_AUDIO + RecognitionService 조회(SpeechService 음성 인식 [수업:8장 실시간통신])
+         관련 흐름: [흐름:통역통화 5] [흐름:신청서작성 3] -->
+    <!-- Gemini API·Firebase 호출 -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- 현재 위치 표시 (단계 안내 지도) -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- 9장 25쪽: 음성 인식 마이크 권한 (장학금 통역 통화) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
@@ -40,10 +36,6 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <!-- Google Maps API 키: cain/env.json의 MAPS_API_KEY (build.gradle.kts에서 주입) -->
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${MAPS_API_KEY}" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

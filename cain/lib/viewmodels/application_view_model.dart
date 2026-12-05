@@ -377,7 +377,7 @@ class ApplicationViewModel extends ChangeNotifier {
   }
 
   /// [AI] [통신] [수업:5장 생성형AI] [수업:6장 비동기HTTP]
-  /// AI 호출 오류 문구 (기존 AssistantViewModel과 같은 분기, 6장 상태 코드):
+  /// AI 호출 오류 문구 (CallViewModel과 같은 분기, 6장 상태 코드):
   /// 401 키 오류 / 429 사용량 초과 / 시간 초과 / 그 밖은 원래 문구
   String _aiError(Object e, String fallback) {
     if (e is TimeoutException) return _strings.aiTimeout;

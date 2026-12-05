@@ -2,7 +2,7 @@
 // 역할: 통화가 끝난 뒤 대화 내용을 AI로 요약한 5항목(자격·서류·양식 위치·제출 방법·마감)을 보여 준다(장면 04 끝).
 // 계층: View
 // 누가 나를 쓰나: CallScreen _CallBodyState._openSummary(), FormReviewScreen _FormReviewScreenState._openSummary()
-// 내가 쓰는 것: CallRepository(getMessages), TranslationRepository(summarize), CallSummary, AiApiException, LocaleProvider, FormWorkScreen
+// 내가 쓰는 것: CallRepository(getMessages), TranslationRepository(summarize), CallSummary, AiApiException, kStudentLang(영어 고정), FormWorkScreen
 // 관련 흐름: [흐름:통화요약 1] [흐름:통화요약 2] [흐름:통화요약 4] [흐름:통화요약 5]
 // 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:5장 생성형AI] [수업:6장 비동기HTTP]
 import 'dart:async';
@@ -17,7 +17,7 @@ import '../services/ai_text_service.dart' show AiApiException;
 import 'form_work_screen.dart';
 
 /// 장면 04 끝: 통화 종료 후 대화 요약 5항목
-/// 결과: [홈으로] → pop(context, 'home') (기존 S11 방식과 같음)
+/// 결과: [홈으로] → pop(context, 'home')
 /// [구조] StatefulWidget(setState 구조, ViewModel 없음). 생성자로 callId를 받는다
 /// [흐름:통화요약 1] _CallBodyState._openSummary()에서 await Navigator.push<String>으로 열린다
 class CallSummaryScreen extends StatefulWidget {
@@ -84,7 +84,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     return strings.summaryFailed;
   }
 
-  /// 장면 05~07 신청서 작업. 'home'이면 위로 전달 (기존 S11 방식)
+  /// 장면 05~07 신청서 작업. 'home'이면 위로 전달
   /// [흐름:통화요약 5] [화면이동] 생성자로 callId 전달 → FormWorkScreen. pop으로 String('home')을 돌려받는다
   /// 이전 단계: [흐름:통화요약 4] 요약 표시 → 다음 단계: [흐름:신청서작성 2] FormWorkScreen
   Future<void> _openFormWork() async {
@@ -179,7 +179,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
-                    // [화면이동] [흐름:통화요약 5] [홈으로] → pop(context, 'home') (기존 S11 방식)
+                    // [화면이동] [흐름:통화요약 5] [홈으로] → pop(context, 'home')
                     onPressed: () => Navigator.pop(context, 'home'),
                     child: Text(strings.goHome),
                   ),

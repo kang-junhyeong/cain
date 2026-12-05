@@ -2,7 +2,7 @@
 // 역할: AI가 공지에서 신청서 양식을 찾는 진행 단계(장면 05)와, 부족한 정보(신청 사유)를 음성으로 묻고 확인받는 과정(장면 06)을 한 화면에 보여 준다.
 // 계층: View
 // 누가 나를 쓰나: CallSummaryScreen _CallSummaryScreenState._openFormWork()
-// 내가 쓰는 것: ApplicationViewModel·ReviewState, CallRepository·ScholarshipRepository·FormRepository·TranslationRepository·VoiceRepository(read로 주입), LocaleProvider, FormLivePanel, FormReviewScreen, url_launcher
+// 내가 쓰는 것: ApplicationViewModel·ReviewState, CallRepository·ScholarshipRepository·FormRepository·TranslationRepository·VoiceRepository(read로 주입), kStudentLang(영어 고정), FormLivePanel, FormReviewScreen, url_launcher
 // 관련 흐름: [흐름:신청서작성 2] [흐름:신청서작성 3] [흐름:신청서작성 4] [흐름:신청서작성 5]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
@@ -96,7 +96,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     await _openReview(vm.callId); // 장면 06 [맞아요] 다음 → 장면 07
   }
 
-  /// 장면 07 검토 화면. 'home'이면 위로 전달 (기존 S11 방식)
+  /// 장면 07 검토 화면. 'home'이면 위로 전달
   /// [흐름:신청서작성 5] [화면이동] 생성자로 callId 전달 → FormReviewScreen. pop으로 String('home')을 돌려받는다
   Future<void> _openReview(String callId) async {
     // [화면이동] [비동기] await Navigator.push<String>(FormReviewScreen(callId))

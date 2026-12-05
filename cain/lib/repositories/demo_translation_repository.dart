@@ -56,7 +56,7 @@ class DemoTranslationRepository implements TranslationRepository {
     return '[DEMO] $text';
   }
 
-  /// Demo 요약: 시나리오 담당자 답변 그대로 (ko는 지시서 문장, en·zh·bn은 같은 뜻)
+  /// Demo 요약: 시나리오 담당자 답변 그대로 (ko는 지시서 문장, en은 같은 뜻)
   /// [흐름:통화요약 3] [AI] messages는 쓰지 않고 lang에 맞는 _demoSummaries를 돌려준다 (없으면 en).
   @override
   Future<CallSummary> summarize(List<CallMessage> messages, {required String lang}) async {
@@ -90,20 +90,6 @@ class DemoTranslationRepository implements TranslationRepository {
       formLocation: 'Attachment in the notice',
       submitMethod: 'The email address in the notice',
       deadline: 'December 11, 5 p.m.',
-    ),
-    'zh': CallSummary(
-      eligibility: '您的在读类别符合申请条件，最终录取将在材料审核后决定。',
-      documents: '申请表、在读证明（可提交英文版）、成绩证明',
-      formLocation: '公告附件',
-      submitMethod: '公告中写明的电子邮箱',
-      deadline: '12月11日下午5点',
-    ),
-    'bn': CallSummary(
-      eligibility: 'আপনার ভর্তির ধরন আবেদনের যোগ্য; চূড়ান্ত নির্বাচন কাগজপত্র যাচাইয়ের পর হবে।',
-      documents: 'আবেদনপত্র, ভর্তির সনদ (ইংরেজি গ্রহণযোগ্য), ট্রান্সক্রিপ্ট',
-      formLocation: 'নোটিশের সংযুক্ত ফাইল',
-      submitMethod: 'নোটিশে দেওয়া ইমেইল ঠিকানা',
-      deadline: '১১ ডিসেম্বর, বিকেল ৫টা',
     ),
   };
 

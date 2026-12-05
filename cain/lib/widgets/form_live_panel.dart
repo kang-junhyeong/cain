@@ -76,7 +76,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
     return '$m:$s';
   }
 
-  /// 출처 아이콘: profile(👤 가입 정보) / call(💬 통화 + 채운 시각 mm:ss) / student(✍️ 학생 입력)
+  /// 출처 아이콘: profile(👤 프로필) / call(💬 통화 + 채운 시각 mm:ss) / student(✍️ 학생 입력)
   String _sourceText(FormFieldValue field) {
     final strings = widget.strings;
     switch (field.source) {

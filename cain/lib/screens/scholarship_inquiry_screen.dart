@@ -2,7 +2,7 @@
 // 역할: 학생이 장학금 공지 URL로 담당 부서를 찾고, 통역 통화를 요청하는 화면(장면 01).
 // 계층: View
 // 누가 나를 쓰나: home_screen.dart _ScholarshipCallCard (Navigator.push)
-// 내가 쓰는 것: ScholarshipInquiryViewModel, ScholarshipRepository·ContactRepository·CallRepository·FormRepository(read로 ViewModel에 주입), ProfileViewModel, LocaleProvider, CallScreen, url_launcher
+// 내가 쓰는 것: ScholarshipInquiryViewModel, ScholarshipRepository·ContactRepository·CallRepository·FormRepository(read로 ViewModel에 주입), ProfileViewModel, kStudentLang(영어 고정), CallScreen, url_launcher
 // 관련 흐름: [흐름:장학금문의 1] [흐름:장학금문의 2] [흐름:장학금문의 3] [흐름:장학금문의 4] [흐름:장학금문의 5]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM]
 import 'package:flutter/material.dart';
@@ -79,7 +79,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
   /// 이전 단계: [흐름:장학금문의 3] lookup() 결과 카드 → 다음 단계: [흐름:통역통화 3] CallScreen
   Future<void> _startCall() async {
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
-    // [상태관리] 가입 때 저장한 프로필(앱 전체 ProfileViewModel) → 신청서 초기값(FormRepository.initFromProfile)에 쓰인다
+    // [상태관리] 시연용 학생 프로필(앱 전체 ProfileViewModel) → 신청서 초기값(FormRepository.initFromProfile)에 쓰인다
     final profile = context.read<ProfileViewModel>().profile;
     // [비동기] [흐름:장학금문의 4] startCall: CallRepository.createCall(status 'calling') → FormRepository.initFromProfile. 실패하면 null
     final callId = await context.read<ScholarshipInquiryViewModel>().startCall(locale, profile);

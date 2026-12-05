@@ -59,12 +59,7 @@ class VoiceService {
                 'parts': [
                   {
                     'text': 'Read the following text aloud in '
-                        '${const {
-                              'ko': 'Korean',
-                              'en': 'English',
-                              'zh': 'Mandarin Chinese',
-                              'bn': 'Bengali'
-                            }[lang] ?? lang}. '
+                        '${lang == 'ko' ? 'Korean' : 'English'}. '
                         'Read only the text, without commentary or translation:\n$text'
                   },
                 ],

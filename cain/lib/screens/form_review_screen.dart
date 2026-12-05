@@ -2,7 +2,7 @@
 // 역할: 원본 양식(PDF)에 채운 신청서를 미리보기하고, 내용 수정·공유·원본 공지·통화 요약·제출 전 체크리스트를 제공한다(장면 07).
 // 계층: View
 // 누가 나를 쓰나: FormWorkScreen _FormWorkBodyState._openReview()
-// 내가 쓰는 것: FormRepository(buildFile, watchForm, saveStudentAnswers), CallRepository(watchCall), ScholarshipRepository(getAll), LocaleProvider, ApplicationForm(kFormFieldKeys), Scholarship, FormEditScreen, CallSummaryScreen, share_plus, syncfusion_flutter_pdfviewer, url_launcher
+// 내가 쓰는 것: FormRepository(buildFile, watchForm, saveStudentAnswers), CallRepository(watchCall), ScholarshipRepository(getAll), kStudentLang(영어 고정), ApplicationForm(kFormFieldKeys), Scholarship, FormEditScreen, CallSummaryScreen, share_plus, syncfusion_flutter_pdfviewer, url_launcher
 // 관련 흐름: [흐름:신청서작성 6] [흐름:신청서작성 7] [흐름:신청서작성 8]
 // 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:6장 비동기HTTP]
 import 'dart:io';
@@ -151,7 +151,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     }
   }
 
-  /// [통화 요약]: 'home'이면 위로 전달 (기존 S11 방식)
+  /// [통화 요약]: 'home'이면 위로 전달
   /// [흐름:신청서작성 8] [화면이동] 생성자로 callId 전달 → CallSummaryScreen. pop으로 String('home')을 돌려받는다
   Future<void> _openSummary() async {
     final result = await Navigator.push<String>(

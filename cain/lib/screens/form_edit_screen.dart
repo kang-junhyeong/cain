@@ -2,7 +2,7 @@
 // 역할: 신청서 칸 값을 Form으로 고치고, 바뀐 칸만 Map으로 돌려주는 수정 화면(장면 07 [내용 수정]).
 // 계층: View
 // 누가 나를 쓰나: FormReviewScreen _FormReviewScreenState._edit() (Navigator.push<Map<String, String>>)
-// 내가 쓰는 것: ApplicationForm(kFormFieldKeys), LocaleProvider, AppStrings, AppTheme
+// 내가 쓰는 것: ApplicationForm(kFormFieldKeys), kStudentLang(영어 고정), AppStrings, AppTheme
 // 관련 흐름: [흐름:신청서작성 7]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리]
 import 'package:flutter/material.dart';
