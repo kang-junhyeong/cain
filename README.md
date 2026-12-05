@@ -2,7 +2,7 @@
 
 > **📌 기말 시험 자료 바로가기** (기준: 이 저장소 main 코드)
 > 1. [앱 구조·실행 흐름·화면·상태관리·AI + 서술형 모범답안 Q1~Q11](cain/README.md#-기말-시험용-정리-ctrlf-가이드) — 태그(`[흐름:통역통화 5]` 등)를 Ctrl+F로 찾고, 같은 태그로 코드 파일 안에서 다시 찾는다
-> 2. [코드 이해·기말 대비 정리 PDF (14쪽)](기획/Cain_코드이해_기말대비.pdf) — 구조 그림, 두 폰 통화 순서표, 실제 vs 목업, 강의 쪽 대응
+> 2. [코드 이해·기말 대비 정리 PDF (14쪽)](기획/Cain_코드이해_기말대비.pdf) — 구조 그림, 두 폰 통화 순서표, 실제 vs 목업, 강의 쪽 대응 · [굿노트용 (41쪽, 메모 칸 + 핵심 코드 5개 부록)](기획/Cain_기말대비_굿노트.pdf)
 > 3. [단답형 암기표](기획/기말시험_대비.md) — 상수·메서드 이름·enum·시간 값
 > 4. [코드 ↔ 강의 장·쪽 대응표](기획/코드_강의_대응표.md)
 > 5. 핵심 코드 4개: [main.dart](cain/lib/main.dart) · [call_view_model.dart](cain/lib/viewmodels/call_view_model.dart) · [api_translation_repository.dart](cain/lib/repositories/api_translation_repository.dart) · [ai_text_service.dart](cain/lib/services/ai_text_service.dart)

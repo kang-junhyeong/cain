@@ -49,6 +49,7 @@
   .seq td:nth-child(1) { background: #f3f8ff; }
   .seq td:nth-child(3) { background: #fff7f0; }
   .seq td:nth-child(2) { background: #f6f6f6; text-align: center; font-family: Consolas, monospace; font-size: 8pt; }
+  table.tight td { padding: 1px 4px; font-size: 7.4pt; line-height: 1.25; }
 </style>
 </head>
 <body>
@@ -636,23 +637,23 @@ final changed = await Navigator.push&lt;Map&lt;String, String&gt;&gt;(
   <div class="cols">
     <div>
       <h3>강의 밖 코드 <span class="tag t-out">[강의 밖]</span></h3>
-      <ul>
-        <li><code>runTransaction</code> (받기·발화·재생 확인)</li>
-        <li><code>.timeout(20초)</code> (HTTP·Firestore 호출)</li>
-        <li>audioplayers, <code>Completer</code>, PCM→WAV (AI 음성)</li>
-        <li>Syncfusion PDF·뷰어, path_provider, share_plus</li>
-        <li><code>isTranslationValid()</code> 재시도, <code>requestGemini()</code> 재시도</li>
-        <li>``` 제거 후 <code>jsonDecode</code>, 영어 <code>RegExp</code> 단어 경계</li>
-        <li>speech 상태 콜백 바꿔 끼우기, <code>FormLivePanel</code> <code>AnimatedContainer</code> 강조</li>
-        <li><code>CallScreen</code>의 <code>addListener</code>로 화면 이동</li>
-      </ul>
+      <table class="tight">
+        <tr><td><code>runTransaction</code></td><td>두 폰이 동시에 써도 차례·순번이 꼬이지 않게</td></tr>
+        <tr><td><code>.timeout(20초)</code>, <code>requestGemini()</code></td><td>무한 대기 대신 <code>TimeoutException</code> / 429·5xx는 1초·2초 뒤 자동 재시도</td></tr>
+        <tr><td><code>isTranslationValid()</code></td><td>원문·다른 언어가 상대에게 가지 않게 1회 재시도</td></tr>
+        <tr><td>``` 제거 + <code>jsonDecode</code></td><td>AI가 JSON을 코드 블록으로 감싸는 경우 대비</td></tr>
+        <tr><td>audioplayers·<code>Completer</code>·PCM→WAV</td><td>Gemini 음성 재생 + <b>재생이 끝난 시점</b>에 차례 넘김</td></tr>
+        <tr><td><code>_onStatus</code> 다시 듣기</td><td>안드로이드가 2~3초에 끊어도 5초 기준까지 이어 듣기</td></tr>
+        <tr><td><code>addListener(_onVmChanged)</code></td><td>ViewModel은 Navigator 금지 → 화면이 ended를 듣고 이동</td></tr>
+      </table>
     </div>
     <div>
+      <p style="margin:0 0 4px;font-size:8pt">그 밖의 [강의 밖]: Syncfusion·path_provider·share_plus(양식 그리기·저장·공유), <code>AnimatedContainer</code>(새 칸 2초 강조)</p>
       <h3>강의 표시를 바로잡은 곳 (12/05)</h3>
       <ul>
         <li><code>findForm()</code>의 <code>async*</code>/<code>yield</code>: [강의 밖] → <b>8장 11쪽</b> (<code>countStream()</code>과 같은 모양)</li>
         <li><code>.timeout(20초)</code>: "5장"/"6장" → <b>[강의 밖]</b> (5주차·7~11장에 없음)</li><li>음성 인식 <code>listenOptions</code> 9장 27쪽 → 27·28쪽, 늦은 결과 무시 9장 38쪽 → 32쪽</li>
-        <li>README의 검색 태그 장 번호(<code>[수업:6장 비동기HTTP]</code>, <code>[수업:8장 실시간통신]</code>)는 검색용이다. 실제 강의는 8장 Stream·WebSocket, 9장 장치·STT, 10장 Firebase, 11장 AI 활용.</li>
+        <li>태그 추가: <code>[수업:9장 장치연결]</code> <code>[수업:10장 Firebase]</code> <code>[수업:11장 AI활용]</code></li>
       </ul>
     </div>
   </div>
