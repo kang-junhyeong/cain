@@ -57,11 +57,9 @@ class VoiceService {
             'contents': [
               {
                 'parts': [
-                  {
-                    'text': 'Read the following text aloud in '
-                        '${lang == 'ko' ? 'Korean' : 'English'}. '
-                        'Read only the text, without commentary or translation:\n$text'
-                  },
+                  // 읽을 문장만 보낸다. 앞에 "Read the following…" 같은 지시문을 붙이면
+                  // TTS 모델이 지시문까지 소리 내어 읽는다. 언어는 문장(이미 번역된 lang 언어)을 보고 정해진다.
+                  {'text': text},
                 ],
               },
             ],
