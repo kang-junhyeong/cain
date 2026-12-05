@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: ProfileRepository, FirebaseCallRepository, DemoFormRepository (main.dart에서 CloudCallService() 1개를 만들어 함께 넘김)
 // 내가 쓰는 것: firebase_auth(FirebaseAuth), cloud_firestore(FirebaseFirestore, FieldValue.serverTimestamp)
 // 관련 흐름: [흐름:앱시작 4] [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6]
-// 수업 개념: [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart]
+// 수업 개념: [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart] [수업:10장 Firebase]
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -50,9 +50,9 @@ class CloudCallService {
   }
 
   // 10장 32쪽: snapshots()로 문서 하나를 계속 받는다
-  // [통신] [수업:8장 실시간통신] [흐름:통역통화 3] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchCall() → 다음 단계: CallRoom.fromDoc → CallViewModel._onRoom() [흐름:통역통화 4]
+  // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] [흐름:통역통화 3] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchCall() → 다음 단계: CallRoom.fromDoc → CallViewModel._onRoom() [흐름:통역통화 4]
   Stream<DocumentSnapshot<Map<String, dynamic>>> callSnapshots(String callId) {
-    // [통신] [수업:8장 실시간통신] snapshots(): 문서가 바뀔 때마다 새 값을 흘려보내는 Stream
+    // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] snapshots(): 문서가 바뀔 때마다 새 값을 흘려보내는 Stream
     return _db
         .collection('calls')
         .doc(callId)
@@ -145,7 +145,7 @@ class CloudCallService {
   }
 
   // 10장 32쪽: where + snapshots로 실시간 목록 (같다 조건 2개라 복합 색인 불필요)
-  // [통신] [수업:8장 실시간통신] [흐름:통역통화 1] 이전 단계: StaffWaitingViewModel.start() → FirebaseCallRepository.watchIncoming() → 다음 단계: CallRoom.fromDoc 목록 → _requests → notifyListeners
+  // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] [흐름:통역통화 1] 이전 단계: StaffWaitingViewModel.start() → FirebaseCallRepository.watchIncoming() → 다음 단계: CallRoom.fromDoc 목록 → _requests → notifyListeners
   Stream<QuerySnapshot<Map<String, dynamic>>> incomingSnapshots(
       String departmentId) {
     return _db
@@ -199,13 +199,13 @@ class CloudCallService {
   }
 
   // 10장 32쪽: snapshots()로 계속 받기
-  // [통신] [수업:8장 실시간통신] [흐름:신청서작성 1] [흐름:신청서작성 2] DemoFormRepository.watchForm() → ApplicationForm.fromJson → 통화 중 CallViewModel(학생)·FormLivePanel / ApplicationViewModel.start()의 listen
+  // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] [흐름:신청서작성 1] [흐름:신청서작성 2] DemoFormRepository.watchForm() → ApplicationForm.fromJson → 통화 중 CallViewModel(학생)·FormLivePanel / ApplicationViewModel.start()의 listen
   Stream<DocumentSnapshot<Map<String, dynamic>>> formSnapshots(String callId) {
     return _formDoc(callId).snapshots();
   }
 
   // 10장 27·32쪽: orderBy 필드 1개는 자동 색인으로 충분
-  // [통신] [수업:8장 실시간통신] [흐름:통역통화 3] [흐름:통역통화 7] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchMessages() → 다음 단계: CallMessage.fromDoc 목록 → CallViewModel._onMessages() → _drainQueue()
+  // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] [흐름:통역통화 3] [흐름:통역통화 7] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchMessages() → 다음 단계: CallMessage.fromDoc 목록 → CallViewModel._onMessages() → _drainQueue()
   Stream<QuerySnapshot<Map<String, dynamic>>> messageSnapshots(String callId) {
     return _db
         .collection('calls')

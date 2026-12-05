@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: ScholarshipInquiryViewModel(initFromProfile), CallViewModel(updateFromMessage·watchForm), ApplicationViewModel(watchForm·findForm·saveStudentAnswers), FormReviewScreen(buildFile·watchForm·saveStudentAnswers), main.dart
 // 내가 쓰는 것: ApplicationForm·FormStep(models/application_form.dart), UserProfile
 // 관련 흐름: [흐름:장학금문의 4] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6] [흐름:신청서작성 7]
-// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP]
+// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:10장 Firebase]
 
 import '../models/application_form.dart';
 import '../models/user_profile.dart';

@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: FirebaseCallRepository, CallRepository, CallViewModel, StaffWaitingViewModel, StaffWaitingScreen
 // 내가 쓰는 것: cloud_firestore(Timestamp)
 // 관련 흐름: [흐름:통역통화 1] [흐름:통역통화 3] [흐름:통역통화 4] [흐름:통역통화 8]
-// 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신]
+// 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신] [수업:10장 Firebase]
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 통화방 calls/{callId} (기획서 1-5)

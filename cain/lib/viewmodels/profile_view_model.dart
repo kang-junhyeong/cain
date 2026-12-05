@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: main.dart(MultiProvider 등록, _StartScreen watch), ScholarshipInquiryScreen(프로필 읽기)
 // 내가 쓰는 것: ProfileRepository, UserProfile, AppStrings(오류 문구)
 // 관련 흐름: [흐름:앱시작 4] [흐름:앱시작 5]
-// 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]
+// 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:10장 Firebase]
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import '../app_strings.dart';

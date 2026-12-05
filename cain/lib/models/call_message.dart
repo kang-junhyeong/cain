@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: FirebaseCallRepository, CallRepository, CallViewModel, CallScreen, ApiTranslationRepository·DemoTranslationRepository·TranslationRepository
 // 내가 쓰는 것: cloud_firestore(Timestamp)
 // 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 7] [흐름:통화요약 2] [흐름:통화요약 3]
-// 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신]
+// 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신] [수업:10장 Firebase]
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 발화 1개 calls/{callId}/messages/{auto} (기획서 1-5)

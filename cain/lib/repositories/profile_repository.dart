@@ -5,7 +5,7 @@
 // 누가 나를 쓰나: ProfileViewModel(main.dart의 ChangeNotifierProvider에서 생성), main.dart(Provider<ProfileRepository>.value 등록)
 // 내가 쓰는 것: CloudCallService(Firebase Auth), UserProfile
 // 관련 흐름: [흐름:앱시작 4]
-// 수업 개념: [수업:7장 Provider MVVM] [수업:6장 비동기HTTP]
+// 수업 개념: [수업:7장 Provider MVVM] [수업:6장 비동기HTTP] [수업:10장 Firebase]
 
 import '../models/user_profile.dart';
 import '../services/cloud_call_service.dart';

@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: CallViewModel(통화 중 내 차례 듣기), ApplicationViewModel(신청 사유 듣기) — 각 ViewModel이 SpeechService()를 직접 만든다
 // 내가 쓰는 것: speech_to_text(SpeechToText, SpeechRecognitionResult, SpeechListenOptions)
 // 관련 흐름: [흐름:통역통화 5] [흐름:통역통화 6] [흐름:신청서작성 3]
-// 수업 개념: [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart]
+// 수업 개념: [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart] [수업:9장 장치연결]
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -13,7 +13,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 /// [구조] 장치 호출만. 침묵 타이머·차례·상태는 ViewModel이 가진다
 class SpeechService {
   // 9장 26쪽: SpeechToText 객체와 준비 여부
-  // [수업:8장 실시간통신] 상태 변수: 인식기 객체 1개와 initialize 성공 여부
+  // [수업:9장 장치연결] 상태 변수: 인식기 객체 1개와 initialize 성공 여부
   final SpeechToText speech;
   SpeechService({SpeechToText? recognizer})
       : speech = recognizer ?? SpeechToText();
@@ -40,7 +40,7 @@ class SpeechService {
   }
 
   // 9장 27쪽: listen + onResult 콜백
-  // [수업:8장 실시간통신] [흐름:통역통화 5] [흐름:신청서작성 3] 듣기 시작
+  // [수업:9장 장치연결] [흐름:통역통화 5] [흐름:신청서작성 3] 듣기 시작
   // 이전 단계: prepare() → 다음 단계: 인식될 때마다 onText → CallViewModel._onText() / ApplicationViewModel._onText(), 상태 변화는 onStatus → _onStatus()
   // 매개변수: onText·onStatus 콜백([수업:2장 Dart] 함수 타입 매개변수), localeId(인식 언어)
   Future<void> start({
@@ -74,7 +74,7 @@ class SpeechService {
         }
         onError?.call();
       };
-      // [수업:8장 실시간통신] [비동기] listen: 말하는 동안 onResult 콜백이 계속 불린다 (partialResults: true로 중간 결과도 받음)
+      // [수업:9장 장치연결] [비동기] listen: 말하는 동안 onResult 콜백이 계속 불린다 (partialResults: true로 중간 결과도 받음)
       await speech.listen(
         // 9장 28쪽: 최신 문장(recognizedWords)으로 교체
         onResult: (SpeechRecognitionResult result) {

@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: staff_waiting_screen.dart StaffWaitingScreen(ChangeNotifierProvider create: ..start(locale))
 // 내가 쓰는 것: CallRepository(watchIncoming, accept, currentUid), ContactRepository(getById), CallRoom, Contact, AppStrings
 // 관련 흐름: [흐름:통역통화 1] [흐름:통역통화 2]
-// 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
+// 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:10장 Firebase]
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../app_strings.dart';

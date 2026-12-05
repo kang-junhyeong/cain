@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: scholarship_inquiry_screen.dart ScholarshipInquiryScreen(ChangeNotifierProvider create)
 // 내가 쓰는 것: ScholarshipRepository(findByUrl), ContactRepository(getById), CallRepository(createCall), FormRepository(initFromProfile), Scholarship, Contact, UserProfile, AppStrings
 // 관련 흐름: [흐름:장학금문의 2] [흐름:장학금문의 3] [흐름:장학금문의 4] [흐름:장학금문의 5]
-// 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]
+// 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:10장 Firebase]
 import 'package:flutter/foundation.dart';
 import '../app_strings.dart';
 import '../models/contact.dart';

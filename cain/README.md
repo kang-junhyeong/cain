@@ -108,9 +108,12 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 | `[수업:5장 생성형AI]` | AI API 호출과 로딩·에러 화면 | `services/ai_text_service.dart`, `repositories/api_translation_repository.dart` | `AiTextService.ask`, 프롬프트 문자열, `_aiError` |
 | `[수업:6장 비동기HTTP]` | HTTP와 JSON 파싱 | `services/*.dart`, `repositories/local_service_repository.dart` | `http.post`, `statusCode != 200`, `jsonDecode` (`.timeout`은 [강의 밖]) |
 | `[수업:7장 Provider MVVM]` | MVVM 계층, Provider 등록, 구현 교체 | `main.dart`, `viewmodels/*.dart`, `repositories/*.dart` | `MultiProvider`, `Provider<T>.value`, `ChangeNotifierProvider`, abstract `XxxRepository` |
-| `[수업:8장 실시간통신]` | Firestore 스트림, 음성 인식, 타이머 | `services/cloud_call_service.dart`, `services/speech_service.dart`, `viewmodels/call_view_model.dart` | `snapshots()`, `listen`, `StreamSubscription`, `runTransaction`, `SpeechService.start`, `Timer.periodic` |
+| `[수업:8장 실시간통신]` | Stream(listen·cancel·map), Timer, async*/yield (8장) | `viewmodels/*.dart`, `repositories/firebase_call_repository.dart`, `repositories/demo_form_repository.dart` | `listen`, `StreamSubscription`, `.map()`, `Timer.periodic`, `Timer`, `async*`/`yield` |
+| `[수업:9장 장치연결]` | 음성 인식(speech_to_text): 권한, initialize 한 번, listen/onResult, onStatus (9장 25~32쪽) | `services/speech_service.dart`, `viewmodels/call_view_model.dart`, `viewmodels/application_view_model.dart` | `SpeechService.prepare/start/stop`, `_onText`, `_onStatus` |
+| `[수업:10장 Firebase]` | Firebase 초기화, 익명 로그인, Firestore add/set/update, get·snapshots (10장 28~32쪽) | `main.dart`, `services/cloud_call_service.dart`, `repositories/firebase_call_repository.dart`, `repositories/profile_repository.dart` | `Firebase.initializeApp`, `signInAnonymously`, `snapshots()`, `runTransaction`([강의 밖]) |
+| `[수업:11장 AI활용]` | Gemini 모델 선택·생각 줄이기, base64 inlineData (11장 10·14쪽) | `services/ai_text_service.dart`, `services/voice_service.dart`, `services/gemini_response.dart`, `services/gemini_models.dart` | `gemini-3.5-flash-lite`, `thinkingLevel: 'minimal'`, `inlineData` |
 
-> 참고: 코드의 기존 주석에는 강의 자료 장 번호가 "9장"(음성 인식·장치), "10장"(Firebase), "4주차"처럼 적힌 곳이 있다. 수업 태그는 위 7개 이름만 쓴다. 예: Firestore snapshots와 음성 인식은 `[수업:8장 실시간통신]`으로 검색한다.
+> 참고: 수업 태그는 위 10개 이름을 쓴다. Firestore 실시간 구독은 Stream 개념(8장)과 Firebase(10장)를 함께 쓰므로 두 태그가 같이 붙어 있다. 주석에 "10장 30쪽"처럼 쪽수가 적힌 곳은 강의 PDF 쪽수다.
 >
 > 실제 강의 PDF 번호: 4주차 Navigator·Form, 5주차 HTTP·생성형 AI, 7장 Provider·MVVM, 8장 Stream·WebSocket(`Timer.periodic`, `async*`/`yield`는 8장 5·11쪽), 9장 장치·음성 인식, 10장 Firebase, 11장 생성형 AI 활용. 위 태그 이름은 검색용이라 실제 번호와 다를 수 있다. `.timeout`, `runTransaction`은 강의 밖이다.
 
@@ -497,3 +500,62 @@ AI는 Gemini 하나를 두 경로(텍스트, 음성)로 쓴다. 모델 이름은
 - 홈 화면의 서비스 카드·AI 질문 카드·검색 결과·설정 탭 언어 목록은 **[시연 고정]** 모양만 남았고 누르면 아무 동작도 하지 않는다. 동작하는 것은 장학금 문의 카드와 검색 입력(목록 필터)뿐이다.
 - `AppStrings`는 한국어·영어 두 언어다. 학생 화면은 `kStudentLang`('en'), 담당자 화면은 'ko'로 고정이다.
 - 테스트: `flutter test` (실제 Gemini를 부르는 `live_translation_test.dart`는 키가 없으면 건너뜀)
+
+### 10. 실제 구현 vs 시연용 목업 [시연 고정]
+
+| 구분 | 내용 | 코드 |
+|---|---|---|
+| **실제 동작** | 익명 로그인 | `CloudCallService.signInAnonymously()` ← `ProfileRepository.load()` |
+| | Firestore 통화방: 요청·받기·차례·발화·재생 확인(트랜잭션), 담당자 대기 목록 실시간 | `cloud_call_service.dart`, `firebase_call_repository.dart` |
+| | 폰 음성 인식(학생 `en_US` / 담당자 `ko_KR`), 5초 침묵 자동 전송, 10초 무응답 처리 | `SpeechService`, `CallViewModel._startListening/_onText/_onNoSpeech` |
+| | Gemini 번역·통화 요약·신청 사유 정리 (`CAIN_DEMO=true`면 Demo로 교체) | `ApiTranslationRepository` → `AiTextService.ask()` |
+| | Gemini 음성(TTS) 재생 → 재생이 끝난 뒤 `acknowledge`로 차례 넘김 | `VoiceService.speak()`, `CallViewModel._drainQueue()` |
+| | 번역 결과 언어 검사 + 1회 재시도 | `ApiTranslationRepository.isTranslationValid()` |
+| | 학교 원본 양식 PDF 좌표 채우기, 미리보기, 수정 뒤 재생성, 공유 | `FormFillService`, `FormReviewScreen` |
+| **코드 안의 목업** | 신청서 칸 채우기: **AI 아님.** 말한 사람의 발화에서 키워드가 들리면 **정해진 문자열**을 넣는다 (예: 담당자 "12월"/"마감" → `12/11 17:00`, 학생 "second-year" → `2학년`) | `DemoFormRepository.updateFromMessage()` |
+| | 양식 찾기 3단계: 웹에 접속하지 않고 1.5초마다 체크만 켠다. PDF는 앱 assets 파일 | `DemoFormRepository.findForm()` (`async*`/`yield`) |
+| | 장학금 찾기: 링크가 틀려도 데모 장학금 1건 | `DemoScholarshipRepository.findByUrl()` |
+| | 프로필·역할·언어 고정 (가입 화면 없음) | `kDemoStudent`·`kDemoStaff`, `kAppRole`, `kStudentLang` |
+| | 홈의 다른 카드·검색 결과·설정 탭은 모양만 | `home_screen.dart`의 `onTap: () {}` |
+| | 담당자 대기 목록은 최근 10분 요청만 | `FirebaseCallRepository.watchIncoming()` |
+
+발표·시험에서 말할 문장: "AI는 통역·요약·신청 사유 정리 세 곳과 음성에 쓴다. 신청서 칸 채우기와 양식 찾기는 규칙 기반 Demo이고, `FormRepository`로 분리해 두어 Api 구현을 만들면 AI로 바꿀 수 있다."
+
+### 11. 강의 밖 코드 [강의 밖] 와 이유
+
+| 코드 | 왜 썼나 |
+|---|---|
+| `runTransaction` (`acceptCall`, `sendTurn`, `acknowledgeTurn`) | 두 폰이 동시에 써도 읽기·쓰기가 한 번에 처리되어 차례·순번이 꼬이지 않게 |
+| `.timeout(20초)` (HTTP·Firestore 호출) | 응답이 없을 때 무한 대기하지 않고 `TimeoutException` → 오류 문구 |
+| `requestGemini()` 재시도 (429·5xx, 1초·2초) | 일시적 서버 오류에서 사용자가 다시 누르지 않아도 되게 |
+| `isTranslationValid()` + 1회 재시도 | 번역 대신 원문·다른 언어가 상대에게 가지 않게 |
+| ``` 제거 후 `jsonDecode` | AI가 JSON을 코드 블록으로 감싸 보내는 경우 대비 (11장 15쪽의 `responseMimeType`은 쓰지 않음) |
+| audioplayers, `Completer`, PCM→WAV (`VoiceService`) | Gemini 음성은 base64 PCM이라 WAV 머리말을 붙여야 재생되고, **재생이 끝난 시점**에 차례를 넘겨야 해서 |
+| `_onStatus`에서 다시 듣기, 상태 콜백 바꿔 끼우기 | 안드로이드가 2~3초 침묵에도 듣기를 끝내서, 우리 기준(5초)까지 문장을 이어 붙이려고 |
+| `CallScreen`의 `addListener(_onVmChanged)` | ViewModel은 Navigator를 쓸 수 없어서, 화면이 상태를 듣다가 `ended`면 이동 |
+| Syncfusion PDF·뷰어, path_provider, share_plus | 학교 원본 양식에 값을 그리고, 저장·미리보기·공유 |
+| `FormLivePanel`의 `AnimatedContainer` 강조 | 통화 중 새로 채워진 칸을 2초 동안 보여 주려고 |
+
+강의 안에 있는 것으로 확인한 것(헷갈리기 쉬움): `async*`/`yield`(8장 11쪽), `Timer.periodic`(8장 5쪽), `StreamSubscription.cancel()`(8장 14쪽), `signInAnonymously()`(10장 29쪽), `doc().update({...})`(10장 30쪽), `snapshots()`(10장 32쪽), `if (speechReady) return true;`(9장 26쪽).
+
+### 12. 단답형 빠른 확인
+
+| 질문 | 답 |
+|---|---|
+| 역할을 정하는 상수 | `kAppRole = String.fromEnvironment('CAIN_ROLE', defaultValue: 'student')` |
+| 구현 교체 옵션 | `bool.fromEnvironment('CAIN_DEMO', defaultValue: false)` → `DemoTranslationRepository`·`DemoVoiceRepository` |
+| 텍스트 / 음성 모델 | `gemini-3.5-flash-lite` / `gemini-3.8-flash-tts` (`services/gemini_models.dart`) |
+| AI 호출 함수 | `AiTextService.ask(String prompt, {int maxOutputTokens = 300})`, 헤더 `x-goog-api-key` |
+| 토큰 한도 | 번역 300 / 요약 600 / 신청 사유 400 |
+| `CallState` 7개 | `connecting`, `ready`, `listening`, `translating`, `waitingOther`, `playing`, `ended` |
+| `ReviewState` 7개 | `idle`, `asking`, `listening`, `polishing`, `preview`, `saving`, `drafted` |
+| turn을 바꾸는 곳 | `CallViewModel._drainQueue()` → `CallRepository.acknowledge()` → `CloudCallService.acknowledgeTurn()` 트랜잭션 하나뿐 |
+| ready로 바꾸는 곳 | `CallViewModel._checkMyTurn()` 하나뿐 |
+| 침묵·무응답 | `_silence` 5초(자동 전송), `_noSpeech` 10초(듣기 중단) |
+| 통화 요약 5키 | `eligibility`, `documents`, `formLocation`, `submitMethod`, `deadline` |
+| 신청서 칸 출처 | `FormFieldValue.source`: `'profile'` / `'call'` / `'student'` |
+| Firestore 상태 | `calls.status`: `'calling'` → `'talking'` → `'ended'`, `form.status`: `'filling'` → `'drafted'` → `'ready'` |
+| 화면 수 / ViewModel 수 | 8개 / 6개 (요약·PDF 검토 화면은 ViewModel 없이 `setState`) |
+| 첫 화면 결정 | `_StartScreen.build()`가 `ProfileViewModel` 상태로 위젯을 고른다 (push 아님) |
+| 'home' 연쇄 pop | `if (result == 'home') Navigator.pop(context, 'home');` |
+| 담당자 부서 id | `'contact_student_support'` |

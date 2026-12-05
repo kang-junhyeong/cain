@@ -4,14 +4,14 @@
 // 누가 나를 쓰나: ScholarshipInquiryViewModel(createCall), StaffWaitingViewModel(watchIncoming·accept), CallViewModel(watchCall·watchMessages·sendMessage·markReady·acknowledge·end), CallSummaryScreen(getMessages), ApplicationViewModel·FormReviewScreen(watchCall.first), main.dart
 // 내가 쓰는 것: CallRoom, CallMessage
 // 관련 흐름: [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2]
-// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP]
+// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:10장 Firebase]
 
 import '../models/call_message.dart';
 import '../models/call_room.dart';
 
 /// 통화방 계약. 기획서 1-2: Demo 없이 FirebaseCallRepository만 쓴다.
 /// [구조] [수업:7장 Provider MVVM] abstract Repository 계약.
-/// Stream을 돌려주는 메서드는 Firestore 실시간 구독이다 [수업:8장 실시간통신].
+/// Stream을 돌려주는 메서드는 Firestore 실시간 구독이다 [수업:8장 실시간통신] [수업:10장 Firebase].
 abstract class CallRepository {
   /// 로그인한 내 uid (P1에서 익명 로그인 완료)
   String? get currentUid;
@@ -28,7 +28,7 @@ abstract class CallRepository {
   Stream<CallRoom> watchCall(String callId);
 
   /// 담당자 부서로 들어온 'calling' 요청 목록
-  /// [흐름:통역통화 1] StaffWaitingViewModel.start()가 listen한다 [수업:8장 실시간통신]
+  /// [흐름:통역통화 1] StaffWaitingViewModel.start()가 listen한다 [수업:8장 실시간통신] [수업:10장 Firebase]
   Stream<List<CallRoom>> watchIncoming(String departmentId);
 
   /// 담당자가 받는다: status 'talking', staffUid 저장

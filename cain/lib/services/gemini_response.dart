@@ -1,7 +1,23 @@
+// ===== [구조] gemini_response.dart =====
+// 역할: Gemini HTTP 응답 처리 공용 함수. 일시적 서버 오류 재시도(requestGemini), 응답 JSON에서
+//       글자(geminiText)·음성(geminiAudio)이 들어 있는 위치를 꺼낸다. 빈 응답·중간에 끊긴 응답은 FormatException.
+// 계층: Service (AiTextService·VoiceService가 함께 쓴다)
+// 누가 나를 쓰나: services/ai_text_service.dart AiTextService.ask(), services/voice_service.dart VoiceService.speak()
+// 내가 쓰는 것: package:http(http.Response), dart:convert(jsonDecode, utf8)
+// 관련 흐름: [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통화요약 3] [흐름:신청서작성 4]
+// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:11장 AI활용] — 5주차 jsonDecode로 응답에서 답 글자 위치 찾기
 // [강의 밖] 빈 응답·중단된 응답을 검사하고 일시적 서버 오류만 재시도한다.
+//
+// Gemini generateContent 응답 모양 (시험: 답 글자가 어디 있나)
+//   { "candidates": [ { "content": { "parts": [ { "text": "번역문" } ] }, "finishReason": "STOP" } ] }
+//   음성(TTS)은 parts 안에 { "inlineData": { "mimeType": "audio/L16;...", "data": "base64 PCM" } }
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+/// [비동기] [강의 밖] 요청을 보내고, 429(사용량 초과)·500·502·503·504(일시적 서버 오류)면 최대 2번 더 보낸다.
+/// 대기 시간: 1초(1 << 0) → 2초(1 << 1). 그 밖의 상태 코드(200, 400, 401, 403, 404)는 바로 돌려준다
+/// → 호출한 쪽이 statusCode != 200이면 geminiError()로 AiApiException을 만든다.
+/// wait는 테스트에서 실제로 기다리지 않게 바꿔 끼우는 용도다.
 Future<http.Response> requestGemini(
   Future<http.Response> Function() send, {
   Future<void> Function(Duration)? wait,
@@ -21,6 +37,8 @@ Future<http.Response> requestGemini(
   }
 }
 
+/// [통신] [수업:6장 비동기HTTP] 응답 본문 → jsonDecode → candidates[0].content.parts 목록
+/// finishReason이 STOP이 아니면(예: MAX_TOKENS 토큰 한도, SAFETY 차단) 답이 잘렸으므로 FormatException
 List<Map<String, dynamic>> geminiParts(http.Response response) {
   final data = jsonDecode(utf8.decode(response.bodyBytes));
   final candidates = data is Map ? data['candidates'] : null;
@@ -38,6 +56,7 @@ List<Map<String, dynamic>> geminiParts(http.Response response) {
   return parts.whereType<Map<String, dynamic>>().toList();
 }
 
+/// [AI] parts에서 text만 이어 붙인다. 생각(thought: true) 조각은 빼고, 비어 있으면 FormatException
 String geminiText(http.Response response) {
   final text = geminiParts(response)
       .where((part) => part['thought'] != true && part['text'] is String)
@@ -48,6 +67,8 @@ String geminiText(http.Response response) {
   return text;
 }
 
+/// [AI] [강의 밖] parts에서 음성(inlineData, mimeType audio/...)을 찾는다 → VoiceService가 base64Decode → WAV로 감싸 재생
+/// (11장 14쪽: inlineData에 base64로 담긴 데이터를 주고받는 모양)
 Map<String, dynamic> geminiAudio(http.Response response) {
   for (final part in geminiParts(response)) {
     final inline = part['inlineData'];

@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: ApiVoiceRepository (main.dart 기본 모드(CAIN_DEMO가 아닐 때) VoiceService() 생성)
 // 내가 쓰는 것: http, dart:convert(jsonEncode), audioplayers(AudioPlayer, BytesSource), dart:async(Completer), ai_text_service.dart(apiKey, AiApiException)
 // 관련 흐름: [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
-// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:8장 실시간통신]
+// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:8장 실시간통신] [수업:11장 AI활용]
 // [강의 밖] AI 음성 재생 서비스.
 // 이유: 수업은 STT(speech_to_text)만 다룬다. 요구사항이 AI 음성(ARS 수준)이라
 // 5장 askAi와 같은 http.post 모양으로 Gemini 음성(PCM)을 받아 WAV로 감싼 뒤 audioplayers로 재생한다.

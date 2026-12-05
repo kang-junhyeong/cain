@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: main.dart(Provider<CallRepository>.value 등록) → ScholarshipInquiryViewModel, StaffWaitingViewModel, CallViewModel, ApplicationViewModel, CallSummaryScreen, FormReviewScreen
 // 내가 쓰는 것: CloudCallService(services/cloud_call_service.dart), CallRoom.fromDoc, CallMessage.fromDoc, CallRepository
 // 관련 흐름: [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2]
-// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP]
+// 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:10장 Firebase]
 
 import '../models/call_message.dart';
 import '../models/call_room.dart';
@@ -48,7 +48,7 @@ class FirebaseCallRepository implements CallRepository {
     });
   }
 
-  /// [흐름:통역통화 3] [통신] [수업:8장 실시간통신] 문서 snapshots() Stream → where(존재) → map(CallRoom.fromDoc)
+  /// [흐름:통역통화 3] [통신] [수업:8장 실시간통신] [수업:10장 Firebase] 문서 snapshots() Stream → where(존재) → map(CallRoom.fromDoc)
   @override
   Stream<CallRoom> watchCall(String callId) {
     // 문서가 없으면(삭제 등) 건너뛴다
@@ -62,7 +62,7 @@ class FirebaseCallRepository implements CallRepository {
             fromCache: snap.metadata.isFromCache));
   }
 
-  /// [흐름:통역통화 1] [통신] [수업:8장 실시간통신] 부서로 들어온 요청 쿼리 snapshots() → List<CallRoom>
+  /// [흐름:통역통화 1] [통신] [수업:8장 실시간통신] [수업:10장 Firebase] 부서로 들어온 요청 쿼리 snapshots() → List<CallRoom>
   @override
   Stream<List<CallRoom>> watchIncoming(String departmentId) {
     return _service
@@ -135,7 +135,7 @@ class FirebaseCallRepository implements CallRepository {
     return query.docs.map((d) => CallMessage.fromDoc(d.id, d.data())).toList();
   }
 
-  /// [흐름:통역통화 3] [흐름:통역통화 7] [통신] [수업:8장 실시간통신] messages snapshots() → List<CallMessage>
+  /// [흐름:통역통화 3] [흐름:통역통화 7] [통신] [수업:8장 실시간통신] [수업:10장 Firebase] messages snapshots() → List<CallMessage>
   @override
   Stream<List<CallMessage>> watchMessages(String callId) {
     return _service

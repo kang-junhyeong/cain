@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: form_work_screen.dart FormWorkScreen(ChangeNotifierProvider create: ApplicationViewModel(...)..start(locale)), _FormWorkBodyState(watch, vm.confirm 등)
 // 내가 쓰는 것: CallRepository(watchCall), ScholarshipRepository(getAll), FormRepository(watchForm/findForm/saveStudentAnswers), TranslationRepository(polishReason), VoiceRepository(speak/stop), SpeechService, AppStrings, AiApiException
 // 관련 흐름: [흐름:신청서작성 2] [흐름:신청서작성 3] [흐름:신청서작성 4] [흐름:신청서작성 5]
-// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
+// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:9장 장치연결] [수업:10장 Firebase]
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../app_strings.dart';

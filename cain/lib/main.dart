@@ -4,7 +4,7 @@
 // 누가 나를 쓰나: Flutter 실행기(flutter run --dart-define-from-file=env.json)
 // 내가 쓰는 것: ProfileViewModel, 각 Repository(Local/Demo/Api/Firebase), AiTextService, VoiceService, CloudCallService, FormFillService, StaffWaitingScreen, HomeScreen, AppTheme, AppStrings
 // 관련 흐름: [흐름:앱시작 1] [흐름:앱시작 2] [흐름:앱시작 3] [흐름:앱시작 4] [흐름:앱시작 5]
-// 수업 개념: [수업:2장 Dart] [수업:4장 상태관리] [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]
+// 수업 개념: [수업:2장 Dart] [수업:4장 상태관리] [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:10장 Firebase]
 //
 // [시연 고정] 역할은 실행할 때 정한다 (가입·역할 선택 화면 없음)
 //   학생 폰:   flutter run --dart-define-from-file=env.json
