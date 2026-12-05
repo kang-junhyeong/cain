@@ -1,5 +1,5 @@
 // ===== [구조] api_translation_repository.dart =====
-// 역할: 생성형 AI(AiTextService)로 번역·요약·사유 정리를 하는 실제 구현. 선택 조건: main.dart에서 GEMINI_API_KEY가 비어 있지 않을 때 ApiTranslationRepository(AiTextService())로 만든다.
+// 역할: 생성형 AI(AiTextService)로 번역·요약·사유 정리를 하는 실제 구현. 선택 조건: main.dart에서 CAIN_DEMO가 아닐 때(기본) ApiTranslationRepository(AiTextService())로 만든다.
 // 계층: Repository
 // 누가 나를 쓰나: main.dart(Provider<TranslationRepository>.value 등록) → CallViewModel, CallSummaryScreen, ApplicationViewModel
 // 내가 쓰는 것: AiTextService.ask(services/ai_text_service.dart), CallSummary.fromJson, ReasonDraft.fromJson, jsonDecode
@@ -13,7 +13,7 @@ import '../models/call_summary.dart';
 import '../services/ai_text_service.dart';
 import 'translation_repository.dart';
 
-/// AiTextService로 번역하는 실제 구현 (GEMINI_API_KEY가 있을 때)
+/// AiTextService로 번역하는 실제 구현 (기본 모드, CAIN_DEMO가 아닐 때)
 /// [구조] [AI] [수업:7장 Provider MVVM] TranslationRepository의 Api 구현.
 /// 프롬프트 문자열을 만들어 AiTextService.ask()에 넘기고, 답을 문자열/모델로 바꾼다.
 class ApiTranslationRepository implements TranslationRepository {

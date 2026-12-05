@@ -1,7 +1,7 @@
 // ===== [구조] call_repository.dart =====
 // 역할: 통화방(calls/{id})과 발화(messages) 계약(abstract). main.dart는 Demo 없이 항상 FirebaseCallRepository(service: cloudCallService)를 넣는다.
 // 계층: Repository
-// 누가 나를 쓰나: ScholarshipInquiryViewModel(createCall), StaffWaitingViewModel(watchIncoming·accept), CallViewModel(watchCall·watchMessages·sendMessage·setTurn·end), CallSummaryScreen(getMessages), ApplicationViewModel·FormReviewScreen(watchCall.first), main.dart
+// 누가 나를 쓰나: ScholarshipInquiryViewModel(createCall), StaffWaitingViewModel(watchIncoming·accept), CallViewModel(watchCall·watchMessages·sendMessage·markReady·acknowledge·end), CallSummaryScreen(getMessages), ApplicationViewModel·FormReviewScreen(watchCall.first), main.dart
 // 내가 쓰는 것: CallRoom, CallMessage
 // 관련 흐름: [흐름:장학금문의 4] [흐름:통역통화 1] [흐름:통역통화 2] [흐름:통역통화 3] [흐름:통역통화 6] [흐름:통역통화 7] [흐름:통역통화 8] [흐름:통화요약 2]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP]
@@ -34,9 +34,6 @@ abstract class CallRepository {
   /// 담당자가 받는다: status 'talking', staffUid 저장
   /// [흐름:통역통화 2] StaffWaitingViewModel.accept()가 호출한다.
   Future<void> accept(String callId, String staffUid);
-
-  /// [흐름:통역통화 7] 재생을 마친 쪽이 turn을 넘긴다 (CallViewModel._drainQueue())
-  Future<void> setTurn(String callId, String role);
 
   Future<void> markReady(String callId, String role);
 

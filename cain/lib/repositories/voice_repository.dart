@@ -9,7 +9,7 @@
 /// 음성 재생 계약 (Demo / Api 구현 교체)
 /// P5에서 speak()가 끝난 시점에 turn을 넘긴다.
 /// [구조] [수업:7장 Provider MVVM] abstract Repository 계약.
-/// 구현 교체: main.dart에서 GEMINI_API_KEY가 비면 DemoVoiceRepository, 아니면 ApiVoiceRepository(VoiceService()).
+/// 구현 교체: main.dart에서 CAIN_DEMO=true면 DemoVoiceRepository, 아니면(기본) ApiVoiceRepository(VoiceService()).
 abstract class VoiceRepository {
   /// 재생이 끝나면 완료되는 Future (stop()하면 바로 완료)
   /// [흐름:통역통화 4] 안내 음성 / [흐름:통역통화 7] 번역문 재생 / [흐름:신청서작성 3] 질문 재생.

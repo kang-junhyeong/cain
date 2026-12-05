@@ -1,5 +1,5 @@
 // ===== [구조] demo_translation_repository.dart =====
-// 역할: 키 없이 시연용으로 정해진 답(시나리오 대사 번역·고정 요약·고정 신청 사유)을 돌려주는 Demo 구현. AI를 부르지 않는다. 선택 조건: main.dart에서 GEMINI_API_KEY가 비어 있을 때 const DemoTranslationRepository()로 만든다.
+// 역할: 키 없이 시연용으로 정해진 답(시나리오 대사 번역·고정 요약·고정 신청 사유)을 돌려주는 Demo 구현. AI를 부르지 않는다. 선택 조건: main.dart에서 CAIN_DEMO=true일 때 const DemoTranslationRepository()로 만든다.
 // 계층: Repository
 // 누가 나를 쓰나: main.dart(Provider<TranslationRepository>.value 등록) → CallViewModel, CallSummaryScreen, ApplicationViewModel
 // 내가 쓰는 것: CallMessage, CallSummary, ReasonDraft, TranslationRepository

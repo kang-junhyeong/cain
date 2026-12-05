@@ -41,7 +41,6 @@ class CallScreen extends StatelessWidget {
         callId: callId,
         role: role,
         locale: role == 'student' ? kStudentLang : 'ko', // [시연 고정] 오류 문구도 통화 화면 언어와 같게
-        pushToTalk: true,
       )..start(),
       child: const _CallBody(),
     );

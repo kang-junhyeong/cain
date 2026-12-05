@@ -58,9 +58,7 @@ class CloudCallService {
   }
 
   // 10장 30쪽: update()로 일부 필드만 바꾼다
-  // [통신] [비동기] [흐름:통역통화 2] [흐름:통역통화 7] [흐름:통역통화 8] FirebaseCallRepository가 부른다
-  // - 통역통화 2: StaffWaitingViewModel.accept() → FirebaseCallRepository.accept()(status 'talking', staffUid) → 다음: CallScreen(role: 'staff')
-  // - 통역통화 7: CallViewModel._drainQueue() → FirebaseCallRepository.setTurn()({'turn': role}) → 다음: _checkMyTurn()
+  // [통신] [비동기] [흐름:통역통화 8] FirebaseCallRepository가 부른다
   // - 통역통화 8: CallViewModel.end() → FirebaseCallRepository.end()(status 'ended') → 다음: 양쪽 callSnapshots → _onRoom() → _endLocal()
   Future<void> updateCall(String callId, Map<String, dynamic> data) async {
     // [통신] update(): 넘긴 필드만 바꾼다
@@ -172,18 +170,6 @@ class CloudCallService {
         .where('staffDepartmentId', isEqualTo: departmentId)
         .where('status', isEqualTo: 'calling')
         .snapshots();
-  }
-
-  // 10장 30쪽: 하위 컬렉션 messages에 add(), 자동 id를 돌려준다
-  // [통신] [비동기] [흐름:통역통화 6] 이전 단계: CallViewModel._finishTurn() → TranslationRepository.translate() → FirebaseCallRepository.sendMessage() → 다음 단계: 상대 폰 messageSnapshots → _onMessages() [흐름:통역통화 7]
-  Future<String> addMessage(String callId, Map<String, dynamic> data) async {
-    // [통신] 하위 컬렉션 calls/{callId}/messages에 발화 1개 저장 + 서버 시각 createdAt
-    final ref =
-        await _db.collection('calls').doc(callId).collection('messages').add({
-      ...data,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    return ref.id;
   }
 
   // 10장 32쪽: Future로 한 번 받기 (요약용 대화 전체)

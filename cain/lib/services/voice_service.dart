@@ -1,7 +1,7 @@
 // ===== [구조] voice_service.dart =====
 // 역할: 글자를 Gemini TTS(generateContent)로 보내 base64 PCM을 받아 WAV로 바꾸고 audioplayers로 재생한다. 재생이 끝나면 Future가 완료된다
 // 계층: Service
-// 누가 나를 쓰나: ApiVoiceRepository (main.dart에서 GEMINI_API_KEY가 있을 때 VoiceService() 생성)
+// 누가 나를 쓰나: ApiVoiceRepository (main.dart 기본 모드(CAIN_DEMO가 아닐 때) VoiceService() 생성)
 // 내가 쓰는 것: http, dart:convert(jsonEncode), audioplayers(AudioPlayer, BytesSource), dart:async(Completer), ai_text_service.dart(apiKey, AiApiException)
 // 관련 흐름: [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
 // 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:8장 실시간통신]
@@ -34,7 +34,7 @@ class VoiceService {
   /// 음성을 받는 중에 stop()되면 재생하지 않고 바로 완료된다(세대 번호 비교).
   /// [AI] [비동기] [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
   /// - 통역통화 4: CallViewModel._playIntro() → ApiVoiceRepository.speak() → speak()(안내 음성) → 다음: waitingOther → _checkMyTurn()
-  /// - 통역통화 7: CallViewModel._drainQueue() → _speak()(번역문) → ApiVoiceRepository.speak() → speak() → 다음: CallRepository.setTurn()
+  /// - 통역통화 7: CallViewModel._drainQueue() → ApiVoiceRepository.speak()(번역문) → speak() → 다음: CallRepository.acknowledge()(재생 확인 + 차례 넘김)
   /// - 신청서작성 3: ApplicationViewModel._ask()(신청 사유 질문) → speak() → 다음: _startListening()
   Future<void> speak(String text, {required String lang}) async {
     // 번역은 TranslationRepository에서 먼저 완료한다. 여기서는 번역문을 읽기만 한다.

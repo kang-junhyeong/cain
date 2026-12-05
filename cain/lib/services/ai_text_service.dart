@@ -1,7 +1,7 @@
 // ===== [구조] ai_text_service.dart =====
 // 역할: Gemini API(generateContent)에 프롬프트를 보내 글자 답을 받는 HTTP 서비스 (번역·요약·신청 사유 정리 공용)
 // 계층: Service
-// 누가 나를 쓰나: ApiTranslationRepository (main.dart에서 GEMINI_API_KEY가 있을 때 AiTextService() 생성), VoiceService(apiKey·AiApiException 재사용), CallViewModel·ApplicationViewModel._aiError(AiApiException 상태 코드 분기)
+// 누가 나를 쓰나: ApiTranslationRepository (main.dart 기본 모드(CAIN_DEMO가 아닐 때) AiTextService() 생성), VoiceService(apiKey·AiApiException 재사용), CallViewModel·ApplicationViewModel._aiError(AiApiException 상태 코드 분기)
 // 내가 쓰는 것: http, dart:convert(jsonEncode/jsonDecode), String.fromEnvironment('GEMINI_API_KEY')
 // 관련 흐름: [흐름:통역통화 6] [흐름:통화요약 3] [흐름:신청서작성 4]
 // 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:2장 Dart]

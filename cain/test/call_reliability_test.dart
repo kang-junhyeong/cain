@@ -167,8 +167,7 @@ class Rig {
       callId: 'call',
       role: role,
       locale: role == 'student' ? 'en' : 'ko',
-      speech: speech,
-      pushToTalk: true);
+      speech: speech);
   Future<void> start(WidgetTester tester) async {
     student.start();
     staff.start();

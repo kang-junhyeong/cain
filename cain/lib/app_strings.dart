@@ -415,7 +415,7 @@ class AppStrings {
       );
 
   // ===== 구역: 장학금 통역 통화 문구 묶음 (기획서 추가 범위, 이 아래 파일 끝까지) =====
-  // [흐름:통역통화 5] [흐름:통역통화 6] 듣기·번역 상태 문구, pleaseSayAgain은 10초 무응답 안내(_onNoSpeech)
+  // [흐름:통역통화 5] [흐름:통역통화 6] 듣기·번역 상태 문구
   // 장학금 통역 통화: 듣기·침묵 감지·번역 (P2, 통화 화면에서 사용)
   String get listeningNow =>
       _t(ko: '듣는 중', en: 'Listening', zh: '正在聆听', bn: 'শুনছি');
@@ -423,15 +423,6 @@ class AppStrings {
       _t(ko: '번역 중', en: 'Translating', zh: '正在翻译', bn: 'অনুবাদ হচ্ছে');
   String get recognizedText =>
       _t(ko: '인식 중인 문장', en: 'Recognizing', zh: '正在识别', bn: 'শনাক্ত হচ্ছে');
-  String get originalText =>
-      _t(ko: '원문', en: 'Original', zh: '原文', bn: 'মূল লেখা');
-  String get translatedText =>
-      _t(ko: '번역', en: 'Translation', zh: '译文', bn: 'অনুবাদ');
-  String get pleaseSayAgain => _t(
-      ko: '다시 말해 주세요',
-      en: 'Please say it again',
-      zh: '请再说一遍',
-      bn: 'অনুগ্রহ করে আবার বলুন');
   String get translateFailed => _t(
         ko: '번역에 실패했어요. 다시 말해 주세요.',
         en: 'Translation failed. Please say it again.',
@@ -440,8 +431,6 @@ class AppStrings {
       );
   // [AI] [흐름:통역통화 7] AI 음성 재생 상태·실패 문구
   // P3: AI 음성 재생
-  String get playingNow =>
-      _t(ko: '재생 중', en: 'Playing', zh: '正在播放', bn: 'চলছে');
   String get voiceFailed => _t(
         ko: '음성 재생에 실패했어요. 자막을 확인해 주세요.',
         en: 'Could not play the voice. Please check the subtitles.',
@@ -701,8 +690,6 @@ class AppStrings {
   // 통화 화면 (P4: 연결·시간·종료)
   String get callConnecting =>
       _t(ko: '연결 중', en: 'Connecting', zh: '正在连接', bn: 'সংযোগ হচ্ছে');
-  String get callTalking =>
-      _t(ko: '통화 중', en: 'In call', zh: '通话中', bn: 'কলে আছেন');
   String get callEnded => _t(
       ko: '통화가 종료되었어요',
       en: 'The call has ended',

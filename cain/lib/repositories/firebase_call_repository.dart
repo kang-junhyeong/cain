@@ -90,12 +90,6 @@ class FirebaseCallRepository implements CallRepository {
           .acknowledgeTurn(callId, messageId, role)
           .timeout(const Duration(seconds: 20));
 
-  /// [흐름:통역통화 7] [통신] update: turn = role
-  @override
-  Future<void> setTurn(String callId, String role) async {
-    await _service.updateCall(callId, {'turn': role});
-  }
-
   /// [흐름:통역통화 8] [통신] update: status 'ended' → 양쪽 폰의 watchCall이 종료를 받는다
   @override
   Future<void> end(String callId) async {

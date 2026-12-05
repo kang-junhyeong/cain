@@ -1,5 +1,5 @@
 // ===== [구조] demo_voice_repository.dart =====
-// 역할: 키 없이 시연용: 소리 없이 글자 수만큼 기다렸다가 '재생 완료'로 끝나는 Demo 구현. 선택 조건: main.dart에서 GEMINI_API_KEY가 비어 있을 때 DemoVoiceRepository()로 만든다.
+// 역할: 키 없이 시연용: 소리 없이 글자 수만큼 기다렸다가 '재생 완료'로 끝나는 Demo 구현. 선택 조건: main.dart에서 CAIN_DEMO=true일 때 DemoVoiceRepository()로 만든다.
 // 계층: Repository
 // 누가 나를 쓰나: main.dart(Provider<VoiceRepository>.value 등록) → CallViewModel, ApplicationViewModel
 // 내가 쓰는 것: dart:async(Timer, Completer), VoiceRepository

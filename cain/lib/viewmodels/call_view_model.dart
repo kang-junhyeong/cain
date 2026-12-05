@@ -32,7 +32,6 @@ class CallViewModel extends ChangeNotifier {
   final String _locale;
 
   final SpeechService _speech;
-  final bool pushToTalk;
 
   CallViewModel({
     required CallRepository callRepo,
@@ -43,7 +42,6 @@ class CallViewModel extends ChangeNotifier {
     required this.role,
     required String locale,
     SpeechService? speech,
-    this.pushToTalk = false,
   })  : _callRepo = callRepo,
         _translation = translation,
         _voice = voice,
@@ -109,7 +107,6 @@ class CallViewModel extends ChangeNotifier {
   bool get online => _room != null && !_room!.fromCache;
   bool get bothReady => _room?.bothReady == true;
   bool get canRetry => _retryAction != null && !_retrying && !_isEnding;
-  bool get myTurn => _room?.turn == role;
   String textFor(CallMessage message) => message.textFor(role);
 
   Future<void> retry() async {
@@ -272,12 +269,9 @@ class CallViewModel extends ChangeNotifier {
       return;
     }
     if (_state != CallState.waitingOther) return;
-    if (pushToTalk) {
-      _state = CallState.ready;
-      notifyListeners();
-    } else {
-      _startListening();
-    }
+    // 내 차례: 버튼 활성화만 한다. 마이크는 [말하기 시작](startSpeaking)을 눌러야 켜진다
+    _state = CallState.ready;
+    notifyListeners();
   }
 
   Future<void> _playIntro() async {
@@ -516,24 +510,10 @@ class CallViewModel extends ChangeNotifier {
     return fallback;
   }
 
-  Future<void> _onNoSpeech() async {
+  // 10초 동안 아무 말이 없으면 듣기를 멈추고 [다시 시도]로 다시 듣게 한다
+  void _onNoSpeech() {
     if (_state != CallState.listening || _currentText.isNotEmpty) return;
-    if (pushToTalk) {
-      _onSpeechError();
-      return;
-    }
-    _state = CallState.playing; // 안내 음성 재생 중에는 듣지 않음 (_onStatus가 다시 듣지 않음)
-    _error = _strings.pleaseSayAgain; // 시나리오 04: 화면에는 앱 언어로 표시
-    notifyListeners();
-    await _speech.stop();
-    if (_disposed || _state != CallState.playing) return;
-    try {
-      await _voice.speak(AppStrings(_myLang).pleaseSayAgain, lang: _myLang);
-    } catch (_) {}
-    if (_disposed || _state != CallState.playing) return; // 재생 중 종료·음소거
-    _state = CallState.waitingOther;
-    notifyListeners();
-    _checkMyTurn(); // 재생이 끝난 뒤 다시 듣기 (음소거면 대기)
+    _onSpeechError();
   }
 
   void _resetTimer(Duration duration, void Function() onTimeout) {

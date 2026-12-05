@@ -1,5 +1,5 @@
 // ===== [구조] api_voice_repository.dart =====
-// 역할: VoiceService로 AI 음성을 재생하는 실제 구현. 선택 조건: main.dart에서 GEMINI_API_KEY가 비어 있지 않을 때 ApiVoiceRepository(VoiceService())로 만든다.
+// 역할: VoiceService로 AI 음성을 재생하는 실제 구현. 선택 조건: main.dart에서 CAIN_DEMO가 아닐 때(기본) ApiVoiceRepository(VoiceService())로 만든다.
 // 계층: Repository
 // 누가 나를 쓰나: main.dart(Provider<VoiceRepository>.value 등록) → CallViewModel, ApplicationViewModel
 // 내가 쓰는 것: VoiceService(services/voice_service.dart), VoiceRepository
@@ -9,7 +9,7 @@
 import '../services/voice_service.dart';
 import 'voice_repository.dart';
 
-/// VoiceService로 AI 음성을 재생하는 실제 구현 (GEMINI_API_KEY가 있을 때) [강의 밖]
+/// VoiceService로 AI 음성을 재생하는 실제 구현 (기본 모드, CAIN_DEMO가 아닐 때) [강의 밖]
 /// [구조] [AI] [수업:7장 Provider MVVM] VoiceRepository의 Api 구현. 실제 음성 요청·재생은 VoiceService가 한다.
 class ApiVoiceRepository implements VoiceRepository {
   final VoiceService _service;

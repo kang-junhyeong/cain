@@ -26,7 +26,7 @@ class TestCalls extends Fake implements CallRepository {
   Stream<List<CallMessage>> watchMessages(String callId) => messages.stream;
   @override
   Future<void> end(String callId) async {}
-  @override
+  // 재생 확인(acknowledge)이 차례를 넘긴다. 시험용 저장소는 changeTurn으로 흉내 낸다
   Future<void> setTurn(String callId, String role) async {}
   @override
   Future<void> markReady(String callId, String role) async {}
@@ -159,9 +159,7 @@ class LinkedCalls extends TestCalls {
   }
 
   @override
-  Future<void> setTurn(String callId, String role) async {
-    changeTurn(role);
-  }
+  Future<void> setTurn(String callId, String role) async => changeTurn(role);
 }
 
 class ConversationTranslation extends Fake implements TranslationRepository {
@@ -209,12 +207,17 @@ void main() {
       calls.messages.add([]);
       calls.changeTurn('student');
       await tester.pump();
+      expect(student.state, CallState.ready);
+      await student.startSpeaking();
+      await tester.pump();
       studentSpeech.result!(entry.value[0], true);
       await tester.pump(const Duration(seconds: 5));
       await tester.pump();
       expect(staff.messages.single.original, entry.value[0]);
       expect(staffVoice.spoken.last, 'ko:마감일은 언제인가요?');
-      expect(staff.state, CallState.listening);
+      expect(staff.state, CallState.ready);
+      await staff.startSpeaking();
+      await tester.pump();
       staffSpeech.result!('마감일은 금요일입니다.', true);
       await tester.pump(const Duration(seconds: 5));
       await tester.pump();
@@ -274,6 +277,9 @@ void main() {
             studentReady: true,
             staffReady: true,
             turn: role));
+        await tester.pump();
+        expect(vm.state, CallState.ready);
+        await vm.startSpeaking();
         await tester.pump();
         expect(vm.state, CallState.listening);
         final ownLang = role == 'student' ? lang : 'ko';
