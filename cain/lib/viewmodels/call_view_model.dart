@@ -379,7 +379,7 @@ class CallViewModel extends ChangeNotifier {
 
   void _onText(String words, bool isFinal) {
     if (_disposed || _state != CallState.listening) {
-      return; // 늦게 도착한 결과 무시 (9장 38쪽)
+      return; // 늦게 도착한 결과 무시 (9장 32쪽: 늦은 콜백 보호. 강의는 sessionId, 여기는 상태로 확인)
     }
     if (words.trim().isEmpty) return;
     final next = '$_confirmedText $words'.trim();

@@ -125,7 +125,7 @@ class AiTextService {
             },
           }),
         )
-        // [비동기] 20초 안에 응답이 없으면 TimeoutException → ViewModel catch에서 aiTimeout 문구
+        // [강의 밖] [비동기] .timeout: 20초 안에 응답이 없으면 TimeoutException → ViewModel catch에서 aiTimeout 문구
         .timeout(const Duration(seconds: 20)));
     // [통신] [수업:6장 비동기HTTP] 상태 코드 확인: 200이 아니면 geminiError()로 AiApiException (429 = 사용량 초과 등)
     if (response.statusCode != 200) throw geminiError(response); // 6장

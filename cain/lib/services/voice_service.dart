@@ -73,7 +73,7 @@ class VoiceService {
             },
           }),
         )
-        // [비동기] 20초 안에 응답이 없으면 TimeoutException
+        // [강의 밖] [비동기] .timeout: 20초 안에 응답이 없으면 TimeoutException
         .timeout(const Duration(seconds: 20)));
     // [통신] [수업:6장 비동기HTTP] 상태 코드 확인: 200이 아니면 geminiError()로 AiApiException (ViewModel._aiError()가 문구로 바꿈)
     if (response.statusCode != 200) throw geminiError(response); // 6장

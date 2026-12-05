@@ -85,6 +85,7 @@ class FirebaseCallRepository implements CallRepository {
   /// [흐름:통역통화 2] [통신] update: status 'talking', staffUid
   @override
   Future<void> accept(String callId, String staffUid) async {
+    // [강의 밖] .timeout: 20초 안에 끝나지 않으면 TimeoutException (이 파일의 다른 .timeout도 같다)
     await _service
         .acceptCall(callId, staffUid)
         .timeout(const Duration(seconds: 20));

@@ -198,7 +198,7 @@ class DemoFormRepository implements FormRepository {
     return path;
   }
 
-  /// [강의 밖] async* + yield: Future.delayed로 한 단계씩 진행 상황을 흘려보낸다
+  /// 8장 11쪽 countStream()과 같은 모양: async* + Future.delayed + yield로 한 단계씩 진행 상황을 흘려보낸다
   /// [흐름:신청서작성 2] [비동기] [수업:8장 실시간통신] Stream을 돌려주는 함수: 1.5초마다 FormStep(index 0~2)을 하나씩 yield
   /// → ApplicationViewModel.start()가 listen으로 단계 표시. AI가 공지에서 양식을 찾는 과정을 흉내 낸 Demo (noticeUrl은 쓰지 않음)
   @override

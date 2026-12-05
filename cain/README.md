@@ -106,11 +106,13 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 | `[수업:3장 레이아웃]` | 위젯 트리 | `screens/*.dart`, `widgets/*.dart`의 `build()` | `Scaffold`, `Column`, `ListView`, `Card` |
 | `[수업:4장 상태관리]` | StatefulWidget과 화면 간 값 왕복 | `screens/*.dart` | `initState`, `dispose`, `setState`, `Navigator.push<T>` + `pop<T>` |
 | `[수업:5장 생성형AI]` | AI API 호출과 로딩·에러 화면 | `services/ai_text_service.dart`, `repositories/api_translation_repository.dart` | `AiTextService.ask`, 프롬프트 문자열, `_aiError` |
-| `[수업:6장 비동기HTTP]` | HTTP와 JSON 파싱 | `services/*.dart`, `repositories/local_service_repository.dart` | `http.post`, `.timeout`, `statusCode != 200`, `jsonDecode` |
+| `[수업:6장 비동기HTTP]` | HTTP와 JSON 파싱 | `services/*.dart`, `repositories/local_service_repository.dart` | `http.post`, `statusCode != 200`, `jsonDecode` (`.timeout`은 [강의 밖]) |
 | `[수업:7장 Provider MVVM]` | MVVM 계층, Provider 등록, 구현 교체 | `main.dart`, `viewmodels/*.dart`, `repositories/*.dart` | `MultiProvider`, `Provider<T>.value`, `ChangeNotifierProvider`, abstract `XxxRepository` |
 | `[수업:8장 실시간통신]` | Firestore 스트림, 음성 인식, 타이머 | `services/cloud_call_service.dart`, `services/speech_service.dart`, `viewmodels/call_view_model.dart` | `snapshots()`, `listen`, `StreamSubscription`, `runTransaction`, `SpeechService.start`, `Timer.periodic` |
 
 > 참고: 코드의 기존 주석에는 강의 자료 장 번호가 "9장"(음성 인식·장치), "10장"(Firebase), "4주차"처럼 적힌 곳이 있다. 수업 태그는 위 7개 이름만 쓴다. 예: Firestore snapshots와 음성 인식은 `[수업:8장 실시간통신]`으로 검색한다.
+>
+> 실제 강의 PDF 번호: 4주차 Navigator·Form, 5주차 HTTP·생성형 AI, 7장 Provider·MVVM, 8장 Stream·WebSocket(`Timer.periodic`, `async*`/`yield`는 8장 5·11쪽), 9장 장치·음성 인식, 10장 Firebase, 11장 생성형 AI 활용. 위 태그 이름은 검색용이라 실제 번호와 다를 수 있다. `.timeout`, `runTransaction`은 강의 밖이다.
 
 ### 2. 앱 개요
 
