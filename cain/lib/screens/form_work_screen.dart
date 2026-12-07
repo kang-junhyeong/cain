@@ -13,6 +13,7 @@ import '../app_theme.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
+import '../repositories/stt_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/application_view_model.dart';
@@ -41,6 +42,8 @@ class FormWorkScreen extends StatelessWidget {
         translation: context.read<TranslationRepository>(),
         voice: context.read<VoiceRepository>(),
         callId: callId,
+        // [시연 고정] CAIN_SCRIPT=auto: 신청 사유도 마이크 대신 대본 받아쓰기
+        scriptStt: kScriptAuto ? context.read<SttRepository>() : null,
       )..start(kStudentLang),
       child: const _FormWorkBody(),
     );

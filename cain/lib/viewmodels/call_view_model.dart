@@ -78,6 +78,11 @@ class CallViewModel extends ChangeNotifier {
   // [흐름:요구사항분석 1] CAIN_FORM=api(kAiForm)면 true: 키워드 규칙 대신 AI 대화 분석, 양쪽 폰이 신청서·분석을 구독
   final bool _aiForm;
 
+  // [시연 고정] [흐름:시연대본 5] CAIN_SCRIPT=auto: 버튼 문구가 [다음 대사]. autoAdvance가 있으면 내 차례가 온 뒤 그 시간이 지나면 저절로 진행
+  final bool scriptAuto;
+  final Duration? autoAdvance;
+  Timer? _autoTimer;
+
   CallViewModel({
     required CallRepository callRepo,
     required TranslationRepository translation,
@@ -89,6 +94,8 @@ class CallViewModel extends ChangeNotifier {
     SpeechService? speech,
     SttRepository? stt,
     bool aiForm = false,
+    this.scriptAuto = false,
+    this.autoAdvance,
   })  : _callRepo = callRepo,
         _stt = stt,
         _aiForm = aiForm,
@@ -434,6 +441,14 @@ class CallViewModel extends ChangeNotifier {
     // 내 차례: 버튼 활성화만 한다. 마이크는 [말하기 시작](startSpeaking)을 눌러야 켜진다
     _state = CallState.ready;
     notifyListeners();
+    // [시연 고정] CAIN_SCRIPT=auto + 간격: 버튼을 누르지 않아도 정해진 시간 뒤 다음 대사 (그 사이 버튼을 누르면 바로)
+    final delay = autoAdvance;
+    if (delay != null) {
+      _autoTimer?.cancel();
+      _autoTimer = Timer(delay, () {
+        if (!_disposed && _state == CallState.ready) startSpeaking();
+      });
+    }
   }
 
   /// [흐름:통역통화 4] [AI] [비동기] 안내 음성 → 마이크 준비 → markReady(내 폰 준비 완료 저장)
@@ -737,6 +752,11 @@ class CallViewModel extends ChangeNotifier {
         _error = _strings.speechUnavailable;
         _endLiveTurn();
       case SttEventType.notice:
+        // [시연 고정] [흐름:시연대본 5] CAIN_SCRIPT=auto: 이 폰의 대사를 다 썼다 → 통화 종료 (체크리스트 16번 [종료]와 같은 동작)
+        if (e.text == 'scriptEnd') {
+          end();
+          return;
+        }
         // [흐름:통역통화 5] Live 실패 → 폰 음성 인식 자동 전환 / 재연결 중: 화면 한 줄 (차례는 그대로 이어진다)
         _sttNotice = e.text == 'switched' ? _strings.sttSwitchedToDevice : _strings.sttReconnecting;
         notifyListeners();
@@ -1009,6 +1029,7 @@ class CallViewModel extends ChangeNotifier {
     _listenRestart?.cancel();
     _state = CallState.ended; // 상태를 먼저 바꾸고 stop
     _timer?.cancel();
+    _autoTimer?.cancel();
     _clock?.cancel();
     _queue.clear();
     _currentText = '';
@@ -1048,6 +1069,7 @@ class CallViewModel extends ChangeNotifier {
     final wasEnded = _state == CallState.ended;
     _disposed = true;
     _timer?.cancel();
+    _autoTimer?.cancel();
     _clock?.cancel();
     _callSub?.cancel();
     _msgSub?.cancel();

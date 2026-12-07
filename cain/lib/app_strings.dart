@@ -494,7 +494,6 @@ class AppStrings {
   String get formSourceRule => _t(ko: '통화(규칙)', en: 'Call (rules)');
   // [시연 고정] CAIN_SCRIPT=auto: [말하기 시작] 대신 [다음 대사]
   String get nextScriptLine => _t(ko: '다음 대사', en: 'Next line');
-  String get scriptModeBadge => _t(ko: '시나리오 모드', en: 'Scenario mode');
 
   String _t({required String ko, required String en}) =>
       locale == 'ko' ? ko : en;

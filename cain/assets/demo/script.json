@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "note": "[시연 고정] 기획/시연_체크리스트.md 장면 01~07 대사. CAIN_SCRIPT=true|auto일 때만 읽는다. audio는 tool/make_script_audio.dart가 만든다.",
+  "matchThreshold": 0.6,
+  "card": {
+    "id": "scholarship_intl_academic_2026",
+    "title": "2026 외국인 유학생 학업장려장학금 (시연용)",
+    "titleEn": "2026 International Student Academic Encouragement Scholarship (Demo)",
+    "summary": "외국인 유학생 재학생 대상 교내 장학금. 신청서와 증빙 서류를 제출하면 서류 심사 후 선발한다.",
+    "documents": ["신청서", "재학증명서", "성적증명서"],
+    "applyStart": "2026-12-01T09:00+09:00",
+    "deadline": "2026-12-11T17:00+09:00",
+    "url": "https://www.koreatech.ac.kr",
+    "contactId": "contact_student_support",
+    "templateId": "koreatech_campus_scholarship"
+  },
+  "prompts": [
+    {
+      "id": "intro_en",
+      "lang": "en",
+      "text": "You are connected through CAIN interpretation. Your words will be translated into Korean, and replies into English. On your turn, tap Start speaking. When finished, tap Send.",
+      "audio": "demo/audio/intro_en.wav"
+    },
+    {
+      "id": "intro_ko",
+      "lang": "ko",
+      "text": "CAIN 통역 통화입니다. 학생의 말은 한국어로, 담당자님의 말씀은 학생이 선택한 언어로 번역됩니다. 내 차례에 말하기 시작을 누르고 말씀하신 뒤 완료·전송을 눌러 주세요.",
+      "audio": "demo/audio/intro_ko.wav"
+    },
+    {
+      "id": "reason_question",
+      "lang": "en",
+      "text": "Please tell us why you are applying for this scholarship.",
+      "audio": "demo/audio/reason_question.wav"
+    }
+  ],
+  "lines": [
+    {
+      "id": "s02_student_grade",
+      "scene": "02",
+      "speaker": "student",
+      "original": "I'm a second-year international undergraduate student. Can I apply for this scholarship?",
+      "translated": "저는 2학년 외국인 학부생입니다. 이 장학금을 신청할 수 있나요?",
+      "audio": "demo/audio/s02_student_grade.wav",
+      "fields": {"grade": "2학년"},
+      "cardConfidence": 0.82,
+      "followUpQuestion": null
+    },
+    {
+      "id": "s03_staff_eligibility",
+      "scene": "03",
+      "speaker": "staff",
+      "original": "해당 재학 구분은 신청 대상에 포함되지만, 최종 선발은 서류 심사 후 결정됩니다.",
+      "translated": "Your enrollment status is eligible to apply, but final selection is made after document review.",
+      "audio": "demo/audio/s03_staff_eligibility.wav",
+      "fields": {"eligibility": "신청 대상 (최종 선발은 서류 심사 후 결정)"},
+      "cardConfidence": 0.88,
+      "followUpQuestion": "필요 서류를 안내해 주세요."
+    },
+    {
+      "id": "s03_student_documents",
+      "scene": "03",
+      "speaker": "student",
+      "original": "What documents do I need, and where can I get the application form?",
+      "translated": "어떤 서류가 필요하고, 신청서는 어디에서 받을 수 있나요?",
+      "audio": "demo/audio/s03_student_documents.wav",
+      "fields": {},
+      "cardConfidence": 0.88,
+      "followUpQuestion": "필요 서류를 안내해 주세요."
+    },
+    {
+      "id": "s04_staff_documents",
+      "scene": "04",
+      "speaker": "staff",
+      "original": "신청서와 재학증명서, 성적증명서가 필요합니다. 신청서는 공지 첨부파일에서 받을 수 있습니다.",
+      "translated": "You need the application form, a certificate of enrollment, and a transcript. You can download the application form from the notice attachment.",
+      "audio": "demo/audio/s04_staff_documents.wav",
+      "fields": {"documents": "신청서, 재학증명서, 성적증명서"},
+      "cardConfidence": 0.93,
+      "followUpQuestion": "마감과 제출 방법을 안내해 주세요."
+    },
+    {
+      "id": "s04_student_english",
+      "scene": "04",
+      "speaker": "student",
+      "original": "Can I submit my certificate of enrollment in English?",
+      "translated": "재학증명서를 영문으로 제출해도 되나요?",
+      "audio": "demo/audio/s04_student_english.wav",
+      "fields": {},
+      "cardConfidence": 0.93,
+      "followUpQuestion": "마감과 제출 방법을 안내해 주세요."
+    },
+    {
+      "id": "s04_staff_english",
+      "scene": "04",
+      "speaker": "staff",
+      "original": "영문 재학증명서도 가능합니다.",
+      "translated": "An English certificate of enrollment is also accepted.",
+      "audio": "demo/audio/s04_staff_english.wav",
+      "fields": {"documents": "신청서, 재학증명서, 성적증명서 (영문 가능)"},
+      "cardConfidence": 0.93,
+      "followUpQuestion": "마감과 제출 방법을 안내해 주세요."
+    },
+    {
+      "id": "s04_student_deadline",
+      "scene": "04",
+      "speaker": "student",
+      "original": "When is the deadline, and where do I submit it?",
+      "translated": "마감은 언제이고, 어디에 제출하나요?",
+      "audio": "demo/audio/s04_student_deadline.wav",
+      "fields": {},
+      "cardConfidence": 0.93,
+      "followUpQuestion": "마감과 제출 방법을 안내해 주세요."
+    },
+    {
+      "id": "s04_staff_deadline",
+      "scene": "04",
+      "speaker": "staff",
+      "original": "12월 11일 오후 5시까지 공지에 적힌 이메일로 제출하시면 됩니다.",
+      "translated": "Please submit it by email to the address in the notice by 5 p.m. on December 11.",
+      "audio": "demo/audio/s04_staff_deadline.wav",
+      "fields": {"deadline": "12/11 17:00", "submitMethod": "공지에 적힌 이메일"},
+      "cardConfidence": 0.96,
+      "followUpQuestion": null
+    },
+    {
+      "id": "s04_student_thanks",
+      "scene": "04",
+      "speaker": "student",
+      "original": "Thank you.",
+      "translated": "감사합니다.",
+      "audio": "demo/audio/s04_student_thanks.wav",
+      "fields": {},
+      "cardConfidence": 0.96,
+      "followUpQuestion": null
+    }
+  ],
+  "summary": {
+    "en": {
+      "eligibility": "Eligible to apply (final selection after document review)",
+      "documents": "Application form, certificate of enrollment, transcript (English certificate accepted)",
+      "formLocation": "Attachment in the scholarship notice",
+      "submitMethod": "By email to the address in the notice",
+      "deadline": "December 11, 5:00 p.m."
+    },
+    "ko": {
+      "eligibility": "신청 대상 (최종 선발은 서류 심사 후 결정)",
+      "documents": "신청서, 재학증명서, 성적증명서 (영문 가능)",
+      "formLocation": "공지 첨부파일",
+      "submitMethod": "공지에 적힌 이메일",
+      "deadline": "12월 11일 오후 5시"
+    }
+  },
+  "reason": {
+    "id": "s06_student_reason",
+    "scene": "06",
+    "speaker": "student",
+    "original": "I would like to receive this scholarship to reduce my living expenses and focus on my studies.",
+    "korean": "생활비 부담을 줄이고 학업에 더 집중하기 위해 이 장학금을 신청합니다.",
+    "backTranslation": "I am applying for this scholarship to reduce my living expenses and focus more on my studies."
+  }
+}

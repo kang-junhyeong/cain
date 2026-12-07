@@ -35,6 +35,12 @@ import 'repositories/form_repository.dart';
 import 'repositories/demo_voice_repository.dart';
 import 'repositories/device_stt_repository.dart';
 import 'repositories/fallback_stt_repository.dart';
+import 'repositories/script_analysis_repository.dart';
+import 'repositories/script_repository.dart';
+import 'repositories/script_stt_repository.dart';
+import 'repositories/script_translation_repository.dart';
+import 'repositories/script_voice_repository.dart';
+import 'services/asset_audio_service.dart';
 import 'services/speech_service.dart';
 import 'repositories/glossary_repository.dart';
 import 'repositories/notice_repository.dart';
@@ -91,9 +97,13 @@ Future<void> main() async {
       ? FirestoreNoticeRepository(NoticeService())
       : DemoNoticeRepository();
   final GlossaryRepository glossaryRepository = LocalGlossaryRepository();
-  final ConversationAnalysisRepository analysisRepository = demoMode
-      ? const DemoAnalysisRepository()
-      : ApiAnalysisRepository(AiTextService());
+  // [시연 고정] [흐름:시연대본 1] CAIN_SCRIPT=true|auto: 시연 대본(assets/demo/script.json). 같은 계약의 Script 구현으로 바꿔 끼운다
+  final ScriptRepository scriptRepository = LocalScriptRepository();
+  final ConversationAnalysisRepository analysisRepository = kScriptOn
+      ? ScriptAnalysisRepository(script: scriptRepository) // 대본 순서대로 칸 값·카드 (AI 아님)
+      : demoMode
+          ? const DemoAnalysisRepository()
+          : ApiAnalysisRepository(AiTextService());
   final FormRepository formRepository = kAiForm
       ? ApiFormRepository(
           service: cloudCallService,
@@ -106,16 +116,28 @@ Future<void> main() async {
   // [흐름:통역통화 5] 받아쓰기: CAIN_STT=live(기본) → Gemini Live 연속 스트림(LiveSttRepository)
   //   Live 첫 연결이 실패하면 FallbackSttRepository가 바로 폰 음성 인식(DeviceSttRepository)으로 바꾼다 (화면 한 줄 표시)
   //   CAIN_STT=device → CallScreen이 이 Repository를 넘기지 않아 CallViewModel이 기존 SpeechService를 그대로 쓴다
-  final SttRepository sttRepository = FallbackSttRepository(
-    primary: LiveSttRepository(service: LiveSttService(), glossary: glossaryRepository),
-    fallback: DeviceSttRepository(SpeechService()),
-  );
-  final TranslationRepository translationRepository = demoMode
+  //   CAIN_SCRIPT=auto → 마이크 없이 대본 대사를 자막처럼 흘려보내는 ScriptSttRepository
+  final SttRepository sttRepository = kScriptAuto
+      ? ScriptSttRepository(script: scriptRepository)
+      : FallbackSttRepository(
+          primary: LiveSttRepository(service: LiveSttService(), glossary: glossaryRepository),
+          fallback: DeviceSttRepository(SpeechService()),
+        );
+  // 실제 구현 (CAIN_SCRIPT=true에서는 대본에 없는 말을 이 구현이 처리한다)
+  // auto는 네트워크 없이 돌도록 Demo를 대체 경로로 쓴다
+  final TranslationRepository realTranslation = demoMode || kScriptAuto
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());
-  final VoiceRepository voiceRepository = demoMode
+  final VoiceRepository realVoice = demoMode || kScriptAuto
       ? DemoVoiceRepository() // 소리 없이 글자 수만큼 대기 후 '재생 완료'
       : ApiVoiceRepository(VoiceService()); // [강의 밖] AI 음성 + audioplayers
+  // [시연 고정] [흐름:시연대본 2] [흐름:시연대본 3] 대본 문장이면 대본 번역문·음성 파일, 아니면 위 실제 구현
+  final TranslationRepository translationRepository = kScriptOn
+      ? ScriptTranslationRepository(script: scriptRepository, fallback: realTranslation)
+      : realTranslation;
+  final VoiceRepository voiceRepository = kScriptOn
+      ? ScriptVoiceRepository(script: scriptRepository, files: AssetAudioService(), fallback: realVoice)
+      : realVoice;
 
   // [흐름:앱시작 2] [상태관리] runApp(MultiProvider): 앱 전체에서 쓸 객체를 위젯 트리 맨 위에 등록한다.
   // - 이전 단계: main()의 Repository 선택 [흐름:앱시작 1] → 다음 단계: _StartScreen.build() [흐름:앱시작 3]

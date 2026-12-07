@@ -47,6 +47,9 @@ flutter:
     # 요구사항 분석: 시연용 공지 3건(CAIN_NOTICE=demo), 용어 사전(받아쓰기 customVocabulary·분석 입력)
     - assets/data/notices_demo.json
     - assets/data/glossary.json
+    # [시연 고정] CAIN_SCRIPT=true|auto 시연 대본과 미리 만든 번역 음성 (tool/make_script_audio.dart가 생성)
+    - assets/demo/
+    - assets/demo/audio/
     # 장면 07 원본 양식(시연용)과 칸 대응표, 한글 폰트(Noto Sans KR, SIL OFL 1.1)
     - assets/forms/
     - assets/fonts/

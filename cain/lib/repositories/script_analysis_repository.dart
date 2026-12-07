@@ -1,0 +1,86 @@
+// ===== [구조] script_analysis_repository.dart =====
+// 역할: [시연 고정] 대본 모드 대화 분석. 발화마다 어느 대사인지 찾아(matchScript) 대본 순서대로 그 대사의 칸 값을 쌓고,
+//       '찾은 서류' 카드(대본의 공지·확신도·더 물어볼 것)를 만든다. 대본에 없는 발화는 키워드 규칙(DemoAnalysisRepository)으로 보충한다.
+//       AI를 부르지 않으므로 같은 대화면 언제나 같은 결과다. ApiFormRepository가 이 결과를 그대로 저장·병합한다.
+// 계층: Repository
+// 누가 나를 쓰나: main.dart(CAIN_SCRIPT=true|auto) → ApiFormRepository.analyzeConversation()
+// 내가 쓰는 것: ScriptRepository(load, matchScript), DemoAnalysisRepository(keywordFields), AnalysisResult
+// 관련 흐름: [흐름:시연대본 4] [흐름:요구사항분석 3]
+// 수업 개념: [수업:7장 Provider MVVM] (ConversationAnalysisRepository 계약의 다른 구현)
+import '../models/analysis_result.dart';
+import '../models/application_form.dart';
+import '../models/call_message.dart';
+import '../models/demo_script.dart';
+import '../models/glossary_term.dart';
+import '../models/notice.dart';
+import 'conversation_analysis_repository.dart';
+import 'demo_analysis_repository.dart';
+import 'script_repository.dart';
+
+/// [구조] ConversationAnalysisRepository의 대본 구현 [시연 고정] ★ AI가 아니다
+class ScriptAnalysisRepository implements ConversationAnalysisRepository {
+  final ScriptRepository _script;
+  final double? _threshold;
+
+  ScriptAnalysisRepository({required ScriptRepository script, double? threshold})
+      : _script = script,
+        _threshold = threshold;
+
+  /// [흐름:시연대본 4] 발화 → 대사 매칭 → 대본 순서대로 칸 값(뒤 대사가 앞 값을 바꿈) + 카드
+  @override
+  Future<AnalysisResult> analyze({
+    required List<CallMessage> messages,
+    required List<Notice> candidates,
+    required ApplicationForm? form,
+    required List<GlossaryTerm> glossary,
+    String? currentNoticeId,
+  }) async {
+    final script = await _script.load();
+    // 1) 발화마다 대사 찾기 (대사 id → 근거 발화 id). 같은 대사가 여러 번이면 마지막 발화
+    final matched = <String, String>{};
+    final unmatched = <CallMessage>[];
+    for (final m in messages) {
+      final unit = matchScript(script, m.original, speaker: m.speaker, threshold: _threshold);
+      if (unit == null) {
+        unmatched.add(m);
+      } else {
+        matched[unit.line.id] = m.id;
+      }
+    }
+    // 2) 대본에 없는 발화는 키워드 규칙으로 먼저 채운다 (대본 값이 있으면 아래에서 덮인다)
+    final fields = <String, AnalyzedField>{};
+    for (final m in unmatched) {
+      DemoAnalysisRepository.keywordFields(m.speaker, '${m.original}\n${m.translated}', null)
+          .forEach((key, value) {
+        fields[key] = AnalyzedField(value: value, confidence: 0.8, evidenceMessageId: m.id);
+      });
+    }
+    // 3) 대본 순서대로 매칭된 대사의 칸 값
+    ScriptLine? last;
+    for (final line in script.lines) {
+      final evidence = matched[line.id];
+      if (evidence == null) continue;
+      last = line;
+      line.fields.forEach((key, value) {
+        fields[key] = AnalyzedField(value: value, confidence: 0.95, evidenceMessageId: evidence);
+      });
+    }
+    if (last == null && fields.isEmpty) {
+      return const AnalysisResult(
+          intent: '', noticeId: null, confidence: 0, candidates: [], fields: {}, intentChanged: false, source: 'script');
+    }
+    final card = script.card;
+    final confidence = last?.cardConfidence ?? 0.6;
+    return AnalysisResult(
+      intent: card.title,
+      noticeId: card.id,
+      confidence: confidence,
+      candidates: [AnalysisCandidate(noticeId: card.id, confidence: confidence)],
+      fields: fields,
+      intentChanged: false,
+      followUpQuestion: last?.followUpQuestion,
+      notice: card,
+      source: 'script',
+    );
+  }
+}

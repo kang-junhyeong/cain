@@ -10,7 +10,9 @@ import 'package:flutter/foundation.dart';
 import '../app_strings.dart';
 import '../models/application_form.dart';
 import '../models/scholarship.dart';
+import '../models/stt_event.dart';
 import '../repositories/call_repository.dart';
+import '../repositories/stt_repository.dart';
 import '../repositories/form_repository.dart';
 import '../repositories/scholarship_repository.dart';
 import '../repositories/translation_repository.dart';
@@ -47,6 +49,10 @@ class ApplicationViewModel extends ChangeNotifier {
   // 9장 15쪽: 장치 호출은 Service에 맡긴다
   final _speech = SpeechService();
 
+  // [시연 고정] [흐름:시연대본 5] CAIN_SCRIPT=auto: 마이크 대신 대본 사유를 자막처럼 받는다 (null이면 마이크)
+  final SttRepository? _scriptStt;
+  StreamSubscription<SttEvent>? _scriptSub;
+
   ApplicationViewModel({
     required CallRepository calls,
     required ScholarshipRepository scholarships,
@@ -54,7 +60,9 @@ class ApplicationViewModel extends ChangeNotifier {
     required TranslationRepository translation,
     required VoiceRepository voice,
     required this.callId,
-  })  : _calls = calls,
+    SttRepository? scriptStt,
+  })  : _scriptStt = scriptStt,
+        _calls = calls,
         _scholarships = scholarships,
         _forms = forms,
         _translation = translation,
@@ -230,6 +238,12 @@ class ApplicationViewModel extends ChangeNotifier {
     if (_disposed || _startingSpeech) return;
     _startingSpeech = true;
     _listenRestart?.cancel();
+    final scriptStt = _scriptStt;
+    if (scriptStt != null) {
+      _startingSpeech = false;
+      _listenScript(scriptStt);
+      return;
+    }
     try {
       // [비동기] 음성 인식 준비(권한·엔진)를 기다린다. 실패하면 preview 상태로 두고 오류 문구
       if (!await _speech.prepare()) {
@@ -259,6 +273,26 @@ class ApplicationViewModel extends ChangeNotifier {
     } finally {
       _startingSpeech = false;
     }
+  }
+
+  /// [시연 고정] [흐름:시연대본 5] CAIN_SCRIPT=auto: 대본 사유 자막(interim) → 확정(segment) → 1초 뒤 정리(_finishListening)
+  void _listenScript(SttRepository stt) {
+    _reviewState = ReviewState.listening;
+    _confirmedText = '';
+    _currentText = '';
+    _draft = null;
+    notifyListeners();
+    _scriptSub?.cancel();
+    _scriptSub = stt.start(lang: _studentLang).listen((e) {
+      if (_disposed || _reviewState != ReviewState.listening) return;
+      if (e.type == SttEventType.interim || e.type == SttEventType.segment) {
+        _currentText = e.text;
+        notifyListeners();
+      }
+      if (e.type == SttEventType.segment) {
+        _resetTimer(const Duration(seconds: 1), _finishListening);
+      }
+    });
   }
 
   /// [흐름:신청서작성 3] [수업:8장 실시간통신] 음성 인식 결과 콜백
@@ -317,6 +351,7 @@ class ApplicationViewModel extends ChangeNotifier {
     notifyListeners();
     // [비동기] 음성 인식 정지를 기다린다.
     await _speech.stop(); //               그다음 stop
+    await _scriptStt?.stop();
     if (_disposed) return;
     // [흐름:신청서작성 4] AI로 문장 정리
     await _polish();
@@ -459,6 +494,7 @@ class ApplicationViewModel extends ChangeNotifier {
     _timer?.cancel();
     _formSub?.cancel();
     _stepSub?.cancel();
+    _scriptSub?.cancel();
     // 음성 인식·음성 재생 정지
     _speech.stop();
     _voice.stop();

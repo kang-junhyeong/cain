@@ -68,11 +68,13 @@ class FallbackSttRepository implements SttRepository {
     turn.sub = null;
     turn.active = _fallback;
     turn.out.add(const SttEvent.notice('switched'));
+    // 이전 구독의 cancel()은 기다리지 않는다: 이미 끝난 Stream이면 그 Future가 끝나지 않을 수 있다 (demo_flow_test에서 확인)
+    unawaited(old?.cancel());
     unawaited(() async {
-      await old?.cancel();
       try {
-        await _primary.stop();
-      } catch (_) {} // 정리 실패는 무시 (이미 연결이 끊긴 상태)
+        // 마이크를 폰 음성 인식에 넘기기 전에 Live 녹음을 멈춘다. 최대 2초만 기다린다
+        await _primary.stop().timeout(const Duration(seconds: 2));
+      } catch (_) {} // 정리 실패·시간 초과는 무시 (이미 연결이 끊긴 상태)
       if (turn.out.isClosed) return;
       if (turn.stopping) {
         // 전환 중에 차례가 끝났다: 받아쓸 것이 없으니 닫기만 한다
