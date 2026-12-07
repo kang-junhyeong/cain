@@ -182,7 +182,15 @@ class CallViewModel extends ChangeNotifier {
   bool get isEnding => _isEnding;
   ApplicationForm? get form => _form;
   AnalysisResult? get analysis => _analysis;
-  bool get liveStt => _stt != null;
+  bool get liveStt => _useLive;
+  // [시연 고정] Live 연결이 실패하면 이 통화의 나머지는 폰 음성 인식(SpeechService)으로 한다
+  bool _liveOff = false;
+  bool get _useLive => _stt != null && !_liveOff;
+  // [시연 고정] 통화 화면 한 줄 안내: 받아쓰기 전환 / 분석 대체 경로 (null이면 표시 안 함)
+  String? _sttNotice;
+  String? _analysisIssue;
+  String? get sttNotice => _sttNotice;
+  String? get analysisIssue => _analysisIssue;
   bool get aiForm => _aiForm;
   String get myLanguage => _myLang;
   // [AI] [흐름:통역통화 4] 안내 음성 문장 (app_strings.dart callIntro, 내 언어로)
@@ -233,7 +241,7 @@ class CallViewModel extends ChangeNotifier {
   /// [흐름:통역통화 6] [전송] 버튼: 5초를 기다리지 않고 바로 보낸다 (인식된 글자가 있을 때만)
   /// CAIN_STT=live: [말 끝내기] 버튼 → _endLiveTurn() (남은 문장 전송 후 차례 끝)
   Future<void> finishSpeaking() async {
-    if (_stt != null) {
+    if (_useLive) {
       if (_state == CallState.listening) await _endLiveTurn();
       return;
     }
@@ -336,8 +344,7 @@ class CallViewModel extends ChangeNotifier {
     _lastTurn = room.turn;
     // [흐름:통역통화 7] (CAIN_STT=live) 마지막 문장을 이미 재생했는데 그 뒤에 speakerDone이 온 경우 → 재생 확인을 다시 보내 차례를 넘긴다
     final lastId = room.turnLastMessageId;
-    if (_stt != null &&
-        room.speakerDone &&
+    if (room.speakerDone &&
         room.turn != role &&
         lastId != null &&
         _queue.isPlayed(lastId) &&
@@ -488,7 +495,8 @@ class CallViewModel extends ChangeNotifier {
         failureLabel = _strings.turnChangeFailed;
         // [통신] [강의 밖] runTransaction: delivery 'played' + turn = 내 역할 + pendingMessageId = null
         // (CAIN_STT=live: ackSegment — 문장마다 played, 차례의 마지막 문장일 때만 turn을 넘긴다)
-        if (_stt != null) {
+        // 보낸 쪽 방식에 맞춘다: 문장 단위(turnId 있음)면 ackSegment, 아니면 acknowledge (한쪽만 폰 음성 인식으로 바뀌어도 맞물림)
+        if (m.turnId != null) {
           await _callRepo.ackSegment(callId, m.id, role);
         } else {
           await _callRepo.acknowledge(callId, m.id, role);
@@ -537,7 +545,7 @@ class CallViewModel extends ChangeNotifier {
     notifyListeners();
     _resetTimer(_noSpeech, _onNoSpeech); // 시작할 때도 타이머
     // [흐름:통역통화 5] CAIN_STT=live: 연속 받아쓰기. 확정 문장마다 _onLiveEvent → _enqueueSegment (마이크는 차례 끝까지 켜짐)
-    if (_stt != null) {
+    if (_useLive) {
       _liveTurnId = '${role}_${DateTime.now().microsecondsSinceEpoch}';
       _segIndex = 0;
       _lastSentId = null;
@@ -686,7 +694,7 @@ class CallViewModel extends ChangeNotifier {
   // ───────── 문장 단위 전송 (CAIN_STT=live) ─────────
 
   /// 마이크 준비: live는 record 권한, device는 speech_to_text initialize (9장 26쪽)
-  Future<bool> _prepareMic() => _stt != null ? _stt!.prepare() : _speech.prepare();
+  Future<bool> _prepareMic() => _useLive ? _stt!.prepare() : _speech.prepare();
 
   /// [흐름:통역통화 5] [상태관리] 받아쓰기 이벤트: interim → 자막 / segment → 전송 대기열 / error → 차례 끝
   /// 새 말이 올 때마다 3초 침묵 타이머를 다시 건다 (3초 넘게 조용하면 _endLiveTurn)
@@ -708,9 +716,30 @@ class CallViewModel extends ChangeNotifier {
         notifyListeners();
       case SttEventType.error:
         if (_state != CallState.listening) return;
-        _error = _strings.speechUnavailable;
-        _endLiveTurn();
+        // [시연 고정] Live 연결 실패 → 이 통화는 폰 음성 인식으로 전환 (화면에 한 줄 안내)
+        debugPrint('[LiveSTT] 오류 → 폰 음성 인식으로 전환: ${e.text}');
+        _sttNotice = _strings.liveFallback;
+        _liveOff = true;
+        if (_segIndex == 0 && !_endingTurn) {
+          _switchToDevice(); // 아직 보낸 문장이 없으면 이번 차례를 바로 폰 음성 인식으로 다시 시작
+        } else {
+          _endLiveTurn(); // 보낸 문장이 있으면 그것까지로 차례를 끝낸다
+        }
     }
+  }
+
+  /// [시연 고정] Live 받아쓰기를 끄고 같은 차례를 SpeechService로 다시 듣는다
+  void _switchToDevice() {
+    _timer?.cancel();
+    _sttSub?.cancel();
+    _sttSub = null;
+    _sttDone = null;
+    _stt?.stop();
+    _liveTurnId = null;
+    _segQueue.clear();
+    _state = CallState.waitingOther; // _startListening()은 waitingOther에서 시작한다
+    notifyListeners();
+    _startListening();
   }
 
   void _enqueueSegment(String text) {
@@ -869,10 +898,13 @@ class CallViewModel extends ChangeNotifier {
     }
     _analysisRunning = true;
     try {
-      await _formRepo.analyzeConversation(callId,
+      final issue = await _formRepo.analyzeConversation(callId,
           messages: List.of(_messages), elapsed: _seconds);
+      _setAnalysisIssue(issue == null ? null : _issueText(issue));
     } catch (error) {
+      // 대체 경로까지 실패(예: Firestore 저장 실패): 통역은 계속하고 화면에 한 줄로 알린다
       debugPrint('[분석] 실패: $error');
+      _setAnalysisIssue('${_strings.analysisFailed} (${_aiError(error, '$error')})');
     } finally {
       _analysisRunning = false;
       if (_analysisAgain && !_disposed) {
@@ -880,6 +912,19 @@ class CallViewModel extends ChangeNotifier {
         _scheduleAnalysis();
       }
     }
+  }
+
+  void _setAnalysisIssue(String? text) {
+    if (_disposed || _analysisIssue == text) return;
+    _analysisIssue = text;
+    notifyListeners();
+  }
+
+  /// [시연 고정] 대체 경로 원인 → 한 줄 문구 (공지 읽기 실패 / AI 실패 + 오류 종류)
+  String _issueText(AnalysisIssue issue) {
+    if (issue.stage == 'notice') return _strings.noticeFallback;
+    final kind = _aiError(issue.error, '');
+    return kind.isEmpty ? _strings.analysisFallback : '${_strings.analysisFallback} ($kind)';
   }
 
   /// [AI] [수업:5장 생성형AI] AI 오류 종류별 문구 (AppStrings, 한국어·영어)
@@ -915,7 +960,7 @@ class CallViewModel extends ChangeNotifier {
     if (_state == CallState.ended) return;
     _muted = !_muted;
     // CAIN_STT=live: 말하는 중 음소거 → 지금까지 말한 문장을 보내고 차례를 끝낸다
-    if (_muted && _stt != null && _state == CallState.listening) {
+    if (_muted && _useLive && _state == CallState.listening) {
       notifyListeners();
       _endLiveTurn();
       return;

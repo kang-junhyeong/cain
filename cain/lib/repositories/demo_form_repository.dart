@@ -191,8 +191,9 @@ class DemoFormRepository implements FormRepository {
 
   /// [흐름:요구사항분석 1] Demo(CAIN_FORM=demo)는 대화 분석을 하지 않는다 (칸은 updateFromMessage 키워드 규칙이 채움)
   @override
-  Future<void> analyzeConversation(String callId,
-      {required List<CallMessage> messages, required int elapsed}) async {}
+  Future<AnalysisIssue?> analyzeConversation(String callId,
+      {required List<CallMessage> messages, required int elapsed}) async =>
+      null;
 
   /// [흐름:요구사항분석 5] [통신] [수업:8장 실시간통신] analysis/current snapshots() → where(존재) → map(AnalysisResult.fromJson)
   @override

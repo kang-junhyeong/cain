@@ -40,9 +40,11 @@ class LiveSttRepository implements SttRepository {
     _splitter = splitter;
     () async {
       final terms = await _glossary.load();
-      // 말하는 언어 쪽 단어 + 고유명사 (100개 이내)
+      // 말하는 언어 쪽 단어 (100개 이내)
       final vocabulary = {
-        for (final t in terms) ...[lang == 'ko' ? t.ko : t.en, if (lang != 'ko') t.ko],
+        // [시연 고정] 말하는 언어의 용어만 보낸다. 영어 화자에게 한국어 용어를 주면 "campus scholarship"이
+        // "교내장학금"으로 바뀌어 적히는 것을 연결 점검(tool/live_stt_check.dart)에서 확인했다 (2026-12-07)
+        for (final t in terms) lang == 'ko' ? t.ko : t.en,
       }.where((w) => w.isNotEmpty).take(100).toList();
       if (_out != out) return; // 그새 stop됨
       _sub = _service

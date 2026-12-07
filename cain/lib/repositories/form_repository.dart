@@ -16,6 +16,13 @@ import '../models/user_profile.dart';
 /// 신청서 계약. 지금은 Demo만 있고, 나중에 ApiFormRepository(askAi로 항목 추출)로 바꿀 수 있다.
 /// [구조] [수업:7장 Provider MVVM] abstract Repository 계약.
 /// 구현 교체: 실제 구현이 아직 없어 키와 상관없이 항상 DemoFormRepository.
+/// [흐름:요구사항분석 4] [시연 고정] 분석 중 대체 경로를 쓴 원인. stage: 'notice'(공지 읽기 실패) | 'ai'(AI 분석 실패 → 키워드 규칙)
+class AnalysisIssue {
+  final String stage;
+  final Object error;
+  const AnalysisIssue(this.stage, this.error);
+}
+
 abstract class FormRepository {
   /// 장면 01: 통화 시작 시 프로필 6칸을 채워 form/current.set()
   /// [흐름:장학금문의 4] ScholarshipInquiryViewModel.startCall()이 createCall 뒤에 호출한다.
@@ -52,7 +59,8 @@ abstract class FormRepository {
   /// [흐름:요구사항분석 1] CAIN_FORM=api일 때 CallViewModel이 1.5초 디바운스 뒤 부른다 (학생 폰만).
   /// 대화 전체를 AI로 분석 → analysis/current 저장 → 병합 규칙으로 form/current 갱신.
   /// Demo(CAIN_FORM=demo)는 아무것도 하지 않는다 (칸 채우기는 updateFromMessage 키워드 규칙)
-  Future<void> analyzeConversation(String callId,
+  /// 반환: 중간에 대체 경로를 썼으면 그 원인(AnalysisIssue), 정상이면 null → CallViewModel이 통화 화면에 한 줄로 표시
+  Future<AnalysisIssue?> analyzeConversation(String callId,
       {required List<CallMessage> messages, required int elapsed});
 
   /// [흐름:요구사항분석 5] [수업:8장 실시간통신] analysis/current 실시간 구독 (양쪽 폰의 '찾은 서류' 카드)

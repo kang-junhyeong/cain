@@ -236,6 +236,24 @@ class _CallBodyState extends State<_CallBody> {
               ),
             ),
 
+            // [시연 고정] 대체 경로 안내 한 줄: 받아쓰기 전환(Live → 폰 음성 인식) / 분석 대체(공지·AI 실패)
+            for (final notice in [vm.sttNotice, vm.analysisIssue])
+              if (notice != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 16, color: Colors.orange.shade800),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(notice,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: Colors.orange.shade800)),
+                      ),
+                    ],
+                  ),
+                ),
             // [흐름:요구사항분석 5] 양쪽 폰: AI가 대화에서 찾은 서류 카드 (CAIN_FORM=api일 때만)
             // [강의 밖] AnimatedSwitcher: 찾은 공지(noticeId)가 바뀌면 카드를 애니메이션으로 교체
             if (vm.aiForm && vm.analysis?.notice != null)

@@ -42,6 +42,7 @@ class LiveSttService {
   bool _running = false;
   bool _connecting = false;
   int _retry = 0;
+  bool _everReady = false; // 이번 start()에서 세션이 한 번이라도 준비됐는지
   int _sentChunks = 0;
   String _languageCode = 'en-US';
   List<String> _vocabulary = const [];
@@ -56,6 +57,7 @@ class LiveSttService {
     _out = StreamController<SttEvent>();
     _running = true;
     _retry = 0;
+    _everReady = false;
     _sentChunks = 0;
     _pending.clear();
     _chunk.clear();
@@ -146,6 +148,7 @@ class LiveSttService {
       final old = _active;
       _active = session;
       _retry = 0;
+      _everReady = true;
       for (final chunk in _pending) {
         session.sendAudio(chunk);
         _sentChunks++;
@@ -183,7 +186,9 @@ class LiveSttService {
 
   void _scheduleReconnect() {
     if (!_running) return;
-    if (_retry >= 5) {
+    // [시연 고정] 처음 연결이 안 되면 1번만 다시 해 보고 바로 오류 → CallViewModel이 폰 음성 인식으로 전환한다
+    // (이미 연결됐던 세션이 끊긴 경우만 5번까지 다시 연결)
+    if (_retry >= (_everReady ? 5 : 1)) {
       _emitError('Live transcription connection failed');
       return;
     }

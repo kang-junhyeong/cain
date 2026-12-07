@@ -13,7 +13,10 @@ import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/notice.dart';
 import 'conversation_analysis_repository.dart';
+import 'demo_analysis_repository.dart';
 import 'demo_form_repository.dart';
+import 'demo_notice_repository.dart';
+import 'form_repository.dart';
 import 'glossary_repository.dart';
 import 'notice_repository.dart';
 
@@ -22,6 +25,8 @@ class ApiFormRepository extends DemoFormRepository {
   final ConversationAnalysisRepository _analysis;
   final NoticeRepository _notices;
   final GlossaryRepository _glossary;
+  final NoticeRepository _fallbackNotices; // [시연 고정] 공지 읽기 실패 시 앱 안 공지 3건
+  final ConversationAnalysisRepository _rules; // [시연 고정] AI 분석 실패 시 키워드 규칙
 
   ApiFormRepository({
     required super.service,
@@ -29,9 +34,13 @@ class ApiFormRepository extends DemoFormRepository {
     required ConversationAnalysisRepository analysis,
     required NoticeRepository notices,
     required GlossaryRepository glossary,
+    NoticeRepository? fallbackNotices,
+    ConversationAnalysisRepository rules = const DemoAnalysisRepository(),
   })  : _analysis = analysis,
         _notices = notices,
-        _glossary = glossary;
+        _glossary = glossary,
+        _fallbackNotices = fallbackNotices ?? DemoNoticeRepository(),
+        _rules = rules;
 
   /// 키워드 규칙을 쓰지 않는다. 칸은 analyzeConversation()이 AI 결과로 채운다
   @override
@@ -50,10 +59,20 @@ class ApiFormRepository extends DemoFormRepository {
   /// 3) analysis/current set (양쪽 폰 카드가 snapshots로 받음)
   /// 4) mergeAnalysis()로 바꿀 칸만 form/current update
   @override
-  Future<void> analyzeConversation(String callId,
+  /// [시연 고정] 대체 경로 2개 (어떤 상황에서도 패널이 비지 않게):
+  ///  - 공지 읽기 실패 → 앱 안 공지 3건(fallbackNotices)으로 계속, AnalysisIssue('notice')
+  ///  - AI 분석 실패(키 오류·429·시간 초과·JSON 오류) → 키워드 규칙(DemoAnalysisRepository)으로 칸을 채우고 source 'rule', AnalysisIssue('ai')
+  Future<AnalysisIssue?> analyzeConversation(String callId,
       {required List<CallMessage> messages, required int elapsed}) async {
-    if (messages.isEmpty) return;
-    final all = await _notices.latest();
+    if (messages.isEmpty) return null;
+    AnalysisIssue? issue;
+    List<Notice> all;
+    try {
+      all = await _notices.latest();
+    } catch (error) {
+      issue = AnalysisIssue('notice', error);
+      all = await _fallbackNotices.latest();
+    }
     final conversation = messages.map((m) => '${m.original}\n${m.translated}').join('\n');
     final candidates = rankNotices(all, conversation);
     final glossary = await _glossary.load();
@@ -62,13 +81,27 @@ class ApiFormRepository extends DemoFormRepository {
     final previous = await service.getAnalysis(callId);
     final previousId = previous?['noticeId'] as String?;
 
-    final result = await _analysis.analyze(
-      messages: messages,
-      candidates: candidates,
-      form: form,
-      glossary: glossary,
-      currentNoticeId: previousId,
-    );
+    AnalysisResult result;
+    var source = 'call';
+    try {
+      result = await _analysis.analyze(
+        messages: messages,
+        candidates: candidates,
+        form: form,
+        glossary: glossary,
+        currentNoticeId: previousId,
+      );
+    } catch (error) {
+      issue = AnalysisIssue('ai', error);
+      source = 'rule'; // 키워드 규칙으로 채운 칸 (패널에 🔎 규칙)
+      result = await _rules.analyze(
+        messages: messages,
+        candidates: candidates,
+        form: form,
+        glossary: glossary,
+        currentNoticeId: previousId,
+      );
+    }
     Notice? notice;
     for (final n in all) {
       if (n.id == result.noticeId) notice = n;
@@ -79,8 +112,9 @@ class ApiFormRepository extends DemoFormRepository {
     final saved = result.withNotice(notice, intentChanged: changed);
     await service.setAnalysis(callId, saved.toJson());
 
-    final updates = mergeAnalysis(form, saved, elapsed: elapsed);
+    final updates = mergeAnalysis(form, saved, elapsed: elapsed, source: source);
     if (updates.isNotEmpty) await service.updateForm(callId, updates);
+    return issue;
   }
 
   /// [흐름:요구사항분석 4] 병합 규칙 (순수 함수, 테스트 대상). 반환: form/current에 update할 'fields.키' Map
@@ -89,8 +123,10 @@ class ApiFormRepository extends DemoFormRepository {
   ///         지우지 않고 stale로 보관한다. 이름·학번 같은 공통(프로필) 칸은 그대로 둔다
   /// 규칙 3) 같은 서류에서 같은 칸의 새 값이 기존 값보다 확신도가 낮으면 바꾸지 않는다
   /// 표시) 확신도 0.7 이상은 확정, 미만은 '확인 중' (FormFieldValue.checking)
+  /// source: 'call'(AI) 또는 'rule'(AI 실패 시 키워드 규칙). 둘 다 '통화로 채운 칸'으로 같은 규칙을 따른다
   static Map<String, dynamic> mergeAnalysis(ApplicationForm? current, AnalysisResult result,
-      {required int elapsed}) {
+      {required int elapsed, String source = 'call'}) {
+    bool fromCall(FormFieldValue v) => v.source == 'call' || v.source == 'rule';
     final updates = <String, dynamic>{};
     if (result.noticeId != null && result.noticeId != current?.noticeId) {
       updates['noticeId'] = result.noticeId;
@@ -103,12 +139,12 @@ class ApiFormRepository extends DemoFormRepository {
         if (existing.editedByUser) return; // 규칙 1
         if (existing.source == 'profile' && existing.value.isNotEmpty) return; // 규칙 1 (프로필)
         final sameNotice = !result.intentChanged && !existing.stale;
-        if (existing.source == 'call' &&
+        if (fromCall(existing) &&
             sameNotice &&
             (existing.confidence ?? 1.0) > field.confidence) {
           return; // 규칙 3
         }
-        if (existing.source == 'call' &&
+        if (fromCall(existing) &&
             !existing.stale &&
             existing.value == field.value &&
             existing.confidence == field.confidence) {
@@ -119,7 +155,7 @@ class ApiFormRepository extends DemoFormRepository {
       updates['fields.$key'] = FormFieldValue(
         label: DemoFormRepository.fieldLabels[key] ?? key,
         value: field.value,
-        source: 'call',
+        source: source,
         messageId: field.evidenceMessageId,
         filledAt: elapsed,
         confidence: field.confidence,
@@ -128,11 +164,11 @@ class ApiFormRepository extends DemoFormRepository {
     });
     if (result.intentChanged && current != null) {
       current.fields.forEach((key, value) {
-        if (value.source == 'call' && !value.stale && !filled.contains(key) && value.value.isNotEmpty) {
+        if (fromCall(value) && !value.stale && !filled.contains(key) && value.value.isNotEmpty) {
           updates['fields.$key'] = FormFieldValue(
             label: value.label,
             value: value.value,
-            source: 'call',
+            source: value.source,
             messageId: value.messageId,
             filledAt: value.filledAt,
             confidence: value.confidence,

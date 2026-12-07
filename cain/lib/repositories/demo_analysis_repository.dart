@@ -27,7 +27,10 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
   ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
   /// [흐름:신청서작성 1] 반환: 새로 채울 칸 키 → 값 (통화로 이미 채운 칸은 다시 채우지 않음)
   static Map<String, String> keywordFields(String speaker, String text, ApplicationForm? current) {
-    bool filledByCall(String key) => current?.fields[key]?.source == 'call';
+    bool filledByCall(String key) {
+      final source = current?.fields[key]?.source;
+      return source == 'call' || source == 'rule'; // 'rule': AI 실패 때 이 규칙으로 채운 칸
+    }
     final out = <String, String>{};
     if (speaker == 'student') {
       // 학년은 학생이 자기 정보를 말할 때 채운다 (프로필 값이 있어도 통화 값으로 한 번 갱신)
@@ -41,7 +44,9 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
       }
 
       final existingDocs = current?.fields['documents'];
-      var docs = existingDocs != null && existingDocs.source == 'call' ? existingDocs.value : null;
+      var docs = existingDocs != null && (existingDocs.source == 'call' || existingDocs.source == 'rule')
+          ? existingDocs.value
+          : null;
       var docsChanged = false;
       if (docs == null && (_hasKo(text, '재학증명서') || _hasKo(text, '성적증명서'))) {
         docs = _documentsValue;

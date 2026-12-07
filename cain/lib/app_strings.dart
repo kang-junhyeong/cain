@@ -34,7 +34,8 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 /// - CAIN_NOTICE=firestore|demo: 공지 목록. firestore = 수집기가 채운 notices 컬렉션 / demo = assets/data/notices_demo.json
 const String kFormMode = String.fromEnvironment('CAIN_FORM', defaultValue: 'api');
 const String kSttMode = String.fromEnvironment('CAIN_STT', defaultValue: 'live');
-const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: 'firestore');
+// [시연 고정] 기본은 demo(앱 안 공지 3건). 크롤러가 채운 Firestore를 쓰려면 --dart-define=CAIN_NOTICE=firestore
+const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: 'demo');
 const bool kAiForm = kFormMode != 'demo';
 const bool kLiveStt = kSttMode != 'device';
 
@@ -445,6 +446,12 @@ class AppStrings {
   String get followUpLabel => _t(ko: '더 확인할 것', en: 'To ask');
   String get formChecking => _t(ko: '확인 중', en: 'Checking');
   String get formStale => _t(ko: '이전 서류 값', en: 'From previous document');
+  // [시연 고정] 대체 경로 안내 (통화 화면 한 줄)
+  String get analysisFallback => _t(ko: 'AI 분석 실패 → 키워드 규칙으로 채움', en: 'AI analysis failed → filled by keyword rules');
+  String get noticeFallback => _t(ko: '공지 읽기 실패 → 앱 안 공지 사용', en: 'Could not load notices → using built-in notices');
+  String get analysisFailed => _t(ko: 'AI 분석 실패', en: 'AI analysis failed');
+  String get liveFallback => _t(ko: '실시간 받아쓰기 연결 실패 → 폰 음성 인식으로 전환', en: 'Live captions failed → switched to phone speech recognition');
+  String get formSourceRule => _t(ko: '규칙', en: 'Rule');
   // [흐름:통역통화 6] CAIN_STT=live 차례 끝 버튼 (3초 침묵이면 자동)
   String get endTurn => _t(ko: '말 끝내기', en: 'Done speaking');
   String get overlayHideGuide => _t(ko: '안내 숨기기', en: 'Hide guide');
