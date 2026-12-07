@@ -421,7 +421,7 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 | `call_summary_screen.dart` | `CallSummaryScreen` | `callId` | `'home'` | `setState` |
 | `form_work_screen.dart` | `FormWorkScreen` | `callId` | `'home'` 전달 | `ApplicationViewModel` + Form |
 | `form_review_screen.dart` | `FormReviewScreen` | `callId` | `'home'` 전달 | `setState` |
-| `form_edit_screen.dart` | `FormEditScreen` | `values`(Map) | 바뀐 값 `Map<String, String>` | `setState` + Form |
+| `form_edit_screen.dart` | `FormEditScreen` | `values`(Map) | 바뀐 값 `Map<String, String>` | Controller + Form (직접 `setState()` 없음) |
 
 #### 이동 경로 다이어그램
 

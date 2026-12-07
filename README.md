@@ -22,8 +22,8 @@ CAIN은 **한국어 전화 한 통이 어려운 외국인 유학생이 장학금
 | 기능 | 제공하는 도움 |
 | --- | --- |
 | 장학금 문의 | 공지 링크로 장학금과 담당 부서(학생지원팀)를 확인하고 통화를 요청한다. |
-| AI 통역 통화 | 학생 폰(영어)과 담당자 폰(한국어)이 버튼 방식으로 번갈아 말한다. [말하기 시작] → [전송](5초 침묵이면 자동 전송) → AI 번역 → 상대 폰에서 번역 음성 재생 → 재생이 끝나면 상대 차례. |
-| 신청서 실시간 패널 | 통화 중 담당자 답변(제출 서류, 마감, 제출 방법 등)이 신청서 칸에 채워지고 강조된다. (AI가 아니라 키워드 규칙 Demo) |
+| AI 통역 통화 | 학생 폰(영어)과 담당자 폰(한국어)이 버튼 방식으로 번갈아 말한다. [말하기 시작] → [전송](Live 3초·device 5초 침묵이면 자동 전송) → AI 번역 → 상대 폰에서 번역 음성 재생 → 재생이 끝나면 상대 차례. |
+| 신청서 실시간 패널 | 통화 중 담당자 답변(제출 서류, 마감, 제출 방법 등)이 신청서 칸에 채워지고 강조된다. (기본값 `CAIN_FORM=api`: Gemini AI 대화 분석. `CAIN_FORM=demo`: 키워드 규칙) |
 | 통화 요약 | 신청 대상, 제출 서류, 양식 위치, 제출 방법, 마감 5항목을 AI가 요약한다. |
 | 신청 사유 | 학생이 영어로 말한 사유를 AI가 한국어로 정리하고 영어 역번역으로 확인시킨다. |
 | 신청서 PDF | 원본 양식에 값을 채워 미리보기·수정·공유한다. |
@@ -44,7 +44,7 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 
 - **Flutter·Dart·Provider**: MVVM(screens → viewmodels → repositories → services), abstract Repository + Api/Demo 구현 교체
 - **Firebase Authentication(익명)·Cloud Firestore**: 통화방, 발화, 차례, 신청서 상태를 두 폰이 실시간으로 공유 (받기·발화·재생 확인은 트랜잭션)
-- **기기 음성 인식(speech_to_text)**: 학생 `en_US`, 담당자 `ko_KR`
+- **음성 인식(STT)**: 기본값(`CAIN_STT=live`) Gemini Live 연속 스트림. `CAIN_STT=device`이면 `speech_to_text`(학생 `en_US`, 담당자 `ko_KR`). Live 연결 실패 시 `FallbackSttRepository`로 device 전환
 - **Google Gemini API**: 번역·요약·신청 사유 정리(`gemini-3.5-flash-lite`), 번역 음성(`gemini-3.8-flash-tts`). 번역 결과 언어를 검사해 실패하면 한 번 재시도
 - **Syncfusion PDF**: 학교 교내 장학금 신청서 원본(입력 칸 없는 PDF)의 칸 좌표에 값을 그려 미리보기·공유
 
