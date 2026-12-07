@@ -3,14 +3,14 @@
 게시판 주소를 바꿔야 하면 이 파일만 고친다.
 """
 
-# 승인 대기: 아래 게시판 주소는 아직 팀(사용자) 승인 전이다.
+# 게시판 주소: 2026-12-07 사용자 승인 (robots.txt는 Googlebot만 차단)
 # 한국기술교육대학교 홈페이지 > 대학생활 > 공지사항 > 장학공지 (board_id=15)
-BOARD_BASE = "https://www.koreatech.ac.kr"  # 승인 대기
-BOARD_URL = BOARD_BASE + "/notice/list.es?mid=a10604020000&board_id=15"  # 승인 대기
+BOARD_BASE = "https://www.koreatech.ac.kr"
+BOARD_URL = BOARD_BASE + "/notice/list.es?mid=a10604020000&board_id=15"
 # 목록 N쪽 주소. {page}에 1, 2, ... 가 들어간다.
-LIST_PAGE_URL = BOARD_URL + "&page={page}"  # 승인 대기
+LIST_PAGE_URL = BOARD_URL + "&page={page}"
 # 상세 글 정규 주소. Firestore url 필드에 저장한다.
-DETAIL_URL = BOARD_BASE + "/notice/view.es?mid=a10604020000&board_id=15&post_seq={post_id}"  # 승인 대기
+DETAIL_URL = BOARD_BASE + "/notice/view.es?mid=a10604020000&board_id=15&post_seq={post_id}"
 
 # 장학공지 게시판은 장학 글만 올라오는 전용 게시판이다.
 # False로 바꾸면 제목에 '장학'이 들어간 글만 남긴다.

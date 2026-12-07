@@ -3,7 +3,7 @@
 한국기술교육대학교 홈페이지 **장학공지** 게시판의 최근 글을 하루 한 번 모아서
 Firestore `notices/{id}`(id = `koreatech_{post_seq}`)에 넣고, 마감이 지났거나 게시판에서 사라진 글은 지운다.
 
-> 게시판 주소는 `config.py`의 `BOARD_URL` 등에만 있다. 현재 **승인 대기** 상태다.
+> 게시판 주소는 `config.py`의 `BOARD_URL` 등에만 있다. 2026-12-07 승인됨.
 > 승인 전에는 실제 Firestore 실행과 GitHub Actions 활성화를 하지 않는다.
 
 ## 파일
