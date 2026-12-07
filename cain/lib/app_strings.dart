@@ -39,6 +39,16 @@ const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: '
 const bool kAiForm = kFormMode != 'demo';
 const bool kLiveStt = kSttMode != 'device';
 
+// [시연 고정] [흐름:시나리오 1] 시나리오(대본) 모드: CAIN_SCRIPT=true(대본 문장만 고정, 받아쓰기는 실제) | auto(마이크 없이 대본 진행) | off(기본)
+const String kScriptMode = String.fromEnvironment('CAIN_SCRIPT', defaultValue: 'off');
+const bool kScript = kScriptMode == 'true' || kScriptMode == 'auto';
+const bool kScriptAuto = kScriptMode == 'auto';
+// 대본 문장으로 볼 겹침 점수 기준 (0~1, 기본 0.5) / auto 모드에서 내 차례가 오면 몇 초 뒤 자동으로 다음 대사 (0이면 버튼)
+const String kScriptMatch = String.fromEnvironment('CAIN_SCRIPT_MATCH', defaultValue: '0.5');
+const int kScriptAutoSec = int.fromEnvironment('CAIN_SCRIPT_AUTO_SEC', defaultValue: 0);
+// CallScreen이 SttRepository를 넘길지: Live 받아쓰기 또는 auto 대본
+const bool kUseSttRepository = kLiveStt || kScriptAuto;
+
 /// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
 /// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
 class AppLocale {
@@ -452,6 +462,8 @@ class AppStrings {
   String get analysisFailed => _t(ko: 'AI 분석 실패', en: 'AI analysis failed');
   String get liveFallback => _t(ko: '실시간 받아쓰기 연결 실패 → 폰 음성 인식으로 전환', en: 'Live captions failed → switched to phone speech recognition');
   String get formSourceRule => _t(ko: '규칙', en: 'Rule');
+  // [시연 고정] CAIN_SCRIPT=auto의 말하기 버튼
+  String get nextLine => _t(ko: '다음 대사', en: 'Next line');
   // [흐름:통역통화 6] CAIN_STT=live 차례 끝 버튼 (3초 침묵이면 자동)
   String get endTurn => _t(ko: '말 끝내기', en: 'Done speaking');
   String get overlayHideGuide => _t(ko: '안내 숨기기', en: 'Hide guide');

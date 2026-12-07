@@ -94,7 +94,19 @@ class VoiceService {
     final wav = mimeType.contains('wav')
         ? audio
         : _pcmToWav(audio, _sampleRate(mimeType));
+    await _playAndWait(BytesSource(wav, mimeType: 'audio/wav'));
+  }
 
+  /// [시연 고정] [흐름:통역통화 7] 미리 만든 음성 파일(assets/demo/audio/…)을 재생하고 끝날 때까지 기다린다.
+  /// ScriptVoiceRepository(CAIN_SCRIPT)가 대본 문장일 때 부른다 → 네트워크 없이도 같은 음성
+  Future<void> playAsset(String assetPath) async {
+    // AssetSource는 'assets/' 아래 경로를 받는다
+    final path = assetPath.startsWith('assets/') ? assetPath.substring(7) : assetPath;
+    await _playAndWait(AssetSource(path));
+  }
+
+  /// 재생 후 완료(또는 stop())까지 기다린다. speak()와 playAsset()이 함께 쓴다
+  Future<void> _playAndWait(Source source) async {
     // [강의 밖] 재생 완료 감지: onPlayerComplete는 stop()에서는 오지 않으므로
     // Completer 하나를 '완료 이벤트' 또는 'stop()' 중 먼저 오는 쪽이 완료시킨다.
     // 짧은 음성이 기다리기 전에 끝나는 경우를 막기 위해 play보다 먼저 구독한다.
@@ -106,9 +118,7 @@ class VoiceService {
     });
     try {
       // [강의 밖] [비동기] WAV로 만든 bytes를 재생하고, done.future로 재생이 끝날 때까지 기다린다
-      await _player
-          .play(BytesSource(wav, mimeType: 'audio/wav'))
-          .timeout(const Duration(seconds: 20));
+      await _player.play(source).timeout(const Duration(seconds: 20));
       // [강의 밖] 완료 이벤트가 누락되어도 통화가 무한 대기하지 않는다.
       await done.future.timeout(const Duration(minutes: 2));
     } finally {

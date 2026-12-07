@@ -71,6 +71,9 @@ class LiveSttRepository implements SttRepository {
 
   /// [흐름:통역통화 6] 받아쓰기 끝: 서비스 stop(마지막 확정까지 받음) → 남은 자막을 마지막 segment로 → 닫기
   @override
+  void reset() {} // 통화마다 새로 연결하므로 할 일 없음
+
+  @override
   Future<void> stop() async {
     final out = _out;
     _tick?.cancel();

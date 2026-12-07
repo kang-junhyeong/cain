@@ -77,6 +77,9 @@ class CallViewModel extends ChangeNotifier {
 
   // [흐름:요구사항분석 1] CAIN_FORM=api(kAiForm)면 true: 키워드 규칙 대신 AI 대화 분석, 양쪽 폰이 신청서·분석을 구독
   final bool _aiForm;
+  // [시연 고정] [흐름:시나리오 5] CAIN_SCRIPT=auto: 내 차례(ready)가 오면 이 시간 뒤 startSpeaking (null이면 버튼)
+  final Duration? _autoSpeakAfter;
+  Timer? _autoSpeakTimer;
 
   CallViewModel({
     required CallRepository callRepo,
@@ -89,8 +92,10 @@ class CallViewModel extends ChangeNotifier {
     SpeechService? speech,
     SttRepository? stt,
     bool aiForm = false,
+    Duration? autoSpeakAfter,
   })  : _callRepo = callRepo,
         _stt = stt,
+        _autoSpeakAfter = autoSpeakAfter,
         _aiForm = aiForm,
         _translation = translation,
         _voice = voice,
@@ -265,6 +270,7 @@ class CallViewModel extends ChangeNotifier {
   /// 다음 단계: 통화방이 바뀔 때마다 _onRoom(), 발화가 바뀔 때마다 _onMessages()
   /// 10장 32쪽: snapshots() → listen으로 바뀔 때마다 계속 받는다
   void start() {
+    _stt?.reset(); // [시연 고정] auto 대본은 새 통화마다 첫 대사부터
     // 다시 start될 때(재시도) 이전 구독을 먼저 끊는다
     _callSub?.cancel();
     _msgSub?.cancel();
@@ -416,6 +422,13 @@ class CallViewModel extends ChangeNotifier {
     // 내 차례: 버튼 활성화만 한다. 마이크는 [말하기 시작](startSpeaking)을 눌러야 켜진다
     _state = CallState.ready;
     notifyListeners();
+    final auto = _autoSpeakAfter;
+    if (auto != null) {
+      _autoSpeakTimer?.cancel();
+      _autoSpeakTimer = Timer(auto, () {
+        if (!_disposed && _state == CallState.ready) startSpeaking();
+      });
+    }
   }
 
   /// [흐름:통역통화 4] [AI] [비동기] 안내 음성 → 마이크 준비 → markReady(내 폰 준비 완료 저장)
@@ -1062,6 +1075,7 @@ class CallViewModel extends ChangeNotifier {
     _formSub?.cancel();
     _analysisSub?.cancel();
     _analysisTimer?.cancel();
+    _autoSpeakTimer?.cancel();
     _speech.stop();
     _stopLive();
     _voice.stop();

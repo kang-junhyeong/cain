@@ -120,6 +120,8 @@ class SegmentCalls extends Fake implements CallRepository {
 }
 
 class FakeStt implements SttRepository {
+  @override
+  void reset() {}
   StreamController<SttEvent>? controller;
   int startCalls = 0;
   int stopCalls = 0;

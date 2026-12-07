@@ -46,7 +46,9 @@ class CallScreen extends StatelessWidget {
         locale: role == 'student' ? kStudentLang : 'ko', // [시연 고정] 오류 문구도 통화 화면 언어와 같게
         aiForm: kAiForm, // [흐름:요구사항분석 1] CAIN_FORM=api면 AI 분석 + 양쪽 카드
         // [흐름:통역통화 5] CAIN_STT=live면 Gemini Live 연속 받아쓰기(문장 단위 전송), device면 null → 기존 SpeechService
-        stt: kLiveStt ? context.read<SttRepository>() : null,
+        stt: kUseSttRepository ? context.read<SttRepository>() : null,
+        // [시연 고정] CAIN_SCRIPT=auto + CAIN_SCRIPT_AUTO_SEC>0이면 내 차례가 오고 그 초 뒤 다음 대사를 자동으로
+        autoSpeakAfter: kScriptAuto && kScriptAutoSec > 0 ? const Duration(seconds: kScriptAutoSec) : null,
       )..start(),
       child: const _CallBody(),
     );
@@ -329,7 +331,7 @@ class _CallBodyState extends State<_CallBody> {
                         : Icons.mic),
                     label: Text(vm.state == CallState.listening
                         ? (vm.liveStt ? strings.endTurn : strings.sendSpeech)
-                        : strings.startSpeaking),
+                        : (kScriptAuto ? strings.nextLine : strings.startSpeaking)),
                   ),
                 ),
               ),

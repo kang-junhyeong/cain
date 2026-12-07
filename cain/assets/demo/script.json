@@ -1,0 +1,105 @@
+{
+  "_comment": "[시연 고정] 시연 대본 (기획/시연_체크리스트.md 1부 8~16번 대사 + 2부 요약·신청 사유). CAIN_SCRIPT=true|auto에서만 쓴다. fields는 이 대사 뒤에 채워질 칸 값, noticeId는 찾은 서류 카드(notices_demo.json의 id). audio는 tool/gen_demo_audio.dart가 만든 번역 음성",
+  "lines": [
+    {
+      "id": "l01", "step": 8, "scene": "call_s2", "speaker": "student",
+      "original": "I'm a second-year international undergraduate student. Can I apply for this scholarship?",
+      "translated": "저는 2학년 외국인 학부생입니다. 이 장학금을 신청할 수 있나요?",
+      "sourceLang": "en", "targetLang": "ko", "audio": "assets/demo/audio/l01.wav",
+      "fields": { "grade": "2학년" },
+      "noticeId": "scholarship_intl_academic_2026", "noticeConfidence": 0.86
+    },
+    {
+      "id": "l02", "step": 9, "scene": "call_s3", "speaker": "staff",
+      "original": "해당 재학 구분은 신청 대상에 포함되지만, 최종 선발은 서류 심사 후 결정됩니다.",
+      "translated": "Your enrollment status is eligible to apply, but final selection is decided after the document review.",
+      "sourceLang": "ko", "targetLang": "en", "audio": "assets/demo/audio/l02.wav",
+      "fields": { "eligibility": "신청 대상 (최종 선발은 서류 심사 후 결정)" }
+    },
+    {
+      "id": "l03", "step": 10, "scene": "call_s3", "speaker": "student",
+      "original": "What documents do I need, and where can I get the application form?",
+      "translated": "어떤 서류가 필요하고, 신청서는 어디서 받을 수 있나요?",
+      "sourceLang": "en", "targetLang": "ko", "audio": "assets/demo/audio/l03.wav",
+      "fields": {}
+    },
+    {
+      "id": "l04", "step": 11, "scene": "call_s4", "speaker": "staff",
+      "original": "신청서와 재학증명서, 성적증명서가 필요합니다. 신청서는 공지 첨부파일에서 받을 수 있습니다.",
+      "translated": "You need the application form, a certificate of enrollment, and a transcript. You can download the application form from the notice attachment.",
+      "sourceLang": "ko", "targetLang": "en", "audio": "assets/demo/audio/l04.wav",
+      "fields": { "documents": "신청서, 재학증명서, 성적증명서" },
+      "noticeConfidence": 0.93
+    },
+    {
+      "id": "l05", "step": 12, "scene": "call_s4", "speaker": "student",
+      "original": "Can I submit my certificate of enrollment in English?",
+      "translated": "재학증명서를 영문으로 제출해도 되나요?",
+      "sourceLang": "en", "targetLang": "ko", "audio": "assets/demo/audio/l05.wav",
+      "fields": {}
+    },
+    {
+      "id": "l06", "step": 13, "scene": "call_s4", "speaker": "staff",
+      "original": "영문 재학증명서도 가능합니다.",
+      "translated": "An English certificate of enrollment is also accepted.",
+      "sourceLang": "ko", "targetLang": "en", "audio": "assets/demo/audio/l06.wav",
+      "fields": { "documents": "신청서, 재학증명서, 성적증명서 (영문 가능)" }
+    },
+    {
+      "id": "l07", "step": 14, "scene": "call_s4", "speaker": "student",
+      "original": "When is the deadline, and where do I submit it?",
+      "translated": "마감은 언제이고, 어디에 제출하나요?",
+      "sourceLang": "en", "targetLang": "ko", "audio": "assets/demo/audio/l07.wav",
+      "fields": {}
+    },
+    {
+      "id": "l08", "step": 15, "scene": "call_s4", "speaker": "staff",
+      "original": "12월 11일 오후 5시까지 공지에 적힌 이메일로 제출하시면 됩니다.",
+      "translated": "Please submit it by email to the address in the notice by 5 PM on December 11.",
+      "sourceLang": "ko", "targetLang": "en", "audio": "assets/demo/audio/l08.wav",
+      "fields": { "deadline": "12/11 17:00", "submitMethod": "공지에 적힌 이메일" }
+    },
+    {
+      "id": "l09", "step": 16, "scene": "call_s4", "speaker": "student",
+      "original": "Thank you.",
+      "translated": "감사합니다.",
+      "sourceLang": "en", "targetLang": "ko", "audio": "assets/demo/audio/l09.wav",
+      "fields": {}
+    }
+  ],
+  "voices": [
+    {
+      "id": "intro_ko", "lang": "ko", "audio": "assets/demo/audio/intro_ko.wav",
+      "text": "CAIN 통역 통화입니다. 학생의 말은 한국어로, 담당자님의 말씀은 학생이 선택한 언어로 번역됩니다. 내 차례에 말하기 시작을 누르고 말씀하신 뒤 완료·전송을 눌러 주세요."
+    },
+    {
+      "id": "intro_en", "lang": "en", "audio": "assets/demo/audio/intro_en.wav",
+      "text": "You are connected through CAIN interpretation. Your words will be translated into Korean, and replies into English. On your turn, tap Start speaking. When finished, tap Send."
+    },
+    {
+      "id": "reason_question", "lang": "en", "audio": "assets/demo/audio/reason_question.wav",
+      "text": "Please tell us why you are applying for this scholarship."
+    }
+  ],
+  "summary": {
+    "en": {
+      "eligibility": "Second-year international undergraduates can apply. Final selection is decided after the document review.",
+      "documents": "Application form, certificate of enrollment (English accepted), transcript",
+      "formLocation": "Attachment of the scholarship notice",
+      "submitMethod": "By email, to the address in the notice",
+      "deadline": "December 11, 5 PM"
+    },
+    "ko": {
+      "eligibility": "2학년 외국인 학부생 신청 가능. 최종 선발은 서류 심사 후 결정",
+      "documents": "신청서, 재학증명서(영문 가능), 성적증명서",
+      "formLocation": "장학 공지 첨부파일",
+      "submitMethod": "공지에 적힌 이메일로 제출",
+      "deadline": "12월 11일 오후 5시"
+    }
+  },
+  "reason": {
+    "original": "I would like to receive this scholarship to reduce my living expenses and focus on my studies.",
+    "korean": "생활비 부담을 줄이고 학업에 집중하기 위해 이 장학금을 신청합니다.",
+    "backTranslation": "I am applying for this scholarship to reduce the burden of living expenses and focus on my studies."
+  }
+}

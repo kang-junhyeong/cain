@@ -19,4 +19,8 @@ abstract class SttRepository {
 
   /// 받아쓰기 끝 (남은 자막은 마지막 segment로 내보낸 뒤 Stream을 닫는다)
   Future<void> stop();
+
+  /// 새 통화를 시작할 때 CallViewModel.start()가 부른다. Live는 할 일이 없고,
+  /// [시연 고정] ScriptSttRepository(CAIN_SCRIPT=auto)는 대본을 첫 대사부터 다시 시작한다
+  void reset();
 }
