@@ -204,6 +204,29 @@ class CloudCallService {
     return _formDoc(callId).snapshots();
   }
 
+  // ───────── 요구사항 분석 calls/{id}/analysis/current (CAIN_FORM=api) ─────────
+
+  DocumentReference<Map<String, dynamic>> _analysisDoc(String callId) =>
+      _db.collection('calls').doc(callId).collection('analysis').doc('current');
+
+  // 10장 30쪽: set() — 분석 결과 전체를 덮어쓴다 (updatedAt은 서버 시각)
+  // [통신] [비동기] [흐름:요구사항분석 4] ApiFormRepository.analyzeConversation()이 부른다
+  Future<void> setAnalysis(String callId, Map<String, dynamic> data) async {
+    await _analysisDoc(callId).set({...data, 'updatedAt': FieldValue.serverTimestamp()});
+  }
+
+  // 10장 32쪽: get() 한 번 (직전 판단 noticeId 확인용). 없으면 null
+  Future<Map<String, dynamic>?> getAnalysis(String callId) async {
+    final snapshot = await _analysisDoc(callId).get();
+    return snapshot.exists ? snapshot.data() : null;
+  }
+
+  // 10장 32쪽: snapshots() — 양쪽 폰의 '찾은 서류' 카드가 실시간으로 받는다
+  // [통신] [수업:8장 실시간통신] [흐름:요구사항분석 5]
+  Stream<DocumentSnapshot<Map<String, dynamic>>> analysisSnapshots(String callId) {
+    return _analysisDoc(callId).snapshots();
+  }
+
   // 10장 27·32쪽: orderBy 필드 1개는 자동 색인으로 충분
   // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] [흐름:통역통화 3] [흐름:통역통화 7] 이전 단계: CallViewModel.start() → FirebaseCallRepository.watchMessages() → 다음 단계: CallMessage.fromDoc 목록 → CallViewModel._onMessages() → _drainQueue()
   Stream<QuerySnapshot<Map<String, dynamic>>> messageSnapshots(String callId) {

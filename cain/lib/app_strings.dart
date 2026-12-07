@@ -28,6 +28,16 @@ const String kAppRole =
 /// [시연 고정] 앱 화면 언어: 학생 폰은 영어, 담당자 폰은 한국어 (언어 선택 화면 없음)
 const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 
+/// 새 기능 스위치 (실행 옵션 --dart-define). 기본값은 새 방식이고, 끄면 이전 동작과 같다.
+/// - CAIN_FORM=api|demo: 신청서 칸 채우기. api = AI 대화 분석 + 병합 + '찾은 서류' 카드 + 원본 양식 오버레이 / demo = 키워드 규칙 + 기존 패널
+/// - CAIN_STT=live|device: 받아쓰기. live = Gemini Live 연속 스트림(문장 단위 전송) / device = 폰 음성 인식(speech_to_text, 5초 침묵 전송)
+/// - CAIN_NOTICE=firestore|demo: 공지 목록. firestore = 수집기가 채운 notices 컬렉션 / demo = assets/data/notices_demo.json
+const String kFormMode = String.fromEnvironment('CAIN_FORM', defaultValue: 'api');
+const String kSttMode = String.fromEnvironment('CAIN_STT', defaultValue: 'live');
+const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: 'firestore');
+const bool kAiForm = kFormMode != 'demo';
+const bool kLiveStt = kSttMode != 'device';
+
 /// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
 /// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
 class AppLocale {
@@ -421,6 +431,20 @@ class AppStrings {
         ko: '통화를 종료하지 못했어요. 다시 시도해 주세요.',
         en: 'Could not end the call. Please try again.',
       );
+
+  // ===== 구역: AI 요구사항 분석 '찾은 서류' 카드·신청서 오버레이 [흐름:요구사항분석 5] =====
+  String get foundNotice => _t(ko: '찾은 서류', en: 'Document found');
+  String get foundDifferentNotice => _t(ko: '다른 서류를 찾았어요', en: 'Found a different document');
+  String get noticeDeadline => _t(ko: '마감', en: 'Deadline');
+  String get noticeDocuments => _t(ko: '필요 서류', en: 'Required documents');
+  String noticeConfidence(int percent) => _t(ko: '확신도 $percent%', en: 'Confidence $percent%');
+  String get noticeNoTemplate => _t(
+        ko: '이 서류는 자동 작성 양식이 없어요. 원문을 확인하세요.',
+        en: 'No fillable form for this document. Please check the original notice.',
+      );
+  String get followUpLabel => _t(ko: '더 확인할 것', en: 'To ask');
+  String get formChecking => _t(ko: '확인 중', en: 'Checking');
+  String get formStale => _t(ko: '이전 서류 값', en: 'From previous document');
 
   // [수업:2장 Dart] 명명된 매개변수(required) + 조건 연산자: 한국어면 ko, 그 밖에는 en
   String _t({required String ko, required String en}) =>

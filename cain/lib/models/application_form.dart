@@ -13,6 +13,9 @@ const kFormFieldKeys = [
   'reason', // ✍️ 학생 입력 (P8)
 ];
 
+/// [흐름:요구사항분석 5] AI 분석이 채울 수 있는 칸 (프로필 칸은 AI에 보내지도, AI가 채우지도 않는다)
+const kCallFieldKeys = ['grade', 'eligibility', 'documents', 'deadline', 'submitMethod'];
+
 /// 신청서 칸 1개. source가 "임의 작성 금지"의 근거다 (기획서 장면 05~06)
 /// [수업:2장 Dart] final 필드 + const 생성자 (명명된 매개변수, messageId·filledAt은 선택이라 nullable)
 class FormFieldValue {
@@ -21,6 +24,9 @@ class FormFieldValue {
   final String source; // 'profile' | 'call' | 'student' (빈 칸은 '')
   final String? messageId; // 통화에서 채운 경우 근거 발화
   final int? filledAt; // 통화에서 채운 경우 통화 시작 후 경과 초 (💬 통화 mm:ss)
+  // [흐름:요구사항분석 5] AI 분석(CAIN_FORM=api)으로 채운 칸만 쓴다. Demo 칸은 null·false라 문서에 들어가지 않는다
+  final double? confidence; // AI 확신도 0~1 (0.7 미만이면 '확인 중')
+  final bool stale; // 서류가 바뀌어 이전 서류에서 온 값 (지우지 않고 보관)
 
   const FormFieldValue({
     required this.label,
@@ -28,10 +34,16 @@ class FormFieldValue {
     required this.source,
     this.messageId,
     this.filledAt,
+    this.confidence,
+    this.stale = false,
   });
 
   // [수업:2장 Dart] getter + =>
   bool get isEmpty => value.isEmpty;
+  // 학생이 직접 입력·수정한 칸 → AI가 덮어쓰지 않는다 (병합 규칙 1)
+  bool get editedByUser => source == 'student';
+  // AI 확신도가 기준 미만이면 '확인 중' (점선 표시)
+  bool get checking => confidence != null && confidence! < 0.7;
 
   // 2주차 factory fromJson
   // [통신] [수업:2장 Dart] Firestore Map → 객체
@@ -43,6 +55,8 @@ class FormFieldValue {
       source: json['source'] as String? ?? '',
       messageId: json['messageId'] as String?,
       filledAt: (json['filledAt'] as num?)?.toInt(),
+      confidence: (json['confidence'] as num?)?.toDouble(),
+      stale: json['stale'] as bool? ?? false,
     );
   }
 
@@ -57,6 +71,8 @@ class FormFieldValue {
       'source': source,
       if (messageId != null) 'messageId': messageId,
       if (filledAt != null) 'filledAt': filledAt,
+      if (confidence != null) 'confidence': confidence,
+      if (stale) 'stale': true,
     };
   }
 }
@@ -66,8 +82,9 @@ class FormFieldValue {
 class ApplicationForm {
   final Map<String, FormFieldValue> fields;
   final String status; // 'filling' | 'drafted' | 'ready'
+  final String? noticeId; // [흐름:요구사항분석 5] AI가 찾은 공지 id (CAIN_FORM=api일 때만 저장)
 
-  const ApplicationForm({required this.fields, required this.status});
+  const ApplicationForm({required this.fields, required this.status, this.noticeId});
 
   /// [통신] [수업:2장 Dart] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 6]
   /// 이전 단계: CloudCallService.formSnapshots/getForm → DemoFormRepository.watchForm()/updateFromMessage()/buildFile() → 다음 단계: FormLivePanel·ApplicationViewModel 표시 / FormFillService.fillBytes()
@@ -78,6 +95,7 @@ class ApplicationForm {
       // [수업:2장 Dart] Map.map: 칸마다 하위 Map을 FormFieldValue.fromJson으로 바꾼다
       fields: raw.map((key, value) => MapEntry(key, FormFieldValue.fromJson(value as Map<String, dynamic>))),
       status: json['status'] as String? ?? 'filling',
+      noticeId: json['noticeId'] as String?,
     );
   }
 }

@@ -1,0 +1,120 @@
+// ===== [구조] analysis_result.dart =====
+// 역할: AI 대화 분석 결과(요구사항 판단 + 신청서 칸 값) 모델. calls/{id}/analysis/current 문서와 같은 모양
+// 계층: Model
+// 누가 나를 쓰나: ConversationAnalysisRepository(Api·Demo), ApiFormRepository(병합·저장), CallViewModel(watchAnalysis), 통화 화면 '찾은 서류' 카드
+// 관련 흐름: [흐름:요구사항분석 3] [흐름:요구사항분석 4] [흐름:요구사항분석 5]
+// 수업 개념: [수업:2장 Dart] [수업:11장 구조화된 출력]
+import 'notice.dart';
+
+/// 공지 후보 1개 (AI가 판단한 확신도)
+class AnalysisCandidate {
+  final String noticeId;
+  final double confidence;
+
+  const AnalysisCandidate({required this.noticeId, required this.confidence});
+
+  factory AnalysisCandidate.fromJson(Map<String, dynamic> json) {
+    return AnalysisCandidate(
+      noticeId: json['noticeId'] as String? ?? '',
+      confidence: (json['confidence'] as num? ?? 0).toDouble(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {'noticeId': noticeId, 'confidence': confidence};
+}
+
+/// AI가 대화에서 찾은 칸 값 1개 (근거 발화 id 포함)
+class AnalyzedField {
+  final String value;
+  final double confidence;
+  final String? evidenceMessageId;
+
+  const AnalyzedField({required this.value, required this.confidence, this.evidenceMessageId});
+
+  factory AnalyzedField.fromJson(Map<String, dynamic> json) {
+    return AnalyzedField(
+      value: json['value'] as String? ?? '',
+      confidence: (json['confidence'] as num? ?? 0).toDouble(),
+      evidenceMessageId: json['evidenceMessageId'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'value': value,
+        'confidence': confidence,
+        if (evidenceMessageId != null) 'evidenceMessageId': evidenceMessageId,
+      };
+}
+
+/// [AI] 분석 결과: intent(요구사항 한 줄), noticeId(찾은 공지), confidence(0~1), candidates, fields(칸 키 → 값),
+/// intentChanged(처음 판단이 바뀜), followUpQuestion(더 물어볼 것), notice(양쪽 카드에 보여 줄 공지 내용)
+class AnalysisResult {
+  final String intent;
+  final String? noticeId;
+  final double confidence;
+  final List<AnalysisCandidate> candidates;
+  final Map<String, AnalyzedField> fields;
+  final bool intentChanged;
+  final String? followUpQuestion;
+  final Notice? notice;
+
+  const AnalysisResult({
+    required this.intent,
+    required this.noticeId,
+    required this.confidence,
+    required this.candidates,
+    required this.fields,
+    required this.intentChanged,
+    this.followUpQuestion,
+    this.notice,
+  });
+
+  /// 확신도 0.7 이상이면 확정, 미만이면 '확인 중'
+  static const confirmThreshold = 0.7;
+
+  // 2주차 factory fromJson: analysis/current 문서 → 객체 (fields는 키 → Map)
+  factory AnalysisResult.fromJson(Map<String, dynamic> json) {
+    final rawFields = json['fields'] as Map<String, dynamic>? ?? {};
+    final rawNotice = json['notice'] as Map<String, dynamic>?;
+    return AnalysisResult(
+      intent: json['intent'] as String? ?? '',
+      noticeId: json['noticeId'] as String?,
+      confidence: (json['confidence'] as num? ?? 0).toDouble(),
+      candidates: (json['candidates'] as List? ?? const [])
+          .map((e) => AnalysisCandidate.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      fields: rawFields.map((key, value) => MapEntry(key, AnalyzedField.fromJson(value as Map<String, dynamic>))),
+      intentChanged: json['intentChanged'] as bool? ?? false,
+      followUpQuestion: json['followUpQuestion'] as String?,
+      notice: rawNotice == null ? null : Notice.fromJson(rawNotice),
+    );
+  }
+
+  // 10장 30쪽: analysis/current에 저장할 Map
+  Map<String, dynamic> toJson() {
+    return {
+      'intent': intent,
+      'noticeId': noticeId,
+      'confidence': confidence,
+      'candidates': candidates.map((c) => c.toJson()).toList(),
+      'fields': fields.map((key, value) => MapEntry(key, value.toJson())),
+      'intentChanged': intentChanged,
+      'followUpQuestion': followUpQuestion,
+      if (notice != null) 'notice': notice!.toJson(),
+    };
+  }
+
+  /// 저장 직전에 공지 내용과 의도 변경 여부를 붙인 새 결과 (나머지 값은 그대로)
+  AnalysisResult withNotice(Notice? notice, {required bool intentChanged}) {
+    return AnalysisResult(
+      intent: intent,
+      noticeId: noticeId,
+      confidence: confidence,
+      candidates: candidates,
+      fields: fields,
+      intentChanged: intentChanged,
+      followUpQuestion: followUpQuestion,
+      notice: notice,
+    );
+  }
+}

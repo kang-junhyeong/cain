@@ -42,6 +42,9 @@ flutter:
     - assets/data/services.json
     - assets/data/contacts.json
     - assets/data/scholarships.json
+    # 요구사항 분석: 시연용 공지 3건(CAIN_NOTICE=demo), 용어 사전(받아쓰기 customVocabulary·분석 입력)
+    - assets/data/notices_demo.json
+    - assets/data/glossary.json
     # 장면 07 원본 양식(시연용)과 칸 대응표, 한글 폰트(Noto Sans KR, SIL OFL 1.1)
     - assets/forms/
     - assets/fonts/

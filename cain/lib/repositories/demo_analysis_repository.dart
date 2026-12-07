@@ -1,0 +1,124 @@
+// ===== [구조] demo_analysis_repository.dart =====
+// 역할: AI 없이 키워드 규칙으로 대화를 분석하는 Demo 구현. 신청서 키워드 규칙(keywordFields)도 이 파일 한곳에 둔다.
+//       선택 조건: --dart-define=CAIN_DEMO=true (CAIN_FORM=api일 때), 테스트
+//       DemoFormRepository.updateFromMessage()(CAIN_FORM=demo, 기존 동작)도 keywordFields()를 그대로 쓴다
+// 계층: Repository
+// 누가 나를 쓰나: main.dart, DemoFormRepository, 테스트
+// 내가 쓰는 것: AnalysisResult, ApplicationForm, CallMessage, Notice
+// 관련 흐름: [흐름:신청서작성 1] [흐름:요구사항분석 3]
+// 수업 개념: [수업:7장 Provider MVVM]
+import '../models/analysis_result.dart';
+import '../models/application_form.dart';
+import '../models/call_message.dart';
+import '../models/glossary_term.dart';
+import '../models/notice.dart';
+import 'conversation_analysis_repository.dart';
+
+/// [구조] ConversationAnalysisRepository의 Demo 구현 ★ AI가 아니다
+class DemoAnalysisRepository implements ConversationAnalysisRepository {
+  const DemoAnalysisRepository();
+
+  static const _documentsValue = '신청서, 재학증명서, 성적증명서';
+  static const _englishOk = '(영문 가능)';
+
+  /// Demo 키워드 표: 정보를 말한 사람의 발화로만 채운다 (학생 질문으로는 채우지 않음)
+  /// - 학생: grade ← second-year | sophomore | 학년
+  /// - 담당자: eligibility ← 신청 대상 / documents ← 재학증명서 | 성적증명서
+  ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
+  /// [흐름:신청서작성 1] 반환: 새로 채울 칸 키 → 값 (통화로 이미 채운 칸은 다시 채우지 않음)
+  static Map<String, String> keywordFields(String speaker, String text, ApplicationForm? current) {
+    bool filledByCall(String key) => current?.fields[key]?.source == 'call';
+    final out = <String, String>{};
+    if (speaker == 'student') {
+      // 학년은 학생이 자기 정보를 말할 때 채운다 (프로필 값이 있어도 통화 값으로 한 번 갱신)
+      if (!filledByCall('grade') &&
+          (_hasWord(text, 'second-year') || _hasWord(text, 'sophomore') || _hasKo(text, '학년'))) {
+        out['grade'] = '2학년';
+      }
+    } else {
+      if (!filledByCall('eligibility') && _hasKo(text, '신청 대상')) {
+        out['eligibility'] = '신청 대상 (최종 선발은 서류 심사 후 결정)';
+      }
+
+      final existingDocs = current?.fields['documents'];
+      var docs = existingDocs != null && existingDocs.source == 'call' ? existingDocs.value : null;
+      var docsChanged = false;
+      if (docs == null && (_hasKo(text, '재학증명서') || _hasKo(text, '성적증명서'))) {
+        docs = _documentsValue;
+        docsChanged = true;
+      }
+      if (_hasKo(text, '영문')) {
+        docs ??= _documentsValue;
+        if (!docs.contains(_englishOk)) {
+          docs = '$docs $_englishOk'; // 한 번만 추가
+          docsChanged = true;
+        }
+      }
+      if (docsChanged && docs != null) out['documents'] = docs;
+
+      if (!filledByCall('deadline') && (_hasKo(text, '12월') || _hasKo(text, '마감'))) {
+        out['deadline'] = '12/11 17:00';
+      }
+      if (!filledByCall('submitMethod') && _hasKo(text, '이메일')) {
+        out['submitMethod'] = '공지에 적힌 이메일';
+      }
+    }
+    return out;
+  }
+
+  /// [흐름:요구사항분석 3] Demo 분석: 키워드로 공지를 고르고(근로 → 근로장학금 공지), 발화마다 keywordFields를 모은다
+  @override
+  Future<AnalysisResult> analyze({
+    required List<CallMessage> messages,
+    required List<Notice> candidates,
+    required ApplicationForm? form,
+    required List<GlossaryTerm> glossary,
+    String? currentNoticeId,
+  }) async {
+    final all = messages.map((m) => '${m.original}\n${m.translated}').join('\n');
+    Notice? picked;
+    if (candidates.isNotEmpty) {
+      picked = candidates.first;
+      if (_hasKo(all, '근로') || _hasWord(all, 'work-study')) {
+        for (final n in candidates) {
+          if (n.title.contains('근로')) picked = n;
+        }
+      }
+    }
+    final fields = <String, AnalyzedField>{};
+    var working = form;
+    for (final m in messages) {
+      final found = keywordFields(m.speaker, '${m.original}\n${m.translated}', working);
+      found.forEach((key, value) {
+        fields[key] = AnalyzedField(value: value, confidence: 0.9, evidenceMessageId: m.id);
+      });
+      if (found.isNotEmpty) {
+        working = ApplicationForm(
+          status: working?.status ?? 'filling',
+          fields: {
+            ...?working?.fields,
+            for (final e in found.entries)
+              e.key: FormFieldValue(label: e.key, value: e.value, source: 'call', messageId: m.id),
+          },
+        );
+      }
+    }
+    final noticeId = picked?.id;
+    return AnalysisResult(
+      intent: picked == null ? '' : picked.title,
+      noticeId: noticeId,
+      confidence: picked == null ? 0 : 0.8,
+      candidates: [for (final n in candidates) AnalysisCandidate(noticeId: n.id, confidence: n.id == noticeId ? 0.8 : 0.1)],
+      fields: fields,
+      intentChanged: currentNoticeId != null && noticeId != null && currentNoticeId != noticeId,
+    );
+  }
+
+  // 한국어는 음성 인식이 띄어쓰기를 다르게 적어도("신청대상", "12 월") 걸리도록 양쪽 공백을 지우고 비교
+  static bool _hasKo(String text, String keyword) =>
+      text.replaceAll(RegExp(r'\s+'), '').contains(keyword.replaceAll(RegExp(r'\s+'), ''));
+
+  // [강의 밖] 영어는 RegExp 단어 경계로 비교 (P2 Demo 번역과 같은 방식)
+  static bool _hasWord(String text, String word) =>
+      RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false).hasMatch(text);
+}

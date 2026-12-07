@@ -96,7 +96,10 @@ class AiTextService {
   // - 통화요약 3: 이전 단계: ApiTranslationRepository.summarize()(5개 키 JSON 프롬프트, maxOutputTokens: 600) → ask() → 다음 단계: _decodeObject() → CallSummary.fromJson()
   // - 신청서작성 4: 이전 단계: ApplicationViewModel._polish() → ApiTranslationRepository.polishReason() → ask() → 다음 단계: _decodeObject() → ReasonDraft.fromJson()
   // 매개변수: prompt(완성된 지시문), maxOutputTokens(답 길이 상한, 명명된 선택 매개변수). 반환: AI 답 글자
-  Future<String> ask(String prompt, {int maxOutputTokens = 300}) async {
+  // [AI] [수업:11장 구조화된 출력] responseSchema를 넘기면 responseMimeType 'application/json' + 스키마로 JSON만 받는다
+  //   ([흐름:요구사항분석 3] ApiAnalysisRepository.analyze가 쓴다. 기존 번역·요약 호출은 넘기지 않아 body가 그대로다)
+  Future<String> ask(String prompt,
+      {int maxOutputTokens = 300, Map<String, dynamic>? responseSchema}) async {
     checkGeminiKey(); // [강의 밖] 키가 비면 호출하지 않고 noKey 오류
     // [통신] [비동기] [수업:6장 비동기HTTP] await http.post: 응답이 올 때까지 기다린다 (Future)
     final response = await requestGemini(() => http
@@ -122,6 +125,8 @@ class AiTextService {
               // 생각(thinking)을 최소로 줄여 출력 한도를 먹지 않게 한다 (5장 effort none과 같은 목적)
               // Gemini 3.x는 thinkingBudget: 0을 거부(400)하므로 thinkingLevel: 'minimal'을 쓴다
               'thinkingConfig': {'thinkingLevel': 'minimal'},
+              if (responseSchema != null) 'responseMimeType': 'application/json',
+              if (responseSchema != null) 'responseSchema': responseSchema,
             },
           }),
         )

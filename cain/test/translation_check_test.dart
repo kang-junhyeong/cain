@@ -10,7 +10,8 @@ class _FakeAi extends AiTextService {
   int calls = 0;
 
   @override
-  Future<String> ask(String prompt, {int maxOutputTokens = 300}) async =>
+  Future<String> ask(String prompt,
+          {int maxOutputTokens = 300, Map<String, dynamic>? responseSchema}) async =>
       answers[calls++];
 }
 

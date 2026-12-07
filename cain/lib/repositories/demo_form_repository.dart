@@ -6,10 +6,13 @@
 // 관련 흐름: [흐름:앱시작 1] [흐름:장학금문의 4] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6] [흐름:신청서작성 7]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart] [수업:10장 Firebase]
 
+import '../models/analysis_result.dart';
 import '../models/application_form.dart';
+import '../models/call_message.dart';
 import '../models/user_profile.dart';
 import '../services/cloud_call_service.dart';
 import '../services/form_fill_service.dart';
+import 'demo_analysis_repository.dart';
 import 'form_repository.dart';
 
 /// 시나리오 키워드로 정해진 칸을 채우는 Demo 구현. 저장은 실제 Firestore(calls/{id}/form/current)에 한다.
@@ -23,8 +26,11 @@ class DemoFormRepository implements FormRepository {
       : _service = service,
         _fill = fill;
 
-  // 원본 양식(한국어)의 칸 이름
-  static const _labels = {
+  // ApiFormRepository(자식 클래스)가 같은 Firestore 서비스를 쓰도록 읽기 전용으로 연다
+  CloudCallService get service => _service;
+
+  // 원본 양식(한국어)의 칸 이름 (ApiFormRepository도 같은 이름을 쓴다)
+  static const fieldLabels = {
     'name': '이름',
     'studentId': '학번',
     'department': '학과',
@@ -37,9 +43,6 @@ class DemoFormRepository implements FormRepository {
     'submitMethod': '제출 방법',
     'reason': '신청 사유',
   };
-
-  static const _documentsValue = '신청서, 재학증명서, 성적증명서';
-  static const _englishOk = '(영문 가능)';
 
   /// [흐름:장학금문의 4] [통신] 프로필 6칸(source 'profile')으로 신청서 문서를 처음 만든다. 나머지 칸은 빈 값.
   @override
@@ -57,7 +60,7 @@ class DemoFormRepository implements FormRepository {
       final value = profileValues[key] ?? '';
       // [통신] 모델(FormFieldValue) → Map(toJson)으로 바꿔 Firestore에 넣는다
       fields[key] = FormFieldValue(
-        label: _labels[key]!,
+        label: fieldLabels[key]!,
         value: value,
         source: value.isEmpty ? '' : 'profile',
       ).toJson();
@@ -67,7 +70,7 @@ class DemoFormRepository implements FormRepository {
     await _service.setForm(callId, {'fields': fields, 'status': 'filling'});
   }
 
-  /// Demo 키워드 표: 정보를 말한 사람의 발화로만 채운다 (학생 질문으로는 채우지 않음)
+  /// Demo 키워드 표(DemoAnalysisRepository.keywordFields): 정보를 말한 사람의 발화로만 채운다
   /// - 학생: grade ← second-year | sophomore | 학년
   /// - 담당자: eligibility ← 신청 대상 / documents ← 재학증명서 | 성적증명서
   ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
@@ -86,14 +89,13 @@ class DemoFormRepository implements FormRepository {
     // [통신] [비동기] 현재 문서 Map을 한 번 읽어 ApplicationForm.fromJson
     final data = await _service.getForm(callId);
     final current = data == null ? null : ApplicationForm.fromJson(data);
-    bool filledByCall(String key) => current?.fields[key]?.source == 'call';
 
     final text = '$original\n$translated';
     final updates = <String, dynamic>{};
     // 지역 함수: 채울 칸을 'fields.키' 점 표기 Map에 모은다 (source 'call', 근거 messageId, 경과 시간 filledAt)
     void fill(String key, String value) {
       updates['fields.$key'] = FormFieldValue(
-        label: _labels[key]!,
+        label: fieldLabels[key]!,
         value: value,
         source: 'call',
         messageId: messageId,
@@ -101,54 +103,14 @@ class DemoFormRepository implements FormRepository {
       ).toJson();
     }
 
-    if (speaker == 'student') {
-      // 학년은 학생이 자기 정보를 말할 때 채운다 (프로필 값이 있어도 통화 값으로 한 번 갱신)
-      if (!filledByCall('grade') &&
-          (_hasWord(text, 'second-year') || _hasWord(text, 'sophomore') || _hasKo(text, '학년'))) {
-        fill('grade', '2학년');
-      }
-    } else {
-      if (!filledByCall('eligibility') && _hasKo(text, '신청 대상')) {
-        fill('eligibility', '신청 대상 (최종 선발은 서류 심사 후 결정)');
-      }
-
-      final existingDocs = current?.fields['documents'];
-      var docs = existingDocs != null && existingDocs.source == 'call' ? existingDocs.value : null;
-      var docsChanged = false;
-      if (docs == null && (_hasKo(text, '재학증명서') || _hasKo(text, '성적증명서'))) {
-        docs = _documentsValue;
-        docsChanged = true;
-      }
-      if (_hasKo(text, '영문')) {
-        docs ??= _documentsValue;
-        if (!docs.contains(_englishOk)) {
-          docs = '$docs $_englishOk'; // 한 번만 추가
-          docsChanged = true;
-        }
-      }
-      if (docsChanged && docs != null) fill('documents', docs);
-
-      if (!filledByCall('deadline') && (_hasKo(text, '12월') || _hasKo(text, '마감'))) {
-        fill('deadline', '12/11 17:00');
-      }
-      if (!filledByCall('submitMethod') && _hasKo(text, '이메일')) {
-        fill('submitMethod', '공지에 적힌 이메일');
-      }
-    }
+    // 키워드 규칙은 DemoAnalysisRepository.keywordFields() 한곳에 있다 (규칙·결과는 이전과 같다)
+    DemoAnalysisRepository.keywordFields(speaker, text, current).forEach(fill);
 
     if (updates.isEmpty) return;
     // 10장 30쪽: update({'fields.deadline': {...}}) — 점 표기로 칸 하나만 바꾼다
     // [통신] [비동기] 바뀐 칸만 update
     await _service.updateForm(callId, updates);
   }
-
-  // 한국어는 음성 인식이 띄어쓰기를 다르게 적어도("신청대상", "12 월") 걸리도록 양쪽 공백을 지우고 비교
-  bool _hasKo(String text, String keyword) =>
-      text.replaceAll(RegExp(r'\s+'), '').contains(keyword.replaceAll(RegExp(r'\s+'), ''));
-
-  // [강의 밖] 영어는 RegExp 단어 경계로 비교 (P2 Demo 번역과 같은 방식)
-  bool _hasWord(String text, String word) =>
-      RegExp('\\b${RegExp.escape(word)}\\b', caseSensitive: false).hasMatch(text);
 
   /// [흐름:신청서작성 1] [흐름:신청서작성 2] [통신] [수업:8장 실시간통신] form/current snapshots() → where(존재) → map(ApplicationForm.fromJson)
   @override
@@ -168,7 +130,7 @@ class DemoFormRepository implements FormRepository {
     final updates = <String, dynamic>{'status': 'drafted'};
     values.forEach((key, value) {
       updates['fields.$key'] = FormFieldValue(
-        label: _labels[key] ?? key,
+        label: fieldLabels[key] ?? key,
         value: value,
         source: 'student',
       ).toJson();
@@ -208,5 +170,19 @@ class DemoFormRepository implements FormRepository {
       // yield: Stream에 값 1개를 내보내고 다음 반복으로
       yield FormStep(index: i, done: true);
     }
+  }
+
+  /// [흐름:요구사항분석 1] Demo(CAIN_FORM=demo)는 대화 분석을 하지 않는다 (칸은 updateFromMessage 키워드 규칙이 채움)
+  @override
+  Future<void> analyzeConversation(String callId,
+      {required List<CallMessage> messages, required int elapsed}) async {}
+
+  /// [흐름:요구사항분석 5] [통신] [수업:8장 실시간통신] analysis/current snapshots() → where(존재) → map(AnalysisResult.fromJson)
+  @override
+  Stream<AnalysisResult> watchAnalysis(String callId) {
+    return _service
+        .analysisSnapshots(callId)
+        .where((snap) => snap.exists)
+        .map((snap) => AnalysisResult.fromJson(snap.data()!));
   }
 }

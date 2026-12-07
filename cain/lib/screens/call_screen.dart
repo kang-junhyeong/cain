@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_strings.dart';
 import '../app_theme.dart';
+import '../models/analysis_result.dart';
 import '../models/call_message.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
@@ -41,6 +42,7 @@ class CallScreen extends StatelessWidget {
         callId: callId,
         role: role,
         locale: role == 'student' ? kStudentLang : 'ko', // [시연 고정] 오류 문구도 통화 화면 언어와 같게
+        aiForm: kAiForm, // [흐름:요구사항분석 1] CAIN_FORM=api면 AI 분석 + 양쪽 카드
       )..start(),
       child: const _CallBody(),
     );
@@ -230,6 +232,19 @@ class _CallBodyState extends State<_CallBody> {
               ),
             ),
 
+            // [흐름:요구사항분석 5] 양쪽 폰: AI가 대화에서 찾은 서류 카드 (CAIN_FORM=api일 때만)
+            // [강의 밖] AnimatedSwitcher: 찾은 공지(noticeId)가 바뀌면 카드를 애니메이션으로 교체
+            if (vm.aiForm && vm.analysis?.notice != null)
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 400),
+                child: _FoundNoticeCard(
+                  key: ValueKey(vm.analysis!.noticeId),
+                  analysis: vm.analysis!,
+                  strings: strings,
+                  lang: vm.myLanguage,
+                ),
+              ),
+
             // 메시지 목록: 화자 구분, 원문 + 번역 자막 (시나리오 03 앱 화면)
             Expanded(
               child: ListView(
@@ -364,6 +379,72 @@ class _CallBodyState extends State<_CallBody> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// [흐름:요구사항분석 5] '찾은 서류' 카드: 공지 제목(학생 영어 / 담당자 한국어), 마감, 필요 서류, 확신도
+/// 서류가 바뀌면(intentChanged) "다른 서류를 찾았어요" 안내. 자동 작성 양식이 없는 공지는 원문 확인 안내
+class _FoundNoticeCard extends StatelessWidget {
+  final AnalysisResult analysis;
+  final AppStrings strings;
+  final String lang;
+
+  const _FoundNoticeCard(
+      {super.key, required this.analysis, required this.strings, required this.lang});
+
+  @override
+  Widget build(BuildContext context) {
+    final notice = analysis.notice!;
+    final deadline = notice.deadline?.toLocal();
+    final percent = (analysis.confidence * 100).round();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+            color: analysis.intentChanged ? AppTheme.warning : AppTheme.primary),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('🔎 ${analysis.intentChanged ? strings.foundDifferentNotice : strings.foundNotice}',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textSecondary)),
+              const Spacer(),
+              Text(strings.noticeConfidence(percent),
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: analysis.confidence >= AnalysisResult.confirmThreshold
+                          ? AppTheme.primary
+                          : AppTheme.warning)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(notice.titleFor(lang),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          if (deadline != null)
+            Text(
+                '${strings.noticeDeadline}: ${deadline.month}/${deadline.day} ${deadline.hour.toString().padLeft(2, '0')}:${deadline.minute.toString().padLeft(2, '0')}',
+                style: const TextStyle(fontSize: 13)),
+          if (notice.documents.isNotEmpty)
+            Text('${strings.noticeDocuments}: ${notice.documents.join(', ')}',
+                style: const TextStyle(fontSize: 13)),
+          if (notice.templateId == null)
+            Text(strings.noticeNoTemplate,
+                style: const TextStyle(fontSize: 12, color: AppTheme.warning)),
+          if (lang == 'ko' && analysis.followUpQuestion != null)
+            Text('${strings.followUpLabel}: ${analysis.followUpQuestion}',
+                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+        ],
       ),
     );
   }

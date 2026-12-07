@@ -1,0 +1,38 @@
+[
+  {
+    "id": "scholarship_intl_academic_2026",
+    "title": "2026 외국인 유학생 학업장려장학금 (시연용)",
+    "titleEn": "2026 International Student Academic Encouragement Scholarship (Demo)",
+    "summary": "외국인 유학생 재학생 대상 교내 장학금. 신청서와 증빙 서류를 제출하면 서류 심사 후 선발한다.",
+    "documents": ["신청서", "재학증명서", "성적증명서"],
+    "applyStart": "2026-12-01T09:00+09:00",
+    "deadline": "2026-12-11T17:00+09:00",
+    "url": "https://www.koreatech.ac.kr",
+    "contactId": "contact_student_support",
+    "templateId": "koreatech_campus_scholarship"
+  },
+  {
+    "id": "national_work_study_2026w",
+    "title": "2026 동계방학 국가근로장학금 (시연용)",
+    "titleEn": "2026 Winter National Work-Study Scholarship (Demo)",
+    "summary": "한국장학재단 국가근로장학금. 재단 홈페이지에서 온라인 신청 후 학교 근로지 배정.",
+    "documents": ["한국장학재단 온라인 신청", "재학증명서"],
+    "applyStart": "2026-12-02T09:00+09:00",
+    "deadline": "2026-12-18T18:00+09:00",
+    "url": "https://www.kosaf.go.kr",
+    "contactId": "contact_student_support",
+    "templateId": null
+  },
+  {
+    "id": "academic_excellence_2027s",
+    "title": "2027-1학기 성적우수장학금 (시연용)",
+    "titleEn": "2027 Spring Academic Excellence Scholarship (Demo)",
+    "summary": "직전 학기 성적 우수자 대상. 별도 신청 없이 성적 기준으로 선발하며 이의 신청만 받는다.",
+    "documents": ["성적증명서"],
+    "applyStart": "2027-01-05T09:00+09:00",
+    "deadline": "2027-01-15T17:00+09:00",
+    "url": "https://www.koreatech.ac.kr",
+    "contactId": "contact_student_support",
+    "templateId": null
+  }
+]

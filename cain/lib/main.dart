@@ -15,16 +15,23 @@ import 'package:provider/provider.dart';
 import 'app_strings.dart';
 import 'app_theme.dart';
 import 'config/firebase_config.dart';
+import 'repositories/api_analysis_repository.dart';
+import 'repositories/api_form_repository.dart';
 import 'repositories/api_translation_repository.dart';
 import 'repositories/api_voice_repository.dart';
 import 'repositories/call_repository.dart';
 import 'repositories/contact_repository.dart';
+import 'repositories/conversation_analysis_repository.dart';
+import 'repositories/demo_analysis_repository.dart';
 import 'repositories/demo_form_repository.dart';
+import 'repositories/demo_notice_repository.dart';
 import 'repositories/demo_scholarship_repository.dart';
 import 'repositories/demo_translation_repository.dart';
 import 'repositories/firebase_call_repository.dart';
 import 'repositories/form_repository.dart';
 import 'repositories/demo_voice_repository.dart';
+import 'repositories/glossary_repository.dart';
+import 'repositories/notice_repository.dart';
 import 'repositories/local_service_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'repositories/scholarship_repository.dart';
@@ -63,13 +70,26 @@ Future<void> main() async {
       FirebaseCallRepository(service: cloudCallService);
   final ScholarshipRepository scholarshipRepository =
       DemoScholarshipRepository();
-  // 실제 구현이 아직 없는 Repository는 Demo만 쓴다 (문서 자동 작성은 Demo)
-  final FormRepository formRepository =
-      DemoFormRepository(service: cloudCallService, fill: FormFillService());
-
   // 실제 통역이 기본이다. 키 누락은 오류로 표시하고 모의 응답으로 숨기지 않는다.
   // 모의 모드는 --dart-define=CAIN_DEMO=true로 명시한 경우에만 사용한다.
   const demoMode = bool.fromEnvironment('CAIN_DEMO', defaultValue: false);
+
+  // [흐름:요구사항분석 1] 신청서 칸 채우기: CAIN_FORM=api(기본) → AI 대화 분석 + 병합(ApiFormRepository)
+  //   CAIN_FORM=demo → 이전과 같은 키워드 규칙(DemoFormRepository)
+  // 분석 자체는 CAIN_DEMO=true면 키워드 Demo(DemoAnalysisRepository), 아니면 Gemini(ApiAnalysisRepository)
+  final NoticeRepository noticeRepository = DemoNoticeRepository();
+  final GlossaryRepository glossaryRepository = LocalGlossaryRepository();
+  final ConversationAnalysisRepository analysisRepository = demoMode
+      ? const DemoAnalysisRepository()
+      : ApiAnalysisRepository(AiTextService());
+  final FormRepository formRepository = kAiForm
+      ? ApiFormRepository(
+          service: cloudCallService,
+          fill: FormFillService(),
+          analysis: analysisRepository,
+          notices: noticeRepository,
+          glossary: glossaryRepository)
+      : DemoFormRepository(service: cloudCallService, fill: FormFillService());
   final TranslationRepository translationRepository = demoMode
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());
@@ -92,6 +112,8 @@ Future<void> main() async {
         Provider<CallRepository>.value(value: callRepository),
         Provider<ScholarshipRepository>.value(value: scholarshipRepository),
         Provider<FormRepository>.value(value: formRepository),
+        Provider<NoticeRepository>.value(value: noticeRepository),
+        Provider<GlossaryRepository>.value(value: glossaryRepository),
         // [상태관리] [흐름:앱시작 4] ProfileViewModel은 처음 watch될 때 create가 실행되어 load() 시작
         // - context.read<ProfileRepository>()로 Repository를 넘기고, 앱 언어(kAppLang)로 오류 문구를 만든다.
         ChangeNotifierProvider(

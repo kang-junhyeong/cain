@@ -31,6 +31,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../app_strings.dart';
+import '../models/analysis_result.dart';
 import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_room.dart';
@@ -68,6 +69,9 @@ class CallViewModel extends ChangeNotifier {
   // [통신] 음성 인식 Service (9장 15쪽: 장치 호출은 Service). 테스트에서는 가짜를 넣을 수 있게 선택 인자
   final SpeechService _speech;
 
+  // [흐름:요구사항분석 1] CAIN_FORM=api(kAiForm)면 true: 키워드 규칙 대신 AI 대화 분석, 양쪽 폰이 신청서·분석을 구독
+  final bool _aiForm;
+
   CallViewModel({
     required CallRepository callRepo,
     required TranslationRepository translation,
@@ -77,7 +81,9 @@ class CallViewModel extends ChangeNotifier {
     required this.role,
     required String locale,
     SpeechService? speech,
+    bool aiForm = false,
   })  : _callRepo = callRepo,
+        _aiForm = aiForm,
         _translation = translation,
         _voice = voice,
         _formRepo = formRepo,
@@ -115,6 +121,15 @@ class CallViewModel extends ChangeNotifier {
   StreamSubscription<ApplicationForm>? _formSub;
   final Set<String> _formProcessed = {}; // 같은 메시지를 두 번 처리하지 않게
 
+  // [흐름:요구사항분석 1] AI 대화 분석 (CAIN_FORM=api일 때만)
+  // [비동기] [수업:8장 실시간통신] 디바운스: 발화가 올 때마다 1.5초 타이머를 다시 걸고, 조용해지면 한 번 분석한다
+  static const _analysisDebounce = Duration(milliseconds: 1500);
+  AnalysisResult? _analysis; // analysis/current 최신 값 ('찾은 서류' 카드)
+  StreamSubscription<AnalysisResult>? _analysisSub;
+  Timer? _analysisTimer;
+  bool _analysisRunning = false; // 분석 중에 새 발화가 오면 끝난 뒤 한 번 더
+  bool _analysisAgain = false;
+
   bool _messagesReady = false; // 발화 목록을 한 번이라도 받았는지 (받기 전에는 차례 판단 안 함)
   bool _introAudioDone = false; // 안내 음성 자체는 끝남 ([다시 시도] 때 안내를 다시 틀지 않게)
   bool _retrying = false; // retry() 실행 중
@@ -146,6 +161,8 @@ class CallViewModel extends ChangeNotifier {
   bool get introPlaying => _introPlaying;
   bool get isEnding => _isEnding;
   ApplicationForm? get form => _form;
+  AnalysisResult? get analysis => _analysis;
+  bool get aiForm => _aiForm;
   String get myLanguage => _myLang;
   // [AI] [흐름:통역통화 4] 안내 음성 문장 (app_strings.dart callIntro, 내 언어로)
   String get introText => AppStrings(_myLang).callIntro;
@@ -218,6 +235,7 @@ class CallViewModel extends ChangeNotifier {
     _callSub?.cancel();
     _msgSub?.cancel();
     _formSub?.cancel();
+    _analysisSub?.cancel();
     // [통신] calls/{callId} 문서 → _onRoom
     _callSub = _callRepo.watchCall(callId).listen(
           _onRoom,
@@ -229,7 +247,8 @@ class CallViewModel extends ChangeNotifier {
           onError: (Object error) => _streamFailed(error),
         );
     // [흐름:신청서작성 1] 학생 폰만 calls/{callId}/form/current 구독 → _form → FormLivePanel
-    if (role == 'student') {
+    // (CAIN_FORM=api면 담당자 폰도 구독해 같은 원본 양식 오버레이를 본다)
+    if (role == 'student' || _aiForm) {
       _formSub = _formRepo.watchForm(callId).listen(
         (form) {
           if (_disposed) return;
@@ -237,6 +256,17 @@ class CallViewModel extends ChangeNotifier {
           notifyListeners();
         },
         onError: (Object _) {}, // 패널 실패는 통역 흐름을 막지 않는다
+      );
+    }
+    // [흐름:요구사항분석 5] [통신] 양쪽 폰: calls/{callId}/analysis/current 구독 → _analysis → '찾은 서류' 카드
+    if (_aiForm) {
+      _analysisSub = _formRepo.watchAnalysis(callId).listen(
+        (result) {
+          if (_disposed) return;
+          _analysis = result;
+          notifyListeners();
+        },
+        onError: (Object _) {}, // 카드 실패는 통역 흐름을 막지 않는다
       );
     }
   }
@@ -606,6 +636,11 @@ class CallViewModel extends ChangeNotifier {
       String translated) async {
     if (role != 'student' || _formProcessed.contains(messageId)) return;
     _formProcessed.add(messageId);
+    // [흐름:요구사항분석 1] CAIN_FORM=api: 키워드 규칙 대신 대화 전체 AI 분석을 예약한다
+    if (_aiForm) {
+      _scheduleAnalysis();
+      return;
+    }
     try {
       await _formRepo.updateFromMessage(
         callId,
@@ -616,6 +651,35 @@ class CallViewModel extends ChangeNotifier {
         elapsed: _seconds,
       );
     } catch (_) {} // 패널 갱신 실패는 통역을 막지 않는다
+  }
+
+  /// [흐름:요구사항분석 1] [비동기] [수업:8장 실시간통신] 디바운스 타이머: 이전 타이머 cancel → 1.5초 뒤 _runAnalysis
+  void _scheduleAnalysis() {
+    _analysisTimer?.cancel();
+    _analysisTimer = Timer(_analysisDebounce, _runAnalysis);
+  }
+
+  /// [흐름:요구사항분석 1] [AI] [비동기] FormRepository.analyzeConversation(대화 전체, 통화 경과 초)
+  /// 분석은 뒤에서 돈다: 실패해도 통역·녹음을 막지 않고 로그만 남긴다. 분석 중 새 발화가 오면 끝난 뒤 한 번 더
+  Future<void> _runAnalysis() async {
+    if (_disposed) return;
+    if (_analysisRunning) {
+      _analysisAgain = true;
+      return;
+    }
+    _analysisRunning = true;
+    try {
+      await _formRepo.analyzeConversation(callId,
+          messages: List.of(_messages), elapsed: _seconds);
+    } catch (error) {
+      debugPrint('[분석] 실패: $error');
+    } finally {
+      _analysisRunning = false;
+      if (_analysisAgain && !_disposed) {
+        _analysisAgain = false;
+        _scheduleAnalysis();
+      }
+    }
   }
 
   /// [AI] [수업:5장 생성형AI] AI 오류 종류별 문구 (AppStrings, 한국어·영어)
@@ -733,6 +797,8 @@ class CallViewModel extends ChangeNotifier {
     _callSub?.cancel();
     _msgSub?.cancel();
     _formSub?.cancel();
+    _analysisSub?.cancel();
+    _analysisTimer?.cancel();
     _speech.stop();
     _voice.stop();
     if (!wasEnded) _endSilently(); // await 없이 호출
