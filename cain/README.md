@@ -190,7 +190,7 @@ cain/
 ├── assets/data/*.json         services(홈 카드), contacts(담당 부서), scholarships(장학금),
 │                              notices_demo(시연용 공지 3건), glossary(용어 사전 45개)
 ├── assets/forms/              원본 신청서 PDF + form_map.json(칸 좌표·라벨 대응표)
-├── assets/demo/               [시연 고정] script.json(시연 대본) + audio/*.wav(대본 번역 음성 16개)
+├── assets/demo/               [시연 고정] script.json(시연 대본) + audio/*.wav(대본 번역 음성: 대사 7개 + 문장 파일 10개 + 안내·질문)
 ├── test/                      통역 통화·문장 전송·번역 검사·분석 병합·오버레이·공지·대본 모드·두 폰 흐름 테스트
 ├── tool/live_stt_check.dart   Gemini Live 받아쓰기 연결 점검 (dart run)
 ├── tool/make_script_audio.dart 대본 음성을 Gemini TTS로 미리 생성 (한 번만 실행)
@@ -371,14 +371,16 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 
 | 단계 | 파일 | 함수 | 하는 일 |
 |---|---|---|---|
-| 1 | `main.dart`, `repositories/script_repository.dart`, `models/demo_script.dart` | `LocalScriptRepository.load()` → `DemoScript.fromJson` | `assets/demo/script.json`(대사 9개·안내·요약·사유·카드)을 한 번 읽어 캐시. `kScriptOn`이면 아래 구현을 등록 |
+| 1 | `main.dart`, `repositories/script_repository.dart`, `models/demo_script.dart` | `LocalScriptRepository.load()` → `DemoScript.fromJson` | `assets/demo/script.json`(대사 7개·안내·요약·사유·카드, 7번 `endsCall`)을 한 번 읽어 캐시. `kScriptOn`이면 아래 구현을 등록 |
 | 2 | `repositories/script_translation_repository.dart`, `script_repository.dart` | `translate()` → `matchScript()` | 낱말 겹침(Dice, 한국어는 음절 2개씩)이 `matchThreshold`(0.6) 이상이면 대본 번역문, 아니면 실제 번역(`fallback`). 문장이 나뉘어 와도 문장별로 맞춘다. 요약·사유도 대본 값 |
 | 3 | `repositories/script_voice_repository.dart`, `services/asset_audio_service.dart` | `speak()` → `AssetAudioService.play()` | 대본 문장이면 `assets/demo/audio/*.wav` 재생 → 파일이 없거나 실패하면 실제 TTS → 그것도 실패하면 소리 없이 기다림(통화가 멈추지 않게) |
 | 4 | `repositories/script_analysis_repository.dart` | `analyze()` | **AI 아님.** 대화에 나온 대본 대사 순서대로 칸 값·'찾은 서류' 카드·확신도를 채움 |
 | 5 | `repositories/script_stt_repository.dart`, `viewmodels/call_view_model.dart`, `viewmodels/application_view_model.dart` | `ScriptSttRepository.start()`, `scriptAuto`·`autoAdvance`, `scriptEnd` | `auto`만: 마이크 대신 내 대사를 낱말 단위 자막으로 흘림. 내 차례 `CAIN_SCRIPT_INTERVAL`초 뒤 자동 진행(버튼 문구 [다음 대사]), 내 대사가 끝나면 통화 종료. 신청 사유도 같은 방식 |
 
 - 시험: `test/script_mode_test.dart`(대본 맞추기·음성 대체 순서·결정성), `test/demo_flow_test.dart`(메모리 두 폰으로 장면 01~07, A 실패 주입·B 두 번 비교·C 자동 진행)
-- 대본 음성은 `tool/make_script_audio.dart`가 Gemini TTS로 미리 만들었다(16개, 호출 23회, 약 $0.02).
+- 대본 음성은 `tool/make_script_audio.dart`가 Gemini TTS(`gemini-3.8-flash-lite-tts`, Kore)로 미리 만들었다. 언어별로 대사를 한 번에 읽힌 뒤 대사 시작 시각에서 자르고(`tool/tts_batch.dart`), 조각마다 받아쓰기로 대본과 맞는지 확인한다(최종 대본: 호출 2회, 약 $0.012).
+- 통화 자동 종료: 담당자 폰이 `endsCall` 대사(7번)의 번역 음성 재생을 마치면 `CallViewModel`이 `end()`를 부른다(`scriptClosesCall`, `call_screen.dart`가 B·C에서만 연결).
+- [강의 밖] [자체 테스트 전용] 실제 폰 두 대 자동 검증: `CAIN_MIC=file`(가상 마이크 `services/file_mic_service.dart`, 음성 `assets/selftest/voice/`, `tool/make_selftest_voice.dart`) + `integration_test/*_selftest_test.dart` + `tool/selftest/run_selftest.sh build|run`. 결과는 `selftest_runs/`(git 제외), 요약은 `기획/시연_검증_결과.md` 0장. **촬영 APK에는 `CAIN_MIC`를 붙이지 않는다.**
 
 #### 4-4. 통화요약 `[흐름:통화요약 N]`
 
@@ -616,7 +618,7 @@ AI는 Gemini 하나를 세 경로(텍스트 HTTP, 음성 HTTP, 받아쓰기 Live
 
 - 홈 화면의 서비스 카드·AI 질문 카드·검색 결과·설정 탭 언어 목록은 **[시연 고정]** 모양만 남았고 누르면 아무 동작도 하지 않는다. 동작하는 것은 장학금 문의 카드와 검색 입력(목록 필터)뿐이다.
 - `AppStrings`는 한국어·영어 두 언어다. 학생 화면은 `kStudentLang`('en'), 담당자 화면은 'ko'로 고정이다.
-- 테스트: `flutter test` → **101개 통과, 1개 건너뜀** (`fix/demo-video` `7c8d317`, 2026-12-07. 실제 Gemini를 부르는 `live_translation_test.dart`는 키가 없으면 건너뜀). 시연 안정화로 더한 테스트: `demo_fallback_test.dart`(AI 실패 시 키워드 규칙·Live 실패 시 전환·공지 실패 시 분석 계속), `script_mode_test.dart`(대본 모드), `demo_flow_test.dart`(두 폰 장면 01~07). 그 전에 더한 테스트: `analysis_merge_test.dart`(병합 규칙), `form_overlay_test.dart`(좌표 변환), `segment_splitter_test.dart`(8초 강제 분할), `call_segment_test.dart`(문장 단위 전송·재생·차례 넘김), `firestore_notice_test.dart`(공지 변환·만료). 공지 수집기는 `tools/notice_crawler/tests/test_parser.py` 25개(Python)
+- 테스트: `flutter test` → **140개 통과, 1개 건너뜀** (`fix/demo-video` `9c31e59`, 2026-12-07 밤. 최종 대본 7줄: 패러프레이즈 매칭·교차 매칭 없음·자동 종료·공지 이름 우선·라벨 위치 시험 추가. 실제 Gemini를 부르는 `live_translation_test.dart`는 키가 없으면 건너뜀). 시연 안정화로 더한 테스트: `demo_fallback_test.dart`(AI 실패 시 키워드 규칙·Live 실패 시 전환·공지 실패 시 분석 계속), `script_mode_test.dart`(대본 모드), `demo_flow_test.dart`(두 폰 장면 01~07). 그 전에 더한 테스트: `analysis_merge_test.dart`(병합 규칙), `form_overlay_test.dart`(좌표 변환), `segment_splitter_test.dart`(8초 강제 분할), `call_segment_test.dart`(문장 단위 전송·재생·차례 넘김), `firestore_notice_test.dart`(공지 변환·만료). 공지 수집기는 `tools/notice_crawler/tests/test_parser.py` 25개(Python)
 - 장학금 문의 화면은 바뀌지 않았다(공지 목록 없음). 수집한 공지는 통화 중 '찾은 서류' 카드에만 쓰인다.
 
 ### 10. 실제 구현 vs 시연용 목업 [시연 고정]
@@ -634,7 +636,7 @@ AI는 Gemini 하나를 세 경로(텍스트 HTTP, 음성 HTTP, 받아쓰기 Live
 | | AI 요구사항 분석(구조화된 출력) + 병합 규칙 + 양쪽 폰 '찾은 서류' 카드 (`CAIN_FORM=api`) | `ApiAnalysisRepository`, `ApiFormRepository.mergeAnalysis()`, `_FoundNoticeCard` |
 | | 원본 양식 1쪽 이미지 위 실시간 오버레이 | `FormOverlayView`, `FormFillService.renderFirstPage()` |
 | | 학교 장학공지 매일 수집 → Firestore `notices` → 앱 읽기(10분 캐시) | `tools/notice_crawler`, `FirestoreNoticeRepository` |
-| **코드 안의 목업** | 신청서 칸 채우기(`CAIN_FORM=demo`, 또는 `CAIN_DEMO=true`의 분석): **AI 아님.** 말한 사람의 발화에서 키워드가 들리면 **정해진 문자열**을 넣는다 (예: 담당자 "12월"/"마감" → `12/11 17:00`, 학생 "second-year" → `2학년`) | `DemoFormRepository.updateFromMessage()`, `DemoAnalysisRepository.keywordFields()` |
+| **코드 안의 목업** | 신청서 칸 채우기(`CAIN_FORM=demo`, 또는 `CAIN_DEMO=true`의 분석): **AI 아님.** 말한 사람의 발화에서 키워드가 들리면 **정해진 문자열**을 넣는다 (예: 담당자 "12월"/"마감" → `12/11 17:00`, 담당자 "이메일" → `이메일`. 학년은 로그인 프로필 값) | `DemoFormRepository.updateFromMessage()`, `DemoAnalysisRepository.keywordFields()` |
 | | 시연 대본 모드(`CAIN_SCRIPT=true`·`auto`): 대본 문장이면 번역문·음성·칸·카드·요약·사유가 **정해진 값**. 기본 `off`에서는 쓰이지 않는다 | `Script*Repository`, `assets/demo/script.json` |
 | | 시연용 공지 3건(`CAIN_NOTICE=demo`, 기본값). 오버레이 양식(`templateId`)이 있는 공지는 이 중 1건뿐 | `DemoNoticeRepository` (`assets/data/notices_demo.json`) |
 | | 양식 찾기 3단계: 웹에 접속하지 않고 1.5초마다 체크만 켠다. PDF는 앱 assets 파일 | `DemoFormRepository.findForm()` (`async*`/`yield`) |
