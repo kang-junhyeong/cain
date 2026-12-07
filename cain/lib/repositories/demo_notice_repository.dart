@@ -1,7 +1,7 @@
 // ===== [구조] demo_notice_repository.dart =====
 // 역할: 시연용 공지 3건(assets/data/notices_demo.json)을 돌려주는 Demo 구현. 선택 조건: --dart-define=CAIN_NOTICE=demo
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<NoticeRepository>.value) → ApiFormRepository, ScholarshipInquiryViewModel
+// 누가 나를 쓰나: main.dart(Provider<NoticeRepository>.value) → ApiFormRepository
 // 내가 쓰는 것: rootBundle, jsonDecode, Notice.fromJson
 // 관련 흐름: [흐름:요구사항분석 2]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:6장 비동기HTTP]
