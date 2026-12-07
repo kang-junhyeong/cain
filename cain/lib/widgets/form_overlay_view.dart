@@ -150,6 +150,8 @@ class _FormOverlayViewState extends State<FormOverlayView> {
                 ),
             ],
           ),
+          // [흐름:장학금문의 4] 범례: 초록 바탕 칸 = 로그인 프로필에서 가져온 인적사항
+          _profileLegend(strings),
           // [수업:3장 레이아웃] LayoutBuilder: 실제 너비로 배율을 계산한다
           LayoutBuilder(builder: (context, constraints) {
             final width = constraints.maxWidth;
@@ -213,11 +215,28 @@ class _FormOverlayViewState extends State<FormOverlayView> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
+                  if (widget.form?.fields[key]?.source == 'profile')
+                    Text('👤 ${strings.formFromProfile}',
+                        style: const TextStyle(fontSize: 10, color: AppTheme.success)),
                 ],
               ),
             ),
         ],
       ),
+    );
+  }
+
+  /// [흐름:장학금문의 4] '프로필에서 가져옴' 작은 표시 (프로필 칸이 하나라도 있을 때만)
+  Widget _profileLegend(AppStrings strings) {
+    final any = widget.form?.fields.values.any((f) => f.source == 'profile' && f.value.isNotEmpty) == true;
+    if (!any) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(children: [
+        Container(width: 10, height: 10, color: AppTheme.success.withValues(alpha: 0.25)),
+        const SizedBox(width: 4),
+        Text('👤 ${strings.formFromProfile}', style: const TextStyle(fontSize: 11, color: AppTheme.success)),
+      ]),
     );
   }
 
@@ -228,13 +247,18 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     final checking = field?.checking == true;
     final stale = field?.stale == true;
     final highlighted = _highlighted.contains(f.key);
+    final fromProfile = field?.source == 'profile' && text.isNotEmpty;
     final fontSize = (r.height * (f.multiline ? 0.18 : 0.5)).clamp(6.0, 14.0);
     return Positioned.fromRect(
       rect: r,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         decoration: BoxDecoration(
-          color: highlighted ? AppTheme.warning.withValues(alpha: 0.3) : Colors.transparent,
+          color: highlighted
+              ? AppTheme.warning.withValues(alpha: 0.3)
+              : fromProfile
+                  ? AppTheme.success.withValues(alpha: 0.10) // 로그인 프로필 값
+                  : Colors.transparent,
         ),
         child: CustomPaint(
           // [강의 밖] CustomPainter: Flutter 테두리에는 점선이 없어 직접 그린다 ('확인 중' 값)
@@ -283,7 +307,9 @@ class _FormOverlayViewState extends State<FormOverlayView> {
           ? ' · ${strings.formStale}'
           : field.checking
               ? ' · ${strings.formChecking}'
-              : '';
+              : field.source == 'profile'
+                  ? ' · 👤 ${strings.formFromProfile}'
+                  : '';
       rows.add(AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         color: _highlighted.contains(key) ? AppTheme.warning.withValues(alpha: 0.25) : Colors.transparent,

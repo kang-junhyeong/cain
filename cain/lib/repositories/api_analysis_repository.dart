@@ -97,7 +97,7 @@ class ApiAnalysisRepository implements ConversationAnalysisRepository {
         'scholarship officer. Using ONLY the INPUT JSON below:\n'
         '1. Decide which notice in noticeCandidates the student needs. Set noticeId to one of the candidate ids, '
         'or null if no candidate fits. Rate confidence 0..1 for it and for each candidate.\n'
-        '2. Extract values for formFields (grade, eligibility, documents, deadline, submitMethod) only when the '
+        '2. Extract values for formFields (eligibility, documents, deadline, submitMethod) only when the '
         'conversation or the chosen notice states them. Write values in Korean. Put the id of the message that '
         'supports each value in evidenceMessageId. Never guess; omit fields without evidence.\n'
         '3. Do not change values whose editedByUser is true.\n'

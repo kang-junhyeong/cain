@@ -46,7 +46,8 @@ class DemoFormRepository implements FormRepository {
     'reason': '신청 사유',
   };
 
-  /// [흐름:장학금문의 4] [통신] 프로필 6칸(source 'profile')으로 신청서 문서를 처음 만든다. 나머지 칸은 빈 값.
+  /// [흐름:장학금문의 4] [통신] 통화 시작 순간: 로그인 프로필로 인적사항 6칸(source 'profile')을 채워 신청서 문서를 처음 만든다.
+  /// 나머지 칸(대화로 채울 칸·신청 사유)은 빈 값. 프로필 칸은 이후 대화·AI가 덮어쓰지 않는다 (mergeAnalysis 규칙 1)
   @override
   Future<void> initFromProfile(String callId, UserProfile profile) async {
     final profileValues = {
@@ -73,7 +74,7 @@ class DemoFormRepository implements FormRepository {
   }
 
   /// Demo 키워드 표(DemoAnalysisRepository.keywordFields): 정보를 말한 사람의 발화로만 채운다
-  /// - 학생: grade ← second-year | sophomore | 학년
+  /// - 학생 발화: 채우는 칸 없음 (인적사항 6칸은 initFromProfile의 로그인 프로필 값)
   /// - 담당자: eligibility ← 신청 대상 / documents ← 재학증명서 | 성적증명서
   ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
   /// [흐름:신청서작성 1] [AI] AI 추출 대신 키워드 표로 칸을 채우는 Demo.
@@ -106,7 +107,9 @@ class DemoFormRepository implements FormRepository {
     }
 
     // 키워드 규칙은 DemoAnalysisRepository.keywordFields() 한곳에 있다 (규칙·결과는 이전과 같다)
-    DemoAnalysisRepository.keywordFields(speaker, text, current).forEach(fill);
+    DemoAnalysisRepository.keywordFields(speaker, text, current).forEach((key, value) {
+      if (!kProfileFieldKeys.contains(key)) fill(key, value); // 프로필 칸은 대화로 덮어쓰지 않는다
+    });
 
     if (updates.isEmpty) return;
     // 10장 30쪽: update({'fields.deadline': {...}}) — 점 표기로 칸 하나만 바꾼다

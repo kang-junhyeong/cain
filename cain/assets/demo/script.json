@@ -42,7 +42,7 @@
       "original": "I'm a second-year international undergraduate student. Can I apply for this scholarship?",
       "translated": "저는 2학년 외국인 학부생입니다. 이 장학금을 신청할 수 있나요?",
       "audio": "demo/audio/s02_student_grade.wav",
-      "fields": {"grade": "2학년"},
+      "fields": {},
       "cardConfidence": 0.82,
       "followUpQuestion": null
     },

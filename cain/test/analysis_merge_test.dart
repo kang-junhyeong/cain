@@ -170,7 +170,8 @@ void main() {
 
   group('DemoAnalysisRepository', () {
     test('keywordFields: 기존 키워드 규칙과 같은 값', () {
-      expect(DemoAnalysisRepository.keywordFields('student', "I'm a second-year student", null), {'grade': '2학년'});
+      // 학생 발화로는 칸을 채우지 않는다 (학년 등 인적사항은 로그인 프로필 값)
+      expect(DemoAnalysisRepository.keywordFields('student', "I'm a second-year student", null), isEmpty);
       expect(DemoAnalysisRepository.keywordFields('staff', '재학증명서와 성적증명서가 필요하고 영문도 됩니다. 마감은 12월 11일', null), {
         'documents': '신청서, 재학증명서, 성적증명서 (영문 가능)',
         'deadline': '12/11 17:00',

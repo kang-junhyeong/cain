@@ -708,7 +708,7 @@ class CallViewModel extends ChangeNotifier {
           sourceLang: _myLang,
           targetLang: _otherLang);
       if (_disposed || _state == CallState.ended || _isEnding) return;
-      // [흐름:신청서작성 1] 내가 한 말로도 칸을 갱신 (학생 폰: 학년 등 학생 발화 규칙)
+      // [흐름:신청서작성 1] 내가 한 말로도 칸을 갱신 (인적사항은 로그인 프로필 값이라 대화로 바꾸지 않는다)
       _updateForm(id, role, original, _pendingTranslation!);
       _pendingId = null;
       _pendingTranslation = null;

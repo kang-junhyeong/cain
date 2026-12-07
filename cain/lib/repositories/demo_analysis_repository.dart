@@ -22,7 +22,7 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
   static const _englishOk = '(영문 가능)';
 
   /// Demo 키워드 표: 정보를 말한 사람의 발화로만 채운다 (학생 질문으로는 채우지 않음)
-  /// - 학생: grade ← second-year | sophomore | 학년
+  /// - 학생 발화: 채우는 칸 없음 (학년 같은 인적사항은 로그인 프로필 값이고 대화로 바꾸지 않는다)
   /// - 담당자: eligibility ← 신청 대상 / documents ← 재학증명서 | 성적증명서
   ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
   /// [흐름:신청서작성 1] 반환: 새로 채울 칸 키 → 값 (통화로 이미 채운 칸은 다시 채우지 않음)
@@ -30,13 +30,7 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
     // 'call'(AI)과 'rule'(AI 실패 대체) 모두 통화에서 채운 값
     bool filledByCall(String key) => current?.fields[key]?.fromCall == true;
     final out = <String, String>{};
-    if (speaker == 'student') {
-      // 학년은 학생이 자기 정보를 말할 때 채운다 (프로필 값이 있어도 통화 값으로 한 번 갱신)
-      if (!filledByCall('grade') &&
-          (_hasWord(text, 'second-year') || _hasWord(text, 'sophomore') || _hasKo(text, '학년'))) {
-        out['grade'] = '2학년';
-      }
-    } else {
+    if (speaker != 'student') {
       if (!filledByCall('eligibility') && _hasKo(text, '신청 대상')) {
         out['eligibility'] = '신청 대상 (최종 선발은 서류 심사 후 결정)';
       }

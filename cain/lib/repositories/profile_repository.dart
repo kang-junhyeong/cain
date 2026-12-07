@@ -1,6 +1,6 @@
 // ===== [구조] profile_repository.dart =====
-// 역할: 익명 로그인을 보장하고, 실행할 때 정한 역할(CAIN_ROLE)의 시연용 프로필을 돌려준다.
-//       [시연 고정] 가입 화면 없이 프로필을 코드에 고정한다. abstract 없이 구체 클래스 하나.
+// 역할: 익명 로그인을 보장하고, 실행할 때 정한 역할(CAIN_ROLE)의 '로그인 사용자 프로필'을 돌려준다.
+//       [시연 고정] 시연용 고정 로그인 정보(실서비스에서는 학교 계정 로그인으로 교체). 가입·입력 화면 없이 코드에 고정한다. abstract 없이 구체 클래스 하나.
 // 계층: Repository
 // 누가 나를 쓰나: ProfileViewModel(main.dart의 ChangeNotifierProvider에서 생성), main.dart(Provider<ProfileRepository>.value 등록)
 // 내가 쓰는 것: CloudCallService(Firebase Auth), UserProfile
@@ -10,7 +10,8 @@
 import '../models/user_profile.dart';
 import '../services/cloud_call_service.dart';
 
-/// [시연 고정] 학생 프로필: 신청서의 프로필 칸(이름·학번·학과·전화·이메일)에 그대로 들어간다
+/// [시연 고정] 시연용 고정 로그인 정보 (실서비스에서는 학교 계정 로그인으로 교체).
+/// '로그인 사용자 프로필'로 쓰며, 통화 시작 순간 신청서 인적사항 6칸(이름·학번·학과·학년·연락처·이메일)에 그대로 들어간다
 const kDemoStudent = UserProfile(
   role: 'student',
   name: 'Minh Tran',
@@ -18,12 +19,12 @@ const kDemoStudent = UserProfile(
   email: 'student@example.com',
   studentId: '2026000001',
   department: '컴퓨터공학부',
-  // grade는 비워 둔다: 통화에서 "second-year"라고 말하면 학년 칸이 채워지는 장면을 보여 주려고
+  grade: '2학년',
   nationality: 'Vietnam',
   language: 'en',
 );
 
-/// [시연 고정] 담당자 프로필: departmentId로 이 부서에 걸려 온 통화만 받는다 (scholarships.json의 contactId와 같게)
+/// [시연 고정] 시연용 고정 로그인 정보 (실서비스에서는 학교 계정 로그인으로 교체). 담당자 프로필: departmentId로 이 부서에 걸려 온 통화만 받는다 (scholarships.json의 contactId와 같게)
 const kDemoStaff = UserProfile(
   role: 'staff',
   name: '학생지원팀 담당자',

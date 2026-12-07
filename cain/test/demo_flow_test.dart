@@ -523,7 +523,8 @@ void main() {
     expect(r.notices.any((n) => n.contains('keyword rules')), isTrue); // 학생 화면
     expect(r.notices.any((n) => n.startsWith('staff:') && n.contains('키워드 규칙')), isTrue); // 담당자 화면
     final last = r.lines.last.fields;
-    expect(last['grade'], '2학년');
+    expect(last.containsKey('grade'), isFalse); // 학년은 대화가 아니라 로그인 프로필 (아래 장면 01 프로필 6칸)
+    expect(r.scenes['01'], contains('신청서 프로필 칸 6개'));
     expect(last['documents'], contains('재학증명서'));
     expect(last['deadline'], '12/11 17:00');
     expect(last['submitMethod'], '공지에 적힌 이메일');

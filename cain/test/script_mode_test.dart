@@ -235,11 +235,10 @@ void main() {
         expect(r.source, 'script');
         expect(r.confidence, l.cardConfidence);
       }
-      expect(snapshots[0], {'grade': '2학년'});
+      expect(snapshots[0], isEmpty); // 학생 첫 대사(2학년)는 인적사항이라 칸을 채우지 않는다
       expect(snapshots[3]['documents'], '신청서, 재학증명서, 성적증명서');
       expect(snapshots[5]['documents'], '신청서, 재학증명서, 성적증명서 (영문 가능)');
       expect(snapshots.last, {
-        'grade': '2학년',
         'eligibility': '신청 대상 (최종 선발은 서류 심사 후 결정)',
         'documents': '신청서, 재학증명서, 성적증명서 (영문 가능)',
         'deadline': '12/11 17:00',

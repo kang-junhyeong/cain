@@ -83,11 +83,11 @@ void main() {
         await repo.analyzeConversation('call', messages: _talk, elapsed: 42);
 
         final form = cloud.currentForm!;
-        expect(form.fields['grade']?.value, '2학년');
+        expect(form.fields['grade'], isNull); // 인적사항은 대화·규칙으로 채우지 않는다 (로그인 프로필)
         expect(form.fields['documents']?.value, '신청서, 재학증명서, 성적증명서');
         expect(form.fields['deadline']?.value, '12/11 17:00');
         expect(form.fields['submitMethod']?.value, '공지에 적힌 이메일');
-        for (final key in ['grade', 'documents', 'deadline', 'submitMethod']) {
+        for (final key in ['documents', 'deadline', 'submitMethod']) {
           expect(form.fields[key]?.source, 'rule', reason: key);
           expect(form.fields[key]?.filledAt, 42);
         }
@@ -117,7 +117,7 @@ void main() {
     final repo = MemFormRepository(cloud,
         analysis: FailingAnalysis(const AiApiException(429, 'quota')), notices: FailingNotices());
     await repo.analyzeConversation('call', messages: _talk, elapsed: 10);
-    expect(cloud.currentForm!.fields.values.where((f) => f.value.isNotEmpty).length, 4);
+    expect(cloud.currentForm!.fields.values.where((f) => f.value.isNotEmpty).length, 3); // 서류·마감·제출 방법 (학년은 프로필 칸)
     expect(AnalysisResult.fromJson(cloud.analysis!).notice, isNull); // 공지가 없으니 카드만 없다
   });
 

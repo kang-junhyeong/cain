@@ -13,8 +13,13 @@ const kFormFieldKeys = [
   'reason', // ✍️ 학생 입력 (P8)
 ];
 
-/// [흐름:요구사항분석 5] AI 분석이 채울 수 있는 칸 (프로필 칸은 AI에 보내지도, AI가 채우지도 않는다)
-const kCallFieldKeys = ['grade', 'eligibility', 'documents', 'deadline', 'submitMethod'];
+/// [흐름:장학금문의 4] 로그인 정보(프로필)로 통화 시작 때 채우는 인적사항 6칸 (source 'profile').
+/// 대화·키워드 규칙·대본·AI 어느 것도 이 칸을 덮어쓰지 않는다
+const kProfileFieldKeys = ['name', 'studentId', 'department', 'grade', 'phone', 'email'];
+
+/// [흐름:요구사항분석 5] 대화로 채우는 칸 (신청 자격·제출 서류·마감·제출 방법). 신청 사유는 학생이 따로 말한다
+/// 프로필 칸은 AI에 보내지도, AI가 채우지도 않는다
+const kCallFieldKeys = ['eligibility', 'documents', 'deadline', 'submitMethod'];
 
 /// 신청서 칸 1개. source가 "임의 작성 금지"의 근거다 (기획서 장면 05~06)
 /// [수업:2장 Dart] final 필드 + const 생성자 (명명된 매개변수, messageId·filledAt은 선택이라 nullable)
