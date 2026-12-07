@@ -2,14 +2,15 @@
 // 역할: 원본 양식 PDF 1쪽 이미지 위에 신청서 값을 실시간으로 겹쳐 보여 주는 공용 위젯("홀로그램")
 //       통화 화면(학생·담당자 폰 모두, 항상 펼침)과 신청서 작성 화면이 같은 위젯을 쓴다. CAIN_FORM=api일 때 쓰인다(demo는 FormLivePanel).
 // 계층: View (공용 위젯)
-// 누가 나를 쓰나: CallScreen(양쪽 폰), FormWorkScreen
-// 내가 쓰는 것: FormRepository(loadTemplate·loadPageImage, read로 가져옴), FormTemplate, ApplicationForm, FormFillService.valueOf(출력과 같은 값 규칙)
+// 누가 나를 쓰나: FormOverlayView ← call_screen.dart _FormAreaState.build()(양쪽 폰), form_work_screen.dart _FormWorkBodyState.build()
+//               NoticeCheckingRow ← call_screen.dart _FormAreaState.build() / overlayRect ← 이 파일 build()와 test/form_overlay_test.dart
+// 내가 쓰는 것: FormRepository(loadTemplate·loadPageImage, read로 가져옴), FormTemplate·TemplateField, ApplicationForm·kFormFieldKeys, FormFillService.valueOf(출력과 같은 값 규칙)
 // 관련 흐름: [흐름:요구사항분석 5] [흐름:신청서작성 1]
 // 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신](Timer.periodic)
 //
 // 표시 규칙
 // - 좌표: form_map의 pt 값 × (화면 너비 / 페이지 너비)  → overlayRect()
-// - 학생 화면: 원본 한국어 라벨 바로 아래에 영어 라벨을 반투명으로 (예: 성명 → Name). [안내 숨기기]로 끈다
+// - 학생 화면: 원본 한국어 라벨 옆(기본 바로 아래, form_map의 labelAt에 따라 위·왼쪽)에 영어 라벨을 반투명으로 (예: 성명 → Name). [안내 숨기기]로 끈다
 // - 담당자 화면: 영어 라벨 없이 값만 (한국어만)
 // - 값이 새로 들어오면 타이핑되듯 한 글자씩(typingInterval, 기본 35ms/글자) + 다 쓴 뒤 2초 강조
 // - 채워지는 칸이 화면 밖이면 그 칸까지 자동 스크롤 (Scrollable.ensureVisible)
@@ -37,13 +38,16 @@ Rect overlayRect(List<double> pt, {required double pageWidth, required double vi
 
 /// [구조] 원본 양식 오버레이. form은 화면의 ViewModel(watchForm)이 넘겨준다
 class FormOverlayView extends StatefulWidget {
+  /// 화면의 ViewModel이 넘겨준 신청서(form/current 구독 값). null이면 아직 못 받음
   final ApplicationForm? form;
+  /// 화면 언어 문구 (학생 영어 / 담당자 한국어)
   final AppStrings strings;
   final bool showEnglishLabels; // 학생 화면만 true
   final Map<String, String> liveValues; // 저장 전 임시 값 (점선). 예: {'reason': 받아쓰기 중간 결과}
   final Duration typingInterval; // 한 글자가 나타나는 간격 (Duration.zero면 바로 전체)
   // [흐름:요구사항분석 5] 통화 중 서류를 찾아 양식이 처음 나타날 때 true: 이미 있는 값(인적사항 6칸 → 그 사이 대화로 나온 칸)을
   // 칸 순서대로 한 칸씩 타이핑한다. false(기본)면 처음 받은 값은 바로 보여 준다 (신청서 작성 화면은 이미 공개된 상태로 시작)
+  // [시험:Q27] 통화 화면 _FormArea가 서류 공개 순간에 true(_typeIn)로 넘긴다
   final bool typeInitialValues;
 
   const FormOverlayView({
@@ -84,6 +88,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
   @override
   void initState() {
     super.initState();
+    // [시험:Q28] typeInitialValues면 이미 있는 값을 칸 순서대로 0글자부터 타이핑할 준비(_shown[key] = 0)
     if (widget.typeInitialValues && widget.typingInterval > Duration.zero) {
       var total = 0;
       for (final key in kFormFieldKeys) {
@@ -129,6 +134,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
 
   /// [수업:4장 상태관리] didUpdateWidget: 새로 채워지거나 바뀐 칸 → 타이핑 시작 + 강조 + 자동 스크롤
   /// 앞부분이 같으면(받아쓰기 중간 결과가 늘어나는 경우) 이미 보여 준 글자 뒤부터 이어서 친다
+  /// [시험:Q28] watchForm으로 새 form이 오면 바뀐 칸을 찾아 타이핑(_startTyping) + 강조(_highlight) + 자동 스크롤(_scrollTo)
   @override
   void didUpdateWidget(covariant FormOverlayView oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -168,6 +174,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
   }
 
   /// [수업:8장 실시간통신] Timer.periodic: 칠 글자가 남은 칸마다 한 글자씩 늘린다. 다 치면 멈춘다
+  /// [시험:Q28] FormOverlayView 타이핑: typingInterval(기본 35ms)마다 _shown[key]를 한 글자씩 늘린다
   void _startTyping() {
     if (_typer != null) return;
     _typer = Timer.periodic(widget.typingInterval, (t) {

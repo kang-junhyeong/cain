@@ -66,32 +66,38 @@ class _InquiryBodyState extends State<_InquiryBody> {
 
   /// [흐름:장학금문의 2] [부서 찾기] 버튼: Form validate → vm.lookup(url, locale)
   /// 이전 단계: [흐름:장학금문의 1] 화면 진입 → 다음 단계: [흐름:장학금문의 3] ScholarshipInquiryViewModel.lookup()
+  /// [시험:Q08] [Find the office] 버튼 → _InquiryBodyState._lookup() → ScholarshipInquiryViewModel.lookup(url, locale)
   Future<void> _lookup() async {
     // 4주차 Form + validator
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     // [비동기] [상태관리] read로 ViewModel 호출. 결과(scholarship·contact·errorMessage)는 build의 watch가 받아 _ResultCard로 표시
+    // [시험:Q08] lookup 안에서 ScholarshipRepository.findByUrl → ContactRepository.getById 순서로 부른다
     await context.read<ScholarshipInquiryViewModel>().lookup(_urlCtrl.text, locale);
   }
 
   /// [흐름:장학금문의 4] [흐름:장학금문의 5] [통화 요청] 버튼: vm.startCall → callId를 받으면 CallScreen으로 이동
   /// 이전 단계: [흐름:장학금문의 3] lookup() 결과 카드 → 다음 단계: [흐름:통역통화 3] CallScreen
+  /// [시험:Q09] [Start interpreted call] 버튼 → _InquiryBodyState._startCall()
   Future<void> _startCall() async {
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     // [상태관리] 시연용 학생 프로필(앱 전체 ProfileViewModel) → 신청서 초기값(FormRepository.initFromProfile)에 쓰인다
     final profile = context.read<ProfileViewModel>().profile;
     // [비동기] [흐름:장학금문의 4] startCall: CallRepository.createCall(status 'calling') → FormRepository.initFromProfile. 실패하면 null
+    // [시험:Q09][시험:Q26] ScholarshipInquiryViewModel.startCall(locale, profile): createCall → initFromProfile(인적사항 6칸, source 'profile')
     final callId = await context.read<ScholarshipInquiryViewModel>().startCall(locale, profile);
     if (!mounted || callId == null) return; // await 뒤 mounted 확인
     // 4주차: Navigator.push(MaterialPageRoute) + 생성자 전달, pop 결과 'home'은 위로 전달
     // [화면이동] [흐름:장학금문의 5] 생성자로 callId, role: 'student' 전달. pop으로 String('home')을 돌려받는다
+    // [시험:Q09] Navigator.push<String>(CallScreen(callId: callId, role: 'student'))
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => CallScreen(callId: callId, role: 'student')),
     );
     if (!mounted) return;
     // [화면이동] 'home'이면 이 화면도 pop(context, 'home')으로 위(HomeScreen)에 전달
+    // [시험:Q09] 'home'을 돌려받으면 Navigator.pop(context, 'home')으로 HomeScreen까지 전달
     if (result == 'home') Navigator.pop(context, 'home');
   }
 
@@ -110,6 +116,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     const strings = AppStrings(locale);
     // [상태관리] watch: ViewModel이 notifyListeners할 때마다 재빌드
+    // [시험:Q43] context.watch: notifyListeners마다 build 재실행 (버튼 콜백 안에서는 context.read)
     final vm = context.watch<ScholarshipInquiryViewModel>();
     // [비동기] 조회 중·통화 생성 중에는 버튼을 막는다
     final busy = vm.isLoading || vm.isStarting;
@@ -124,6 +131,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
             key: _formKey,
             child: Column(
               children: [
+                // [시험:Q36] 장학금 공지 URL 칸: validator 없음
                 TextFormField(
                   controller: _urlCtrl,
                   keyboardType: TextInputType.url,
@@ -135,6 +143,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
                   maxLines: 3,
                   decoration: InputDecoration(labelText: strings.requestLabel, hintText: strings.requestHint),
                   // [입력검증] 요청 메모 300자 초과 차단 (URL 칸에는 validator가 없다)
+                  // [시험:Q36] validator ①: 요청 메모 trim 길이가 300자(_maxLength) 초과면 requestTooLong 문구. 빈 값은 허용
                   validator: (value) {
                     if ((value ?? '').trim().length > _maxLength) return strings.requestTooLong(_maxLength);
                     return null;
@@ -145,6 +154,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
+            // [시험:Q08] [Find the office] 버튼 onPressed: 조회·통화 생성 중(busy)이면 null(비활성), 아니면 _lookup
             onPressed: busy ? null : _lookup,
             icon: const Icon(Icons.search),
             label: Text(strings.findDepartment),
@@ -173,6 +183,7 @@ class _InquiryBodyState extends State<_InquiryBody> {
             const SizedBox(height: 16),
             FilledButton.icon(
               // [흐름:장학금문의 4] [통화 요청] → _startCall()
+              // [시험:Q09] [Start interpreted call] 버튼 onPressed → _startCall
               onPressed: busy ? null : _startCall,
               icon: const Icon(Icons.call),
               label: Text(strings.startInterpretCall),

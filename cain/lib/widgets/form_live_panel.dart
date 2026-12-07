@@ -1,7 +1,7 @@
 // ===== [구조] form_live_panel.dart =====
 // 역할: 신청서 칸 이름·값·출처 아이콘을 보여 주고, 새로 채워진 칸을 2초간 강조하는 공용 패널(장면 05).
 // 계층: 공용 위젯
-// 누가 나를 쓰나: CallScreen _CallBodyState.build()(학생, 접기·펼치기), FormWorkScreen _FormWorkBodyState.build()
+// 누가 나를 쓰나: CallScreen _CallBodyState.build()(양쪽 폰, 항상 펼침), FormWorkScreen _FormWorkBodyState.build() — 둘 다 CAIN_FORM=demo일 때만 (api면 FormOverlayView)
 // 내가 쓰는 것: ApplicationForm·FormFieldValue·kFormFieldKeys, AppStrings, AppTheme, dart:async Timer
 // 관련 흐름: [흐름:신청서작성 1]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리]
@@ -11,13 +11,15 @@ import '../app_strings.dart';
 import '../app_theme.dart';
 import '../models/application_form.dart';
 
-/// 통화 화면(학생)과 AI 작업 화면이 함께 쓰는 신청서 패널 (기획서 장면 05)
+/// 통화 화면(양쪽 폰)과 AI 작업 화면이 함께 쓰는 신청서 패널 (기획서 장면 05, CAIN_FORM=demo)
 /// 값은 각 화면의 ViewModel(watchForm)이 넘겨준다. 칸 이름 · 값 · 출처 아이콘
 /// [구조] [흐름:신청서작성 1] watchForm 스트림 → 화면 ViewModel의 form → 이 위젯의 form 인자로 들어와 칸이 채워진다
 /// [수업:2장 Dart] 명명된 매개변수: form·strings는 required, expanded 기본값 true, onHeaderTap은 선택(null이면 접기 기능 없음)
 class FormLivePanel extends StatefulWidget {
+  /// 화면 ViewModel이 넘겨준 신청서 (null이면 칸을 모두 빈 칸으로 표시)
   final ApplicationForm? form;
   final AppStrings strings;
+  /// true면 칸 목록까지 펼쳐 보여 준다 (기본 true)
   final bool expanded;
   final VoidCallback? onHeaderTap; // 있으면 헤더를 눌러 접기·펼치기
 
@@ -76,7 +78,7 @@ class _FormLivePanelState extends State<FormLivePanel> {
     return '$m:$s';
   }
 
-  /// 출처 아이콘: profile(👤 프로필) / call(💬 통화 + 채운 시각 mm:ss) / student(✍️ 학생 입력)
+  /// 출처 아이콘: profile(👤 프로필) / call(💬 통화 + 채운 시각 mm:ss) / rule(💬 규칙 + mm:ss) / student(✍️ 학생 입력)
   String _sourceText(FormFieldValue field) {
     final strings = widget.strings;
     switch (field.source) {

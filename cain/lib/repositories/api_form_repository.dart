@@ -3,8 +3,9 @@
 //       신청서 만들기·구독·학생 입력 저장·PDF 만들기는 DemoFormRepository와 같아서 물려받고(extends),
 //       칸 채우기만 "키워드 규칙" 대신 "AI 분석 + 병합 규칙"으로 바꾼다.
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<FormRepository>.value) → CallViewModel(analyzeConversation, watchAnalysis), 나머지는 DemoFormRepository와 같음
-// 내가 쓰는 것: ConversationAnalysisRepository(analyze), NoticeRepository(latest, rankNotices), GlossaryRepository(load),
+// 누가 나를 쓰나: main.dart(Provider<FormRepository>.value) → CallViewModel(analyzeConversation, previewFromSpeech, watchAnalysis), 나머지는 DemoFormRepository와 같음
+//   (initFromProfile·watchForm·saveStudentAnswers·buildFile 등은 고치지 않고 DemoFormRepository 코드를 그대로 물려받는다)
+// 내가 쓰는 것: ConversationAnalysisRepository(analyze·previewFields), NoticeRepository(latest) + notice_repository.dart의 rankNotices·noticeNamedIn, GlossaryRepository(load),
 //   CloudCallService(getForm·updateForm·getAnalysis·setAnalysis), AnalysisResult, FormFieldValue
 // 관련 흐름: [흐름:요구사항분석 1] [흐름:요구사항분석 2] [흐름:요구사항분석 3] [흐름:요구사항분석 4] [흐름:요구사항분석 5]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:10장 Firebase] [수업:5장 생성형AI]
@@ -22,6 +23,7 @@ import 'glossary_repository.dart';
 import 'notice_repository.dart';
 
 /// [구조] [AI] FormRepository의 Api 구현 (CAIN_FORM=api)
+// [시험:Q26] initFromProfile은 여기서 override하지 않는다 → 기본(api) 모드에서도 DemoFormRepository.initFromProfile이 실행된다
 class ApiFormRepository extends DemoFormRepository {
   final ConversationAnalysisRepository _analysis;
   final NoticeRepository _notices;
@@ -50,6 +52,7 @@ class ApiFormRepository extends DemoFormRepository {
 
   /// [흐름:요구사항분석 0] 말하는 도중 미리 보기: 분석 구현의 빠른 규칙(previewFields)으로 '확인 중' 값을 먼저 저장한다
   /// - 대본(B): 중간 결과가 대사와 50% 이상 겹치면 그 대사의 칸 / Api(A)·Demo: 키워드 규칙
+  // [시험:Q30] previewFromSpeech: ConversationAnalysisRepository.previewFields → writePreview('확인 중' 값 저장)
   @override
   Future<void> previewFromSpeech(
     String callId, {
@@ -67,11 +70,13 @@ class ApiFormRepository extends DemoFormRepository {
   /// 2) ConversationAnalysisRepository.analyze(대화, 후보, 현재 신청서, 용어 사전, 직전 noticeId)
   /// 3) analysis/current set (양쪽 폰 카드가 snapshots로 받음)
   /// 4) mergeAnalysis()로 바꿀 칸만 form/current update
+  // [시험:Q28][시험:Q29] 대화 전체 분석 → analysis/current 저장 → mergeAnalysis로 form/current 병합. AI 실패 시 ruleFallback
   @override
   Future<void> analyzeConversation(String callId,
       {required List<CallMessage> messages, required int elapsed}) async {
     if (messages.isEmpty) return;
     // [흐름:요구사항분석 2] 공지·용어 사전 읽기가 실패해도(권한 없음·빈 컬렉션 등) 빈 목록으로 분석을 계속한다
+    // [시험:Q29] 공지 읽기 실패 → 빈 목록(const [])으로 분석을 계속한다
     List<Notice> all = const [];
     try {
       all = await _notices.latest();
@@ -94,6 +99,7 @@ class ApiFormRepository extends DemoFormRepository {
     // [흐름:요구사항분석 3] AI 분석. 실패하면(키 오류·429·시간 초과·JSON 오류) 키워드 규칙으로 대신 채운다 (source 'rule')
     AnalysisResult result;
     try {
+      // [시험:Q28] ConversationAnalysisRepository.analyze (실제 ApiAnalysisRepository / B모드 ScriptAnalysisRepository / CAIN_DEMO DemoAnalysisRepository)
       result = await _analysis.analyze(
         messages: messages,
         candidates: candidates,
@@ -102,6 +108,7 @@ class ApiFormRepository extends DemoFormRepository {
         currentNoticeId: previousId,
       );
     } catch (error) {
+      // [시험:Q29] AI 분석 실패 → ruleFallback(키워드 규칙, source 'rule', 실패 이유 failureKind)
       result = await ruleFallback(
         messages: messages,
         candidates: candidates,
@@ -128,6 +135,7 @@ class ApiFormRepository extends DemoFormRepository {
     final latest = latestData == null ? form : ApplicationForm.fromJson(latestData);
     final updates = mergeAnalysis(latest, saved,
         elapsed: elapsed, analyzedMessageIds: {for (final m in messages) m.id});
+    // [시험:Q27][시험:Q28] 병합 결과(revealed·칸 값)를 form/current에 update → 양쪽 폰 watchForm
     if (updates.isNotEmpty) await service.updateForm(callId, updates);
   }
 
@@ -152,6 +160,7 @@ class ApiFormRepository extends DemoFormRepository {
 
   /// [흐름:요구사항분석 3] AI 분석 실패 → DemoAnalysisRepository 키워드 규칙으로 같은 대화를 분석한다 (패널이 비지 않게)
   /// 확신도는 0.75로 낮춰 둔다: 나중에 AI가 성공하면 0.75 이상인 AI 값이 규칙 값을 바꿀 수 있다 (병합 규칙 3)
+  // [시험:Q29] ruleFallback: DemoAnalysisRepository().analyze 결과를 source 'rule' + fallbackReason으로 돌려준다
   static Future<AnalysisResult> ruleFallback({
     required List<CallMessage> messages,
     required List<Notice> candidates,
@@ -200,6 +209,7 @@ class ApiFormRepository extends DemoFormRepository {
       {required int elapsed, Set<String> analyzedMessageIds = const {}}) {
     final updates = <String, dynamic>{};
     // 공개) 서류를 찾았으면(공지 + 확신도 0.7 이상) revealed true → 양쪽 폰이 같은 snapshot으로 카드·양식을 동시에 보여 준다
+    // [시험:Q27] 서류 공개 조건: 아직 숨김 + result.revealsForm(noticeId 있음 + 확신도 0.7 이상) → updates['revealed'] = true
     if (current != null && !current.revealed && result.revealsForm) {
       updates['revealed'] = true;
     }
@@ -208,6 +218,7 @@ class ApiFormRepository extends DemoFormRepository {
     }
     final filled = <String>{};
     // AI 실패 대체(source 'rule')로 채운 칸은 'rule'로 저장한다. AI·대본은 'call'
+    // [시험:Q29] 칸에 저장되는 source 'rule' 표시
     final source = result.source == 'rule' ? 'rule' : 'call';
     result.fields.forEach((key, field) {
       if (!kCallFieldKeys.contains(key) || field.value.trim().isEmpty) return;

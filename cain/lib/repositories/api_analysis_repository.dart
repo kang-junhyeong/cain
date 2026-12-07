@@ -1,8 +1,9 @@
 // ===== [구조] api_analysis_repository.dart =====
 // 역할: Gemini로 통화 대화를 분석하는 실제 구현. 요구사항(어떤 공지·서류인지)과 신청서 칸 값을 JSON으로 받는다.
-//       선택 조건: main.dart에서 CAIN_DEMO가 아닐 때(기본). CAIN_FORM=api일 때만 쓰인다.
+//       선택 조건: main.dart에서 CAIN_SCRIPT가 꺼져 있고(off) CAIN_DEMO가 아닐 때(기본). CAIN_FORM=api일 때만 쓰인다.
+//       (시연 B모드 CAIN_SCRIPT=true에서는 ScriptAnalysisRepository가 대신 쓰인다)
 // 계층: Repository
-// 누가 나를 쓰나: main.dart → ApiFormRepository.analyzeConversation()
+// 누가 나를 쓰나: main.dart → ApiFormRepository.analyzeConversation()(analyze)·previewFromSpeech()(previewFields)
 // 내가 쓰는 것: AiTextService.ask(responseSchema), AnalysisResult, jsonDecode
 // 관련 흐름: [흐름:요구사항분석 3]
 // 수업 개념: [수업:5장 생성형AI] [수업:11장 구조화된 출력] [수업:7장 Provider MVVM]
@@ -17,6 +18,7 @@ import 'conversation_analysis_repository.dart';
 import 'demo_analysis_repository.dart';
 
 /// [구조] [AI] ConversationAnalysisRepository의 Api 구현 (Gemini 텍스트 모델 + 구조화된 출력)
+// [시험:Q28][시험:Q47] 실제 모드에서 대화로 칸을 채우는 Gemini 분석 (B모드는 ScriptAnalysisRepository)
 class ApiAnalysisRepository implements ConversationAnalysisRepository {
   final AiTextService _service;
 
@@ -59,14 +61,15 @@ class ApiAnalysisRepository implements ConversationAnalysisRepository {
     'required': ['intent', 'confidence', 'candidates', 'fields', 'intentChanged'],
   };
 
-  /// [흐름:요구사항분석 3] [AI] [수업:5장 생성형AI] 대화 + 공지 후보 + 칸 목록 + 현재 값 + 용어 사전 → Gemini(JSON) → AnalysisResult
-  /// 개인정보 보호: 프로필 칸(이름·학번·전화 등)은 프롬프트에 넣지 않는다. 대화와 공지만 보낸다
   /// [흐름:요구사항분석 0] 말하는 도중 미리 보기: AI 결과가 오기 전 받아쓰기 중간 결과에 키워드 규칙을 적용한다 ('확인 중' 점선).
   /// AI 결과(analyze)가 오면 병합에서 덮어쓰고, AI가 실패하면 키워드 규칙(source 'rule')으로 확정한다
   @override
   Future<Map<String, String>> previewFields({required String speaker, required String text}) async =>
       DemoAnalysisRepository.keywordFields(speaker, text, null);
 
+  /// [흐름:요구사항분석 3] [AI] [수업:5장 생성형AI] 대화 + 공지 후보 + 칸 목록 + 현재 값 + 용어 사전 → Gemini(JSON) → AnalysisResult
+  /// 개인정보 보호: 프로필 칸(이름·학번·전화 등)은 프롬프트에 넣지 않는다. 대화와 공지만 보낸다
+  // [시험:Q28] AiTextService.ask(prompt, responseSchema) → parse() → AnalysisResult
   @override
   Future<AnalysisResult> analyze({
     required List<CallMessage> messages,

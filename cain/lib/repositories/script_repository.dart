@@ -3,7 +3,9 @@
 //       매칭 기준: 단어 겹침(Dice 계수 = 2 × 겹친 낱말 수 ÷ (양쪽 낱말 수 합)). 한국어는 띄어쓰기가 흔들려서 음절 2개 묶음으로 비교한다.
 //       문장이 2개인 대사는 문장 하나씩도 후보로 둔다 (Live 받아쓰기가 쉼마다 문장을 나눠 보내는 경우)
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(CAIN_SCRIPT=true|auto), ScriptTranslationRepository·ScriptVoiceRepository·ScriptAnalysisRepository·ScriptSttRepository
+// 누가 나를 쓰나: main.dart(CAIN_SCRIPT=true|auto, Provider<ScriptRepository>.value), ScriptTranslationRepository·ScriptVoiceRepository·ScriptAnalysisRepository·ScriptSttRepository,
+//               CallScreen(scriptClosesCall: 마지막 대사 뒤 자동 종료), SegmentGuard(wordOverlap: 에코·중복 문장 판정)
+//       매칭 기준값: script.json의 matchThreshold = 0.6 (확정 문장, matchScript). 말하는 도중 미리 보기는 matchPartialScript의 덮은 비율·정확도 0.5
 // 내가 쓰는 것: rootBundle, jsonDecode, DemoScript
 // 관련 흐름: [흐름:시연대본 1]
 // 수업 개념: [수업:7장 Provider MVVM] (abstract 계약 + 구현) [수업:6장 비동기HTTP] (rootBundle + jsonDecode)
@@ -13,6 +15,7 @@ import '../models/demo_script.dart';
 
 /// [구조] [수업:7장 Provider MVVM] 대본 읽기 계약
 abstract class ScriptRepository {
+  /// 대본 전체 (대사·안내 문구·신청 사유·요약·카드·matchThreshold)
   Future<DemoScript> load();
 }
 
@@ -20,6 +23,7 @@ abstract class ScriptRepository {
 class LocalScriptRepository implements ScriptRepository {
   DemoScript? _cache;
 
+  /// 처음 한 번만 script.json을 읽고, 그다음부터는 _cache를 돌려준다
   @override
   Future<DemoScript> load() async {
     if (_cache != null) return _cache!;
@@ -33,7 +37,9 @@ class LocalScriptRepository implements ScriptRepository {
 class ScriptUnit {
   final ScriptLine line;
   final int? sentence; // 0부터. null이면 대사 전체
+  /// 비교에 쓰는 원문 (대사 전체 또는 문장 하나)
   final String original;
+  /// 상대 폰에 보낼 대본 번역문
   final String translated;
   final String audio; // 대사 전체는 line.audio, 문장은 ..._s0.wav처럼 번호를 붙인 파일
 
@@ -75,6 +81,7 @@ Set<String> scriptTokens(String text) {
 }
 
 /// 단어 겹침 점수 0~1 (Dice 계수). 같은 문장이면 1
+// [시험:Q47] 겹침 점수 = 2 × 겹친 낱말 수 ÷ (양쪽 낱말 수 합)
 double wordOverlap(String a, String b) {
   final x = scriptTokens(a);
   final y = scriptTokens(b);
@@ -85,6 +92,7 @@ double wordOverlap(String a, String b) {
 
 /// 인식된 문장과 가장 비슷한 대본 후보 (speaker가 같은 것만). 점수가 threshold 미만이면 null
 /// 점수가 같으면 대사 전체 → 대본 앞쪽 순서로 고른다 (같은 입력이면 항상 같은 결과)
+// [시험:Q47] 대본 매칭 임계값: threshold가 없으면 script.matchThreshold(script.json 0.6, 없으면 DemoScript 기본 0.6)
 ScriptUnit? matchScript(DemoScript script, String text,
     {required String speaker, double? threshold}) {
   final limit = threshold ?? script.matchThreshold;

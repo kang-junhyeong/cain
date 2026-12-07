@@ -1,7 +1,8 @@
 // ===== [구조] demo_translation_repository.dart =====
-// 역할: 키 없이 시연용으로 정해진 답(시나리오 대사 번역·고정 요약·고정 신청 사유)을 돌려주는 Demo 구현. AI를 부르지 않는다. 선택 조건: main.dart에서 CAIN_DEMO=true일 때 const DemoTranslationRepository()로 만든다.
+// 역할: 키 없이 시연용으로 정해진 답(시나리오 대사 번역·고정 요약·고정 신청 사유)을 돌려주는 Demo 구현. AI를 부르지 않는다. 선택 조건: main.dart에서 CAIN_DEMO=true 또는 CAIN_SCRIPT=auto일 때 const DemoTranslationRepository()로 만든다(realTranslation).
+//       CAIN_SCRIPT가 켜져 있으면(true·auto) ScriptTranslationRepository가 이 구현을 fallback으로 감싼다.
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<TranslationRepository>.value 등록) → CallViewModel, CallSummaryScreen, ApplicationViewModel
+// 누가 나를 쓰나: main.dart(그대로 또는 ScriptTranslationRepository(fallback)로 감싸 Provider<TranslationRepository>.value 등록) → CallViewModel, CallSummaryScreen, ApplicationViewModel
 // 내가 쓰는 것: CallMessage, CallSummary, ReasonDraft, TranslationRepository
 // 관련 흐름: [흐름:앱시작 1] [흐름:통역통화 6] [흐름:통화요약 3] [흐름:신청서작성 4]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:5장 생성형AI] [수업:2장 Dart]
@@ -41,7 +42,7 @@ class DemoTranslationRepository implements TranslationRepository {
   ];
 
   /// [흐름:통역통화 6] [AI] [비동기] 1초 지연 후, 표에서 키워드가 맞는 첫 줄의 번역을 돌려준다. 없으면 '[DEMO] 원문'.
-  /// 이전 단계: CallViewModel._finishTurn() → 다음 단계: CallRepository.sendMessage()
+  /// 이전 단계: CallViewModel._pumpSegments()(CAIN_STT=live) / _sendCurrent()(폰 음성 인식) → 다음 단계: CallRepository.sendSegment() / sendMessage()
   @override
   Future<String> translate(String text, {required String from, required String to}) async {
     // [비동기] AI 응답을 기다리는 것처럼 1초 지연 → '번역 중' 상태 확인용

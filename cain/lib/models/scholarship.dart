@@ -10,11 +10,16 @@ import 'localized_text.dart';
 /// 데모 장학금 1건 (assets/data/scholarships.json)
 /// [수업:2장 Dart] final 필드 + const 생성자. 날짜는 DateTime
 class Scholarship {
+  /// 장학금 id
   final String id;
+  /// 장학금 이름 (한국어·영어)
   final LocalizedText name;
+  /// 공지 링크 (findByUrl로 찾는 기준)
   final String noticeUrl;
   final String contactId; // contacts.json의 id (담당 부서)
+  /// 신청 시작일
   final DateTime applyStart;
+  /// 신청 마감일
   final DateTime deadline;
 
   const Scholarship({

@@ -1,7 +1,8 @@
 // ===== [구조] api_translation_repository.dart =====
-// 역할: 생성형 AI(AiTextService)로 번역·요약·사유 정리를 하는 실제 구현. 선택 조건: main.dart에서 CAIN_DEMO가 아닐 때(기본) ApiTranslationRepository(AiTextService())로 만든다.
+// 역할: 생성형 AI(AiTextService)로 번역·요약·사유 정리를 하는 실제 구현. 선택 조건: main.dart에서 CAIN_DEMO가 아니고 CAIN_SCRIPT=auto가 아닐 때(기본) ApiTranslationRepository(AiTextService())로 만든다(realTranslation).
+//       CAIN_SCRIPT=true(시연 B모드)면 ScriptTranslationRepository가 이 구현을 fallback으로 감싸, 대본에 없는 말만 여기로 온다.
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<TranslationRepository>.value 등록) → CallViewModel, CallSummaryScreen, ApplicationViewModel
+// 누가 나를 쓰나: main.dart(realTranslation → 그대로 또는 ScriptTranslationRepository(fallback)로 감싸 Provider<TranslationRepository>.value 등록) → CallViewModel(translate), CallSummaryScreen(summarize), ApplicationViewModel(polishReason)
 // 내가 쓰는 것: AiTextService.ask(services/ai_text_service.dart), CallSummary.fromJson, ReasonDraft.fromJson, jsonDecode
 // 관련 흐름: [흐름:앱시작 1] [흐름:통역통화 6] [흐름:통화요약 3] [흐름:신청서작성 4]
 // 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]
@@ -16,6 +17,7 @@ import 'translation_repository.dart';
 /// AiTextService로 번역하는 실제 구현 (기본 모드, CAIN_DEMO가 아닐 때)
 /// [구조] [AI] [수업:7장 Provider MVVM] TranslationRepository의 Api 구현.
 /// 프롬프트 문자열을 만들어 AiTextService.ask()에 넘기고, 답을 문자열/모델로 바꾼다.
+// [시험:Q06][시험:Q47] TranslationRepository 계약의 Api 구현 (실제 모드 Gemini). B모드는 ScriptTranslationRepository가 이 객체를 fallback으로 감싼다
 class ApiTranslationRepository implements TranslationRepository {
   // HTTP 호출 담당 서비스 (생성자 주입, main.dart에서 AiTextService()로 만든다)
   final AiTextService _service;
@@ -26,7 +28,8 @@ class ApiTranslationRepository implements TranslationRepository {
   static const _names = {'en': '영어', 'ko': '한국어'};
 
   /// [흐름:통역통화 6] [AI] [수업:5장 생성형AI] 발화 1개를 상대 언어로 번역한다.
-  /// 이전 단계: CallViewModel._finishTurn() → 다음 단계: CallRepository.sendMessage()
+  /// 이전 단계: CallViewModel._pumpSegments()(CAIN_STT=live) / _sendCurrent()(폰 음성 인식) → 다음 단계: CallRepository.sendSegment() / sendMessage()
+  // [시험:Q19] TranslationRepository.translate: 확정 문장 1개 번역 → 결과 언어 검사(isTranslationValid), 실패 시 1회 재시도
   @override
   Future<String> translate(String text,
       {required String from, required String to}) async {
@@ -107,6 +110,7 @@ class ApiTranslationRepository implements TranslationRepository {
 
   /// [흐름:신청서작성 4] [AI] [수업:5장 생성형AI] 학생이 말한 신청 사유 → 한국어 정리본 + 영어 역번역(ReasonDraft).
   /// 이전 단계: ApplicationViewModel._finishListening() → _polish() → 다음 단계: _polish()가 _draft 저장, ReviewState.preview
+  // [시험:Q32] polishReason(text, from:) → ReasonDraft(korean 한국어 정리본 + backTranslation 영어 역번역)
   @override
   Future<ReasonDraft> polishReason(String text, {required String from}) async {
     final fromName = _names[from] ?? from;

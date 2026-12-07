@@ -2,8 +2,10 @@
 // 역할: 마이크 PCM16 16kHz mono 연속 스트림(record) → Gemini Live 받아쓰기 WebSocket → 자막·확정 이벤트
 //       말하는 동안 마이크를 한 번도 멈추지 않는다(안드로이드 음성 인식처럼 2~3초 쉼에 꺼지지 않음).
 // 계층: Service (장치·네트워크 호출만. 문장 나누기는 LiveSttRepository)
-// 누가 나를 쓰나: LiveSttRepository (main.dart에서 CAIN_STT=live일 때 만든다)
-// 내가 쓰는 것: record(AudioRecorder.startStream) [강의 밖], dart:io WebSocket [강의 밖], ai_text_service.dart의 apiKey
+// 누가 나를 쓰나: LiveSttRepository(repositories/api_stt_repository.dart: prepare·start·stop)
+//   ← main.dart가 CAIN_SCRIPT=auto가 아니면 항상 만들어 FallbackSttRepository의 primary로 넘긴다 (CallScreen이 CAIN_STT=live(kLiveStt)일 때만 CallViewModel에 넘김)
+// 내가 쓰는 것: record(AudioRecorder.startStream) [강의 밖], dart:io WebSocket [강의 밖], ai_text_service.dart의 apiKey,
+//   gemini_models.dart(geminiLiveSttModel), file_mic_service.dart(FileMicService, CAIN_MIC=file 자체 테스트), models/stt_event.dart(SttEvent)
 // 관련 흐름: [흐름:통역통화 5]
 // 수업 개념: [수업:8장 실시간통신(Stream·WebSocket)] [수업:9장 장치연결] [강의 밖]
 //
@@ -25,6 +27,8 @@ import 'ai_text_service.dart';
 import 'gemini_models.dart';
 import 'file_mic_service.dart';
 
+/// [강의 밖] [통신] 실시간 받아쓰기 서비스: 마이크 Stream → Gemini Live WebSocket → SttEvent Stream
+// [시험:Q39] 실시간 받아쓰기: AudioRecorder.startStream(16kHz PCM) → WebSocket.connect(Gemini Live) → interim·segment 수신
 class LiveSttService {
   // [자체 테스트 전용] CAIN_MIC=file이면 실제 마이크 대신 대사 음성 파일 (null이면 실제 마이크 = 촬영 빌드)
   final FileMicService? _fileMic;
@@ -84,11 +88,13 @@ class LiveSttService {
     return _out!.stream;
   }
 
+  /// 마이크(또는 가상 마이크) Stream을 열어 _onAudio로 구독한다. 실패하면 error 이벤트
   Future<void> _startMic() async {
     try {
       final fileMic = _fileMic;
       final stream = fileMic != null
           ? await fileMic.open(_languageCode, reason: _reason) // [자체 테스트 전용] 가상 마이크
+          // [시험:Q39] record 패키지 AudioRecorder.startStream: PCM16, sampleRate 16000(16kHz), mono 연속 스트림
           : await _recorder.startStream(const RecordConfig(
               encoder: AudioEncoder.pcm16bits,
               sampleRate: 16000,
@@ -132,6 +138,7 @@ class LiveSttService {
     if (_connecting || !_running) return;
     _connecting = true;
     try {
+      // [시험:Q39] Live 세션 연결 (_LiveSession.connect 안에서 WebSocket.connect). 키는 URL의 ?key=, 모델은 geminiLiveSttModel
       final session = await _LiveSession.connect(
         url: '$_url?key=$apiKey',
         setup: {
@@ -172,6 +179,7 @@ class LiveSttService {
       debugPrint('[LiveSTT] connect failed: ${'$e'.replaceAll(apiKey, '[KEY]')}');
       // [시연 고정] 이번 받아쓰기에서 한 번도 연결되지 않았으면 재시도(최대 15초)를 기다리지 않고 바로 error
       //   → FallbackSttRepository가 폰 음성 인식으로 전환하고 화면에 한 줄 표시한다
+      // [시험:Q39][시험:Q44] 첫 연결 실패 → error 이벤트 → FallbackSttRepository가 DeviceSttRepository(SpeechService)로 전환
       if (!_everReady) {
         _emitError('Live transcription first connection failed');
       } else {
@@ -244,6 +252,7 @@ class LiveSttService {
     debugPrint('[LiveSTT] stopped t=${_clock.elapsed.inSeconds}s chunks=$_sentChunks');
   }
 
+  /// [비동기] stop() 뒤 녹음기 자원까지 정리
   Future<void> dispose() async {
     await stop();
     await _recorder.dispose();
@@ -270,6 +279,7 @@ class _LiveSession {
     required void Function() onGoAway,
     required void Function(_LiveSession, int?, String?) onClosed,
   }) async {
+    // [시험:Q39] dart:io WebSocket.connect로 Gemini Live에 연결 → setup 전송 → setupComplete를 받으면 ready
     final ws = await WebSocket.connect(url).timeout(const Duration(seconds: 10));
     final session = _LiveSession(ws, onEvent, onGoAway, onClosed);
     ws.listen(session._onData, onDone: session._onDone, onError: (_) {}, cancelOnError: false);

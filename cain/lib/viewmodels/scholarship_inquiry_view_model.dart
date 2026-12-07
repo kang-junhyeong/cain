@@ -1,7 +1,8 @@
 // ===== [구조] scholarship_inquiry_view_model.dart =====
 // 역할: 공지 URL로 장학금과 담당 부서를 찾고, 통화방을 만들어 통화를 요청한다.
 // 계층: ViewModel
-// 누가 나를 쓰나: scholarship_inquiry_screen.dart ScholarshipInquiryScreen(ChangeNotifierProvider create)
+// 누가 나를 쓰나: scholarship_inquiry_screen.dart ScholarshipInquiryScreen(ChangeNotifierProvider create),
+//   _InquiryBodyState(_lookup·_startCall에서 read, build에서 watch)
 // 내가 쓰는 것: ScholarshipRepository(findByUrl), ContactRepository(getById), CallRepository(createCall), FormRepository(initFromProfile), Scholarship, Contact, UserProfile, AppStrings
 // 관련 흐름: [흐름:장학금문의 2] [흐름:장학금문의 3] [흐름:장학금문의 4] [흐름:장학금문의 5]
 // 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:10장 Firebase]
@@ -44,6 +45,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
   // [비동기] dispose 뒤 notifyListeners를 막는 플래그
   bool _disposed = false;
 
+  // [상태관리] getter로만 공개: 찾은 장학금·담당 부서(_ResultCard), 조회 중·통화 시작 중(진행 바·버튼 비활성), 오류 문구
   Scholarship? get scholarship => _scholarship;
   Contact? get contact => _contact;
   bool get isLoading => _isLoading;
@@ -54,6 +56,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
   /// 이전 단계: ScholarshipInquiryScreen 공지 URL 입력 → vm.lookup(url, locale) [흐름:장학금문의 2]
   /// 다음 단계: notifyListeners → _ResultCard 표시 → [통화 요청] startCall() [흐름:장학금문의 4]
   /// 1. findByUrl로 장학금 → 2. 기존 ContactRepository.getById로 담당 부서 (기획서 장면 01)
+  /// [시험:Q08] lookup(url, locale) → ScholarshipRepository.findByUrl, ContactRepository.getById
   Future<void> lookup(String url, String locale) async {
     // [비동기] 중복 요청 차단 (조회 중·통화 시작 중·dispose)
     if (_isLoading || _isStarting || _disposed) return;
@@ -94,6 +97,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
   /// 이전 단계: _ResultCard [통화 요청] 버튼 (lookup 성공 뒤) [흐름:장학금문의 3]
   /// 다음 단계: callId를 받은 화면이 await Navigator.push<String>(CallScreen(callId, role: 'student')) [흐름:장학금문의 5]
   /// 3. calls.add(status 'calling', turn 'student') → 4. form/current.set(프로필). 성공하면 callId
+  /// [시험:Q09][시험:Q26] startCall(locale, profile): CallRepository.createCall + FormRepository.initFromProfile → callId
   Future<String?> startCall(String locale, UserProfile? profile) async {
     final scholarship = _scholarship;
     final contact = _contact;
@@ -110,6 +114,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
     String? callId;
     try {
       // [비동기] [통신] [흐름:장학금문의 4] calls 컬렉션에 통화방 추가(status 'calling', turn 'student') → 문서 id
+      // [시험:Q09] CallRepository.createCall
       callId = await _calls.createCall(
         staffDepartmentId: contact.id,
         scholarshipId: scholarship.id,
@@ -120,6 +125,7 @@ class ScholarshipInquiryViewModel extends ChangeNotifier {
       if (profile != null) {
         try {
           // [비동기] [통신] 신청서 초기화 대기 (실패는 무시)
+          // [시험:Q09][시험:Q26] FormRepository.initFromProfile(callId, profile): 인적사항 6칸(source 'profile', 값은 kDemoStudent)
           await _forms.initFromProfile(callId, profile);
         } catch (_) {
           // 신청서 초기화가 실패해도 통화는 계속한다 (패널만 비어 있음)

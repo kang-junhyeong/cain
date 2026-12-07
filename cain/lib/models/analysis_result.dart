@@ -1,14 +1,17 @@
 // ===== [구조] analysis_result.dart =====
 // 역할: AI 대화 분석 결과(요구사항 판단 + 신청서 칸 값) 모델. calls/{id}/analysis/current 문서와 같은 모양
 // 계층: Model
-// 누가 나를 쓰나: ConversationAnalysisRepository(Api·Demo), ApiFormRepository(병합·저장), CallViewModel(watchAnalysis), 통화 화면 '찾은 서류' 카드
+// 누가 나를 쓰나: ConversationAnalysisRepository(Api·Demo·Script), FormRepository·ApiFormRepository(병합·저장)·DemoFormRepository, CallViewModel(watchAnalysis), CallScreen('찾은 서류' 카드)
+// 내가 쓰는 것: notice.dart(Notice)
 // 관련 흐름: [흐름:요구사항분석 3] [흐름:요구사항분석 4] [흐름:요구사항분석 5]
 // 수업 개념: [수업:2장 Dart] [수업:11장 구조화된 출력]
 import 'notice.dart';
 
 /// 공지 후보 1개 (AI가 판단한 확신도)
 class AnalysisCandidate {
+  /// 후보 공지 id
   final String noticeId;
+  /// 그 공지일 확신도 (0~1)
   final double confidence;
 
   const AnalysisCandidate({required this.noticeId, required this.confidence});
@@ -25,8 +28,11 @@ class AnalysisCandidate {
 
 /// AI가 대화에서 찾은 칸 값 1개 (근거 발화 id 포함)
 class AnalyzedField {
+  /// 칸에 넣을 값
   final String value;
+  /// 값의 확신도 (0~1, 0.7 미만이면 '확인 중')
   final double confidence;
+  /// 근거가 된 발화(CallMessage) id
   final String? evidenceMessageId;
 
   const AnalyzedField({required this.value, required this.confidence, this.evidenceMessageId});
@@ -59,7 +65,9 @@ class AnalysisResult {
   final bool intentChanged;
   final String? followUpQuestion;
   final Notice? notice;
+  /// [시험:Q29] 결과 출처: 'ai' / 'rule'(AI 실패 → ruleFallback 키워드 규칙) / 'script'
   final String source;
+  /// [시험:Q29][시험:Q44] source 'rule'일 때 AI 실패 이유 코드
   final String? fallbackReason;
 
   const AnalysisResult({
@@ -80,6 +88,7 @@ class AnalysisResult {
 
   /// [흐름:요구사항분석 5] 서류를 찾았다고 볼 수 있는가: 공지가 있고 확신도 0.7 이상 → 찾은 서류 카드·원본 양식 공개
   /// (대본 B: revealsForm 대사가 확정된 뒤에만 공지가 생긴다 / AI A: Gemini 결과)
+  /// [시험:Q27] 이 값이 true면 ApiFormRepository.analyzeConversation이 form/current에 revealed: true를 저장한다
   bool get revealsForm => noticeId != null && confidence >= confirmThreshold;
 
   // 2주차 factory fromJson: analysis/current 문서 → 객체 (fields는 키 → Map)

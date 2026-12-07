@@ -1,11 +1,14 @@
 // ===== [구조] notice_service.dart =====
 // 역할: Firestore notices 컬렉션 읽기 (공지 크롤러 tools/notice_crawler가 매일 06:10 채운다). 외부 작업만 한다
 // 계층: Service
-// 누가 나를 쓰나: FirestoreNoticeRepository
+// 누가 나를 쓰나: FirestoreNoticeRepository(recent·byId) ← main.dart가 CAIN_NOTICE=firestore일 때만 NoticeService()를 만든다 (기본 demo는 이 파일을 쓰지 않음)
+// 내가 쓰는 것: cloud_firestore(FirebaseFirestore, notices 컬렉션 get)
 // 관련 흐름: [흐름:공지수집 3]
 // 수업 개념: [수업:10장 Firebase] [수업:6장 비동기HTTP]
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// [통신] Firestore notices 컬렉션 읽기 전용 서비스 (쓰기는 앱 밖의 크롤러가 한다)
+// [시험:Q42] cloud_firestore 사용처 중 하나: notices 컬렉션 (CAIN_NOTICE=firestore일 때만)
 class NoticeService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
@@ -18,6 +21,7 @@ class NoticeService {
         .get();
   }
 
+  /// [통신] 공지 문서 하나 notices/{id}를 get()으로 한 번 읽는다
   Future<DocumentSnapshot<Map<String, dynamic>>> byId(String id) {
     return _db.collection('notices').doc(id).get();
   }

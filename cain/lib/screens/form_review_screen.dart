@@ -24,6 +24,7 @@ import 'form_edit_screen.dart';
 /// 장면 07: 원본 양식에 채운 결과 미리보기 · 수정 · 공유 · 제출 전 체크리스트
 /// [구조] StatefulWidget(setState 구조, ViewModel 없음). 생성자로 callId를 받는다
 /// 결과: 통화 요약 화면에서 'home'이 돌아오면 pop(context, 'home')
+/// [시험:Q13][시험:Q35] ViewModel 없이 StatefulWidget + setState만 쓰는 화면 ②. PDF 미리보기(SfPdfViewer.file)·공유(_share)
 class FormReviewScreen extends StatefulWidget {
   final String callId;
 
@@ -59,7 +60,8 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     final scholarships = context.read<ScholarshipRepository>();
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     try {
-      // [비동기] [흐름:신청서작성 6] FormRepository.buildFile: Demo 구현은 FormFillService로 원본 PDF를 채워 저장하고 경로를 돌려준다
+      // [비동기] [흐름:신청서작성 6] FormRepository.buildFile: DemoFormRepository 구현(ApiFormRepository도 물려받아 같음)이 FormFillService로 원본 PDF를 채워 저장하고 경로를 돌려준다
+      // [시험:Q34] buildFile 안에서 FormFillService.fillBytes(form_map.json 좌표에 drawString) → saveFile(문서 폴더에 저장)
       final path = await forms.buildFile(widget.callId); // 원본 양식에서 새로 채움 → status ready
       // [통신] 스트림의 첫 값(.first)만 받아 현재 칸 값 읽기 (통화방도 같은 방식)
       // [강의 밖] Stream.first: 스트림의 첫 값 하나만 Future로 받는다. 이유: 10장은 한 번 읽기를 get(), 계속 받기를 snapshots().listen으로만 다룬다. Repository 계약에 한 번 읽기 함수가 없어 기존 watch 스트림의 첫 값을 쓴다.
@@ -98,10 +100,12 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
   /// [내용 수정]: 4주차 데이터 왕복 — 현재 값 전달 → pop(수정값) → update 후 파일 다시 생성
   /// [흐름:신청서작성 7] [화면이동] [수업:4장 상태관리] push<Map<String, String>>로 FormEditScreen(values)을 열고, pop<Map>으로 바뀐 칸만 돌려받는다
   /// 이전 단계: [흐름:신청서작성 6] _load() 미리보기 → 다음 단계: saveStudentAnswers → _load()로 파일 다시 생성
+  /// [시험:Q11] _FormReviewScreenState._edit(): push<Map<String, String>>(FormEditScreen(values: _values)) → saveStudentAnswers → _load()
   Future<void> _edit() async {
     final forms = context.read<FormRepository>();
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     // [화면이동] 생성자로 현재 칸 값 Map(_values) 전달. 뒤로 가기로 닫으면 null
+    // [시험:Q11] Navigator.push<Map<String, String>>: FormEditScreen의 pop 결과(바뀐 칸 Map)를 await로 받는다
     final changed = await Navigator.push<Map<String, String>>(
       context,
       MaterialPageRoute(builder: (_) => FormEditScreen(values: _values)),
@@ -114,6 +118,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     });
     try {
       // [비동기] [통신] 바뀐 칸을 신청서에 저장
+      // [시험:Q11] 돌아온 값 저장: FormRepository.saveStudentAnswers
       await forms.saveStudentAnswers(widget.callId, changed);
     } catch (_) {
       if (!mounted) return;
@@ -124,6 +129,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
       return;
     }
     // [흐름:신청서작성 7] 저장 후 _load()로 파일 다시 생성
+    // [시험:Q11] 저장 뒤 _load()로 PDF를 다시 만든다
     await _load();
   }
 
@@ -134,6 +140,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
     if (path == null) return;
     const strings = AppStrings(kStudentLang);
     try {
+      // [시험:Q35] 공유: SharePlus.instance.share(ShareParams(files: [XFile(path)]))
       await SharePlus.instance.share(ShareParams(files: [XFile(path)], subject: path.split('/').last));
     } catch (_) {
       if (!mounted) return;
@@ -220,6 +227,7 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
                 : path == null
                     ? Center(child: OutlinedButton(onPressed: _retry, child: Text(strings.retry)))
                     // [강의 밖] syncfusion_flutter_pdfviewer (Syncfusion Community License 필요)
+                    // [시험:Q35] PDF 미리보기: SfPdfViewer.file(File(path))
                     : SfPdfViewer.file(File(path), key: ValueKey(_version)),
           ),
           if (_errorMessage != null) ...[

@@ -3,7 +3,8 @@
 //       통합 화면: 대화(실시간 자막·최근 번역 말풍선)와 원본 양식 신청서(항상 펼침)를 양쪽 폰이 한 화면에서 동시에 본다.
 // 계층: View
 // 누가 나를 쓰나: ScholarshipInquiryScreen _InquiryBodyState._startCall()(role 'student'), StaffWaitingScreen _WaitingBody._accept()(role 'staff')
-// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), kStudentLang(영어 고정), FormOverlayView(CAIN_FORM=api)·FormLivePanel(demo), CallSummaryScreen, CallMessage
+// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository·SttRepository·NoticeRepository·ScriptRepository(read로 주입),
+//              kStudentLang(영어 고정)·kAiForm·kLiveStt·kScriptOn·kScriptAuto, FormOverlayView·NoticeCheckingRow(CAIN_FORM=api)·FormLivePanel(demo), CallSummaryScreen, CallMessage, AnalysisResult
 // 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 8] [흐름:통화요약 1] [흐름:신청서작성 1]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'dart:async';
@@ -38,7 +39,8 @@ class CallScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // 7장: ChangeNotifierProvider(create:)로 ViewModel 수명을 화면에 맞춤
     // [상태관리] [흐름:통역통화 3] ChangeNotifierProvider(create: CallViewModel..start())
-    // start → watchCall/watchMessages(학생은 watchForm도) listen [수업:8장 실시간통신]. 화면이 닫히면 Provider가 dispose → 구독 해제
+    // start → watchCall/watchMessages/watchForm(양쪽 폰), aiForm이면 watchAnalysis도 listen [수업:8장 실시간통신]. 화면이 닫히면 Provider가 dispose → 구독 해제
+    // [시험:Q14][시험:Q43] CallScreen.build()의 ChangeNotifierProvider(create: (context) => CallViewModel(...)..start()): 화면이 닫히면 Provider가 dispose()
     return ChangeNotifierProvider(
       create: (context) => CallViewModel(
         callRepo: context.read<CallRepository>(),
@@ -88,6 +90,7 @@ class _CallBodyState extends State<_CallBody> {
     // (ViewModel은 Navigator를 쓸 수 없으므로 화면이 상태 변화를 듣고 이동한다)
     _vm = context.read<CallViewModel>();
     // [상태관리] notifyListeners가 올 때마다 _onVmChanged 호출 (build 재빌드와 별개로 "종료 이벤트"를 받는 용도)
+    // [시험:Q23] _CallBodyState.initState()에서 addListener(_onVmChanged)
     _vm.addListener(_onVmChanged);
   }
 
@@ -102,6 +105,7 @@ class _CallBodyState extends State<_CallBody> {
   /// [흐름:통역통화 8] [상태관리] 상태가 CallState.ended가 되는 순간 한 번만 화면 이동
   /// 학생 → _openSummary() / 담당자 → _returnToWaiting()
   /// 이전 단계: CallViewModel.end() → _onRoom → _endLocal() → 다음 단계: [흐름:통화요약 1] _openSummary()
+  /// [시험:Q23] state == CallState.ended이면 학생은 _openSummary(), 담당자는 _returnToWaiting() (화면 이동은 View가 맡는다)
   void _onVmChanged() {
     final transcript = '${_vm.messages.length}:${_vm.currentText}';
     if (_lastTranscript != transcript) {
@@ -116,6 +120,7 @@ class _CallBodyState extends State<_CallBody> {
     }
     if (_handledEnd || _vm.state != CallState.ended) return;
     _handledEnd = true;
+    // [시험:Q23] 역할별 이동: 'student' → _openSummary() / 'staff' → _returnToWaiting()
     if (_vm.role == 'student') {
       _openSummary();
     } else {
@@ -160,6 +165,7 @@ class _CallBodyState extends State<_CallBody> {
     if (vm.room?.status == 'talking' && !vm.bothReady) {
       return strings.waitingReady;
     }
+    // [시험:Q15] CallState 값: connecting, ready, listening, translating, waitingOther, playing, ended
     switch (vm.state) {
       case CallState.ready:
         return strings.yourTurn;
@@ -191,6 +197,7 @@ class _CallBodyState extends State<_CallBody> {
   Widget build(BuildContext context) {
     final strings = AppStrings(context.watch<CallViewModel>().myLanguage);
     // [상태관리] watch: 상태·메시지·자막·통화 시간(Timer.periodic 1초)·신청서가 바뀔 때마다 재빌드
+    // [시험:Q43] context.watch<CallViewModel>(): notifyListeners마다 통화 화면 재빌드
     final vm = context.watch<CallViewModel>();
     final ended = vm.state == CallState.ended;
 
@@ -229,6 +236,7 @@ class _CallBodyState extends State<_CallBody> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 child: vm.aiForm
+                    // [시험:Q27] vm.formRevealed(form/current의 revealed)를 _FormArea에 넘긴다
                     ? _FormArea(vm: vm, strings: strings, loaded: vm.form != null, revealed: vm.formRevealed)
                     // CAIN_FORM=demo: 키워드 규칙 패널 (항상 펼침)
                     : FormLivePanel(form: vm.form, strings: strings),
@@ -265,6 +273,7 @@ class _CallBodyState extends State<_CallBody> {
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                             // CAIN_STT=live: 듣는 중에는 언제든 [말 끝내기] (말한 문장은 이미 하나씩 전송 중)
+                            // [시험:Q16] 말하기 버튼 onPressed: ready(+online·음소거 아님)면 vm.startSpeaking, listening(+liveStt이거나 자막 있음)이면 vm.finishSpeaking, 그 밖은 null
                             onPressed:
                                 vm.state == CallState.ready && vm.online && !vm.muted
                                     ? vm.startSpeaking
@@ -304,6 +313,7 @@ class _CallBodyState extends State<_CallBody> {
 /// revealed가 false → true로 바뀌면 찾은 서류 카드가 먼저 나타나고(대화 영역), 잠시 뒤 원본 양식이 부드럽게 나타나며
 /// 인적사항 6칸 → 그 사이 대화로 나온 칸 순서로 한 칸씩 타이핑된다 (FormOverlayView.typeInitialValues)
 /// 화면을 열 때 이미 공개된 상태면 기다리지 않고 바로 보여 준다
+/// [시험:Q27] _FormArea: revealed가 true가 되면 FormOverlayView를 그린다 (그 전에는 '확인 중' 또는 '서류 찾는 중')
 class _FormArea extends StatefulWidget {
   final CallViewModel vm;
   final AppStrings strings;
@@ -324,6 +334,7 @@ class _FormAreaState extends State<_FormArea> {
 
   /// [수업:4장 상태관리] didUpdateWidget: revealed가 false → true로 바뀐 순간 한 번만 Timer로 양식을 보여 준다
   /// 처음 받은 신청서가 이미 공개 상태면(다시 연 통화·이전 문서) 기다리거나 타이핑하지 않고 바로 보여 준다
+  /// [시험:Q27] revealed false → true 순간: 600ms 뒤 _show·_typeIn을 true로 (setState)
   @override
   void didUpdateWidget(covariant _FormArea oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -359,6 +370,7 @@ class _FormAreaState extends State<_FormArea> {
         child: SizeTransition(sizeFactor: animation, alignment: Alignment.topCenter, child: child),
       ),
       child: _show
+          // [시험:Q27][시험:Q28] _show면 FormOverlayView(form: vm.form, typeInitialValues: _typeIn)를 그린다
           ? FormOverlayView(
               key: const ValueKey('formOverlay'),
               form: widget.vm.form,
@@ -442,6 +454,7 @@ class _StatusBar extends StatelessWidget {
           ],
           if (vm.muted && !ended)
             Text(strings.mutedNow, style: const TextStyle(color: AppTheme.warning)),
+          // [시험:Q44] 통화 화면 오류 문구(vm.error, CallViewModel._aiError·_fail이 만든 문구)와 [다시 시도](vm.canRetry → vm.retry)
           if (vm.error != null)
             Text(vm.error!,
                 textAlign: TextAlign.center,
@@ -508,6 +521,7 @@ class _ConversationArea extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
           ),
         // [수업:8장 실시간통신] vm.messages: watchMessages(snapshots)로 받은 발화 목록. 내 발화는 오른쪽 정렬
+        // [시험:Q18] vm.messages(CallViewModel._messages)에서 고른 최근 말풍선
         for (final m in recent)
           CallMessageBubble(message: m, isMine: m.speaker == vm.role, strings: strings),
         // 내가 말하는 중인 문장: 중간 결과가 늘어나고 끝에 커서(▌)
@@ -524,6 +538,7 @@ class _ConversationArea extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
+                // [시험:Q17] vm.currentText(CallViewModel._currentText): 지금 말하는 중인 자막
                 vm.currentText.isEmpty ? '${strings.liveCaptionHint} ▌' : '${vm.currentText} ▌',
                 style: const TextStyle(fontSize: 17, color: AppTheme.textPrimary),
               ),

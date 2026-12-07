@@ -9,11 +9,15 @@
 /// [수업:2장 Dart] 공통 필드는 String, 학생/담당자 전용 필드는 반대쪽에서 비어 있어 String?
 class UserProfile {
   final String role; // 'student' | 'staff'
+  /// 이름
   final String name;
+  /// 연락처
   final String phone;
+  /// 이메일
   final String email;
 
   // 학생만
+  // [시험:Q26] 인적사항 6칸(name·studentId·department·grade·phone·email)의 값이 이 필드에서 온다 (시연용 kDemoStudent)
   final String? studentId;
   final String? department;
   final String? grade;

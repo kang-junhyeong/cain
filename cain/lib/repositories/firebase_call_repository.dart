@@ -63,6 +63,7 @@ class FirebaseCallRepository implements CallRepository {
   }
 
   /// [흐름:통역통화 1] [통신] [수업:8장 실시간통신] [수업:10장 Firebase] 부서로 들어온 요청 쿼리 snapshots() → List<CallRoom>
+  // [시험:Q10] CloudCallService.incomingSnapshots(where staffDepartmentId·status 'calling' + snapshots) → List<CallRoom>
   @override
   Stream<List<CallRoom>> watchIncoming(String departmentId) {
     return _service
@@ -82,7 +83,8 @@ class FirebaseCallRepository implements CallRepository {
     });
   }
 
-  /// [흐름:통역통화 2] [통신] update: status 'talking', staffUid
+  /// [흐름:통역통화 2] [통신] CloudCallService.acceptCall 트랜잭션: 아직 'calling'이면 status 'talking', staffUid 저장 (아니면 StateError)
+  // [시험:Q10] 담당자 [받기]의 저장 단계 (StaffWaitingViewModel.accept()가 호출)
   @override
   Future<void> accept(String callId, String staffUid) async {
     // [강의 밖] .timeout: 20초 안에 끝나지 않으면 TimeoutException (이 파일의 다른 .timeout도 같다)
@@ -91,10 +93,12 @@ class FirebaseCallRepository implements CallRepository {
         .timeout(const Duration(seconds: 20));
   }
 
+  /// [흐름:통역통화 3] [통신] CloudCallService.readyCall 트랜잭션: {role}Ready true (20초 시간 제한)
   @override
   Future<void> markReady(String callId, String role) =>
       _service.readyCall(callId, role).timeout(const Duration(seconds: 20));
 
+  /// [흐름:통역통화 7] [통신] (폰 음성 인식 경로) CloudCallService.acknowledgeTurn 트랜잭션: delivery 'played' + turn = 내 역할
   @override
   Future<void> acknowledge(String callId, String messageId, String role) =>
       _service
@@ -108,7 +112,7 @@ class FirebaseCallRepository implements CallRepository {
         callId, {'status': 'ended'}).timeout(const Duration(seconds: 20));
   }
 
-  /// [흐름:통역통화 6] [통신] messages 하위 컬렉션에 add → messageId 반환
+  /// [흐름:통역통화 6] [통신] (폰 음성 인식 경로) CloudCallService.sendTurn 트랜잭션: messages/{messageId}에 set + lastSequence·pendingMessageId → messageId 반환
   @override
   Future<String> sendMessage(
     String callId, {
@@ -129,6 +133,7 @@ class FirebaseCallRepository implements CallRepository {
   }
 
   /// [흐름:통역통화 6] [통신] [강의 밖] 문장 하나를 트랜잭션으로 저장 (CloudCallService.sendSegment)
+  // [시험:Q19][시험:Q20] 문장 전송 마지막 단계. 같은 messageId면 CloudCallService.sendSegment 트랜잭션이 한 번만 저장
   @override
   Future<void> sendSegment(
     String callId, {
@@ -153,6 +158,8 @@ class FirebaseCallRepository implements CallRepository {
     }).timeout(const Duration(seconds: 20));
   }
 
+  /// [흐름:통역통화 6] [통신] [강의 밖] 차례 끝 표시: CloudCallService.finishTurn 트랜잭션 (isLastOfTurn, speakerDone, turnLastMessageId)
+  // [시험:Q21] 말하는 폰 _endLiveTurn()이 부른다. turn은 바꾸지 않고 마지막 메시지 id만 기록한다
   @override
   Future<void> finishTurn(String callId,
           {required String turnId, required String lastMessageId, required String role}) =>
@@ -160,6 +167,8 @@ class FirebaseCallRepository implements CallRepository {
           .finishTurn(callId, turnId, lastMessageId, role)
           .timeout(const Duration(seconds: 20));
 
+  /// [흐름:통역통화 7] [통신] [강의 밖] 문장 재생 확인: CloudCallService.ackSegment 트랜잭션 (마지막 문장이면 turn 넘김)
+  // [시험:Q21][시험:Q46] 듣는 폰이 재생을 마친 뒤 부른다 → 이 트랜잭션에서만 turn이 바뀐다 (live 경로)
   @override
   Future<void> ackSegment(String callId, String messageId, String role) =>
       _service.ackSegment(callId, messageId, role).timeout(const Duration(seconds: 20));
@@ -172,6 +181,7 @@ class FirebaseCallRepository implements CallRepository {
   }
 
   /// [흐름:통역통화 3] [흐름:통역통화 7] [통신] [수업:8장 실시간통신] [수업:10장 Firebase] messages snapshots() → List<CallMessage>
+  // [시험:Q45] 상대 폰이 이 구독으로 새 발화를 받는다 (폰끼리 직접 통신하지 않음)
   @override
   Stream<List<CallMessage>> watchMessages(String callId) {
     return _service

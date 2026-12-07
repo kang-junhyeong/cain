@@ -1,7 +1,7 @@
 // ===== [구조] call_summary.dart =====
 // 역할: 통화 요약 5항목(신청 대상·준비 서류·신청서 위치·제출 방법·마감) 모델
 // 계층: Model
-// 누가 나를 쓰나: ApiTranslationRepository·DemoTranslationRepository·TranslationRepository.summarize(), CallSummaryScreen
+// 누가 나를 쓰나: TranslationRepository.summarize()(Api·Demo·Script), DemoScript(대본의 summary), CallSummaryScreen
 // 내가 쓰는 것: 없음 (순수 Dart)
 // 관련 흐름: [흐름:통화요약 3] [흐름:통화요약 4]
 // 수업 개념: [수업:2장 Dart] [수업:5장 생성형AI]

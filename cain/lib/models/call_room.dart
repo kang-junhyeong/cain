@@ -17,7 +17,9 @@ class CallRoom {
   final String scholarshipId;
   final String studentLang; // 학생이 통화 요청 시 선택한 앱 언어
   final String staffLang; // 'ko'
+  // [시험:Q10] 담당자가 받으면 CallRepository.accept 트랜잭션이 'talking'으로 바꾼다
   final String status; // 'calling' | 'talking' | 'ended'
+  // [시험:Q21][시험:Q46] 차례: 듣는 폰이 마지막 문장 재생 후 ackSegment 트랜잭션에서만 바뀐다
   final String turn; // 'student' | 'staff' ★ 차례의 유일한 기준
   final DateTime? createdAt; // serverTimestamp는 내 폰 첫 snapshot에서 null
   final bool studentReady;
@@ -27,8 +29,10 @@ class CallRoom {
   // [흐름:통역통화 6] 문장 단위 전송(CAIN_STT=live)일 때만 쓰는 값. device 모드에서는 항상 기본값
   final String? activeTurnId; // 지금 말하는 차례 id (문장들이 같은 값을 가진다)
   final bool speakerDone; // 말하는 쪽이 차례를 끝냄 ([말 끝내기] 또는 3초 침묵)
+  // [시험:Q21] 말하는 폰의 finishTurn이 기록하는 값
   final String? turnLastMessageId; // 이번 차례의 마지막 문장 id (이 문장 재생이 끝나야 turn이 넘어간다)
   final int lastPlayedSeq; // 듣는 쪽이 재생을 마친 마지막 sequence
+  /// 두 폰 모두 안내 음성·마이크 준비를 마쳤는지
   bool get bothReady => studentReady && staffReady;
 
   const CallRoom({

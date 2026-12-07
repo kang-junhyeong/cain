@@ -2,7 +2,8 @@
 // 역할: AI가 공지에서 신청서 양식을 찾는 진행 단계(장면 05)와, 부족한 정보(신청 사유)를 음성으로 묻고 확인받는 과정(장면 06)을 한 화면에 보여 준다.
 // 계층: View
 // 누가 나를 쓰나: CallSummaryScreen _CallSummaryScreenState._openFormWork()
-// 내가 쓰는 것: ApplicationViewModel·ReviewState, CallRepository·ScholarshipRepository·FormRepository·TranslationRepository·VoiceRepository(read로 주입), kStudentLang(영어 고정), FormLivePanel, FormReviewScreen, url_launcher
+// 내가 쓰는 것: ApplicationViewModel·ReviewState, CallRepository·ScholarshipRepository·FormRepository·TranslationRepository·VoiceRepository·SttRepository(read로 주입),
+//              kStudentLang(영어 고정)·kAiForm·kScriptAuto·kFileMic, FormOverlayView(CAIN_FORM=api)·FormLivePanel(demo), FormReviewScreen, url_launcher
 // 관련 흐름: [흐름:신청서작성 2] [흐름:신청서작성 3] [흐름:신청서작성 4] [흐름:신청서작성 5]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
@@ -90,13 +91,16 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
 
   /// [흐름:신청서작성 5] [맞아요]: Form validate → vm.confirm(extraValues) → drafted면 _openReview()
   /// 이전 단계: [흐름:신청서작성 4] ApplicationViewModel._polish() 미리보기 → 다음 단계: [흐름:신청서작성 6] _FormReviewScreenState._load()
+  /// [시험:Q33] [That's right] → _FormWorkBodyState._confirm(vm) → ApplicationViewModel.confirm(extraValues) → saveStudentAnswers → ReviewState.drafted
   Future<void> _confirm(ApplicationViewModel vm) async {
     // [입력검증] 추가 입력 칸이 없으면 Form이 화면에 없어 currentState가 null → true로 통과
     if (!(_formKey.currentState?.validate() ?? true)) return;
     // [비동기] [흐름:신청서작성 5] confirm: FormRepository.saveStudentAnswers(신청 사유 + 추가 칸) → reviewState drafted
     // [수업:2장 Dart] Map 리터럴 안의 컬렉션 for로 {칸 이름: 입력값} 생성
+    // [시험:Q33] ApplicationViewModel.confirm(추가 칸 값 Map) 호출
     await vm.confirm({for (final key in vm.extraKeys) key: _ctrl(key).text});
     // [비동기] 저장 실패(preview로 되돌아감)면 이동하지 않는다
+    // [시험:Q33] drafted가 되어야 검토 화면(_openReview)으로 간다
     if (!mounted || vm.reviewState != ReviewState.drafted) return; // await 뒤 mounted 확인
     await _openReview(vm.callId); // 장면 06 [맞아요] 다음 → 장면 07
   }
@@ -136,6 +140,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     const locale = kStudentLang; // [시연 고정] 앱 언어 대신 영어
     const strings = AppStrings(locale);
     // [상태관리] watch: 단계 진행·신청서·ReviewState가 바뀔 때마다 재빌드
+    // [시험:Q43] context.watch<ApplicationViewModel>(): ViewModel이 바뀌면 이 화면 재빌드
     final vm = context.watch<ApplicationViewModel>();
     final scholarship = vm.scholarship;
 
@@ -238,6 +243,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     }
 
     final String stateLabel;
+    // [시험:Q31] ReviewState 값: idle, asking, listening, polishing, preview, saving, drafted
     switch (state) {
       case ReviewState.asking:
         stateLabel = '🔊 ${strings.askingNow}';
@@ -277,6 +283,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
           ],
           // 한국어 정리본 + 영어 역번역
           // [AI] [흐름:신청서작성 4] draft: _polish()가 TranslationRepository.polishReason으로 만든 ReasonDraft(korean, backTranslation)
+          // [시험:Q32] draft = _polish() → TranslationRepository.polishReason 결과 ReasonDraft(korean 정리본 + backTranslation 영어 역번역)
           if (draft != null) ...[
             const SizedBox(height: 12),
             Container(
@@ -312,6 +319,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
                       controller: _ctrl(key),
                       decoration: InputDecoration(labelText: strings.formFieldLabel(key)),
                       // [입력검증] 추가 칸은 비워도 되고 100자 초과만 막는다
+                      // [시험:Q36] validator ②: 추가 칸 trim 길이가 100자(_maxExtraLength) 초과면 extraInfoTooLong 문구. 빈 값은 허용
                       validator: (value) =>
                           (value ?? '').trim().length > _maxExtraLength ? strings.extraInfoTooLong(_maxExtraLength) : null,
                     ),
@@ -339,6 +347,7 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
                   child: draft != null
                       ? FilledButton(
                           // [흐름:신청서작성 5] [맞아요] → _confirm()
+                          // [시험:Q33] [That's right](confirmCorrect) 버튼 onPressed: 저장 중이면 null, 아니면 _confirm(vm)
                           onPressed: busy ? null : () => _confirm(vm),
                           child: Text(strings.confirmCorrect),
                         )

@@ -2,7 +2,9 @@
 // 역할: 이 폰의 역할·언어(kAppRole·kAppLang)와 화면 고정 문구(AppStrings, 한국어/영어)를 모아 둔다.
 //       kSupportedLocales는 홈 화면 설정 탭의 언어 목록 표시에만 쓴다 ([시연 고정] 바꿀 수 없음).
 // 계층: 앱 진입점 (공용 다국어 문구)
-// 누가 나를 쓰나: 거의 모든 screens·widgets(AppStrings(locale).xxx), ViewModel 오류 문구(CallViewModel, ApplicationViewModel 등), main.dart(kAppRole·kAppLang), home_screen.dart(kSupportedLocales)
+// 누가 나를 쓰나: 거의 모든 screens·widgets(AppStrings(locale).xxx), ViewModel 오류 문구(CallViewModel, ApplicationViewModel, ProfileViewModel 등),
+//               kAppRole·kAppLang: main.dart, ProfileRepository, home_screen.dart, staff_waiting_screen.dart / home_screen.dart(kSupportedLocales)
+//               스위치 상수(kScriptOn·kAiForm·kNoticeMode·kFileMic 등): main.dart, call_screen.dart, form_work_screen.dart, CallViewModel, FileMicService
 // 내가 쓰는 것: 없음 (순수 Dart)
 // 관련 흐름: 각 기능 문구 묶음은 아래 구역 주석 참고
 // 수업 개념: [수업:2장 Dart]
@@ -22,6 +24,7 @@ const String kStudentLang = 'en';
 
 /// [시연 고정] 이 폰의 역할. 가입·역할 선택 화면 없이 실행할 때 정한다.
 /// 담당자 폰: flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff
+/// [시험:Q04] CAIN_ROLE 스위치 → kAppRole (String.fromEnvironment, 기본 'student')
 const String kAppRole =
     String.fromEnvironment('CAIN_ROLE', defaultValue: 'student');
 
@@ -36,14 +39,23 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 /// - CAIN_SCRIPT=off|true|auto: [시연 고정] 시연 영상용 대본 모드 (assets/demo/script.json)
 ///   off(기본) = 실제 기능 / true = 받아쓰기는 실제, 대본 문장이면 번역·음성·칸·카드를 대본 값으로 / auto = 마이크 없이 대본을 자막처럼 진행
 /// - CAIN_SCRIPT_INTERVAL=초: auto에서 내 차례가 오면 이 시간 뒤 다음 대사를 자동 진행 (0이면 [다음 대사] 버튼만)
+/// [시험:Q04] 구현 스위치 상수(모두 String.fromEnvironment): kFormMode(CAIN_FORM), kSttMode(CAIN_STT), kNoticeMode(CAIN_NOTICE), kScriptMode(CAIN_SCRIPT)
 const String kFormMode = String.fromEnvironment('CAIN_FORM', defaultValue: 'api');
+/// [시험:Q04] CAIN_STT 스위치: 받아쓰기 방식 (live 기본 / device)
 const String kSttMode = String.fromEnvironment('CAIN_STT', defaultValue: 'live');
+/// [시험:Q04] CAIN_NOTICE 스위치: 공지 목록 출처 (demo 기본 / firestore)
 const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: 'demo');
+/// [시험:Q04][시험:Q47] CAIN_SCRIPT 스위치: 시연 대본 모드 (off 기본 / true = B모드 / auto)
 const String kScriptMode = String.fromEnvironment('CAIN_SCRIPT', defaultValue: 'off');
+/// auto 모드에서 내 차례가 온 뒤 다음 대사를 자동 진행할 초 (int.fromEnvironment, 기본 3)
 const int kScriptInterval = int.fromEnvironment('CAIN_SCRIPT_INTERVAL', defaultValue: 3);
+/// 신청서 칸 채우기를 AI 분석(ApiFormRepository)으로 할지 (CAIN_FORM이 demo가 아니면 true)
 const bool kAiForm = kFormMode != 'demo';
+/// 연속 받아쓰기(Live)를 쓸지 (CAIN_STT가 device가 아니면 true)
 const bool kLiveStt = kSttMode != 'device';
+/// [시험:Q47] 대본 모드 켜짐: CAIN_SCRIPT가 true(B모드) 또는 auto면 main()이 Script 구현을 끼운다
 const bool kScriptOn = kScriptMode == 'true' || kScriptMode == 'auto';
+/// 마이크 없이 대본을 자막처럼 진행하는 auto 모드인지
 const bool kScriptAuto = kScriptMode == 'auto';
 
 /// [강의 밖] [자체 테스트 전용] CAIN_MIC=file: 실제 마이크 대신 assets/selftest/voice/의 대사 원문 음성(16kHz PCM)을
@@ -60,8 +72,11 @@ void diagLog(String message) {
 /// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
 /// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
 class AppLocale {
+  /// 언어 코드 ('ko', 'en' 등)
   final String code;
+  /// 그 언어로 쓴 표시 이름
   final String label;
+  /// 국기 이모지
   final String flag;
 
   const AppLocale(
@@ -73,6 +88,7 @@ class AppLocale {
 /// [수업:2장 Dart] const 생성자 + getter(=>) + 매개변수가 있는 문구는 메서드
 /// 다국어 UI 문자열 (앱 고정 텍스트)
 class AppStrings {
+  /// 문구 언어 코드: 'ko'면 한국어, 그 밖에는 영어
   final String locale;
 
   const AppStrings(this.locale);
@@ -127,6 +143,7 @@ class AppStrings {
       );
 
   // ===== 구역: 공통 문구 (retry는 _LoadErrorView 다시 시도 버튼에도 사용) =====
+  // [시험:Q44] 오류 화면·통화 화면의 [다시 시도] 버튼 문구
   String get retry => _t(ko: '다시 시도', en: 'Retry');
   String get noData => _t(ko: '데이터가 없습니다', en: 'No data');
 
@@ -184,6 +201,7 @@ class AppStrings {
         ko: '필수 입력 항목이에요.',
         en: 'This field is required.',
       );
+  // [시험:Q44] 프로필(익명 로그인) 실패 문구 → ProfileViewModel.errorMessage → main.dart _LoadErrorView
   String get profileLoadFailed => _t(
         ko: '프로필을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',
         en: 'Could not load your profile. Please check your internet connection.',
@@ -220,6 +238,7 @@ class AppStrings {
   String get interpretLanguage => _t(ko: '통역 언어', en: 'Interpretation');
   String get languagePair => languagePairFor(locale);
 
+  /// 통역 언어 표시 문구 ('English ↔ 한국어'). 목록에 없는 코드면 영어로 표시
   String languagePairFor(String studentLang) {
     final label = kSupportedLocales
         .firstWhere(
@@ -314,6 +333,7 @@ class AppStrings {
   String get formSourceStudent => _t(ko: '학생 입력', en: 'Your input');
   String get formEmpty => _t(ko: '비어 있음', en: 'Empty');
   String get fieldReason => _t(ko: '신청 사유', en: 'Reason');
+  /// [시험:Q25] kFormFieldKeys의 칸 키(name~reason 11개) → 화면에 보일 칸 이름. 모르는 키는 그대로
   String formFieldLabel(String key) {
     switch (key) {
       case 'name':
@@ -429,16 +449,19 @@ class AppStrings {
   // ===== 구역: [AI] 통역·요약·사유 화면 AI 오류 문구 (aiBusy 429 / aiKeyInvalid 401) =====
   // CallViewModel._aiError, ApplicationViewModel._aiError 등이 사용. 아래 callEndFailed는 통화 종료 실패 문구
   // P10: 통역·요약·사유 화면의 AI 사용량 초과 (429). AI 질문 화면은 기존 aiRateLimited 그대로
+  // [시험:Q44] 사용량 한도 초과(quota, 429) 오류 문구
   String get aiBusy => _t(
         ko: '사용량 한도를 초과했어요. 잠시 후 다시 시도해 주세요.',
         en: 'The AI is busy right now. Please try again in a moment.',
       );
   // P10: AI 키 오류 (401). 시간 초과는 기존 aiTimeout 재사용
+  // [시험:Q44] 키가 잘못됐을 때(invalidKey) 오류 문구
   String get aiKeyInvalid => _t(
         ko: 'AI 키 값이 잘못됐어요. env.json의 GEMINI_API_KEY를 확인해 주세요.',
         en: 'The AI key value is wrong. Please check GEMINI_API_KEY in env.json.',
       );
   // [강의 밖] AI 키 진단 문구: 키 없음 / Gemini 사용 제한 키 / 모델 이름 오류
+  // [시험:Q44] 키 없음(noKey) / 아래 aiKeyBlocked = 차단(blocked) / aiModelNotFound = 모델 없음(model, 404)
   String get aiNoKey => _t(
         ko: 'env.json이 실행 옵션으로 전달되지 않았어요.',
         en: 'env.json was not passed as a run option.',
@@ -490,7 +513,7 @@ class AppStrings {
         en: 'Could not open the original form image, so the fields are shown as a list.',
       );
 
-  // [수업:2장 Dart] 명명된 매개변수(required) + 조건 연산자: 한국어면 ko, 그 밖에는 en
+  // [수업:2장 Dart] switch 식(패턴 ||, _): AI 실패 이유(reason) 코드 → 문구, 그 문구를 넣은 한 줄 안내를 만든다
   // [흐름:요구사항분석 3] AI 분석 실패 → 키워드 규칙 대체 (통화 화면 한 줄, 양쪽 폰)
   String analysisRuleFallback(String? reason) {
     final why = switch (reason) {
@@ -513,6 +536,7 @@ class AppStrings {
       ko: '신청서 패널을 불러오지 못했어요 (통역은 계속됩니다)',
       en: 'Could not load the form panel (interpretation continues)');
   // [흐름:통역통화 5] Live 받아쓰기 → 폰 음성 인식 자동 전환 / 재연결 중
+  // [시험:Q44][시험:Q39] 실시간 받아쓰기 연결 실패 때 통화 화면에 나오는 "기본 음성 인식으로 전환" 한 줄
   String get sttSwitchedToDevice => _t(
       ko: '실시간 받아쓰기 연결 실패 → 기본 음성 인식으로 전환',
       en: 'Live transcription failed → switched to basic speech recognition');
@@ -522,6 +546,7 @@ class AppStrings {
   // [시연 고정] CAIN_SCRIPT=auto: [말하기 시작] 대신 [다음 대사]
   String get nextScriptLine => _t(ko: '다음 대사', en: 'Next line');
 
+  // [수업:2장 Dart] 명명된 매개변수(required) + 조건 연산자: locale이 'ko'면 ko 문구, 그 밖에는 en 문구를 고른다
   String _t({required String ko, required String en}) =>
       locale == 'ko' ? ko : en;
 }

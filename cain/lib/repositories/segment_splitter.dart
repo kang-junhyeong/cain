@@ -3,10 +3,14 @@
 //       기본은 서버의 확정 이벤트(쉼마다). 확정이 8초 넘게 안 오면 지금 자막을 강제로 한 문장으로 자른다.
 //       강제로 자른 앞부분은 뒤에 오는 자막·확정에서 빼서 같은 말이 두 번 전송되지 않게 한다.
 // 계층: Repository (LiveSttRepository가 쓴다)
+// 누가 나를 쓰나: LiveSttRepository(api_stt_repository.dart: 자막·확정 이벤트마다 onInterim·onFinal, 1초마다 tick, stop 때 flush)
+// 내가 쓰는 것: 없음 (Dart 기본 String·DateTime·Duration만)
 // 관련 흐름: [흐름:통역통화 5]
 // 수업 개념: [강의 밖]
 
+/// [강의 밖] 받아쓰기 자막·확정을 문장 단위로 나누는 도우미 (ChangeNotifier 아님)
 class SegmentSplitter {
+  /// 확정 없이 이만큼 지나면 자막을 강제로 한 문장으로 자른다 (기본 8초)
   final Duration maxWait;
 
   SegmentSplitter({this.maxWait = const Duration(seconds: 8)});

@@ -49,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // [상태관리] [수업:7장 Provider MVVM] ChangeNotifierProvider(create): HomeViewModel은 이 화면 수명과 같다.
     // create에서 context.read<ServiceRepository>()로 Repository를 주입하고 ..loadFeatured()로 첫 로드를 시작한다.
+    // [시험:Q43] ChangeNotifierProvider(create)로 HomeViewModel 수명 관리 + context.read로 MultiProvider의 Repository를 꺼낸다
     return ChangeNotifierProvider(
       create: (context) => HomeViewModel(repository: context.read<ServiceRepository>())..loadFeatured(),
       child: Scaffold(
@@ -414,6 +415,7 @@ class _ScholarshipCallCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       // [흐름:장학금문의 1] [화면이동] 생성자 인자 없이 ScholarshipInquiryScreen을 연다. 결과를 기다리지 않는다.
+      // [시험:Q07] _ScholarshipCallCard의 onTap → Navigator.push(context, MaterialPageRoute(builder: (_) => const ScholarshipInquiryScreen()))
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const ScholarshipInquiryScreen()),

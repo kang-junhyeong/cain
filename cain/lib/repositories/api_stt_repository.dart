@@ -1,8 +1,9 @@
 // ===== [구조] api_stt_repository.dart =====
-// 역할: Gemini Live 받아쓰기(LiveSttService)를 문장 단위 이벤트로 바꾸는 실제 구현. 선택 조건: CAIN_STT=live(기본)
+// 역할: Gemini Live 받아쓰기(LiveSttService)를 문장 단위 이벤트로 바꾸는 실제 구현. 선택 조건: CAIN_SCRIPT=auto가 아니면 항상 만든다
+//       (main.dart: FallbackSttRepository의 primary. CallScreen은 CAIN_STT=live(기본)일 때만 이 받아쓰기를 CallViewModel에 넘긴다)
 //       용어 사전(glossary.json)을 customVocabulary로 넘긴다 = "자주 쓰는 단어를 미리 학습"
 // 계층: Repository
-// 누가 나를 쓰나: main.dart → CallViewModel
+// 누가 나를 쓰나: main.dart → FallbackSttRepository(primary) → CallViewModel (CAIN_MIC=file이면 ApplicationViewModel도)
 // 내가 쓰는 것: LiveSttService(start·stop·prepare), GlossaryRepository(load), SegmentSplitter(8초 강제 분할)
 // 관련 흐름: [흐름:통역통화 5]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [강의 밖]
@@ -14,6 +15,7 @@ import 'segment_splitter.dart';
 import 'stt_repository.dart';
 
 /// [구조] SttRepository의 Api 구현 (Gemini Live)
+// [시험:Q39] 실시간 받아쓰기 기본 구현 (LiveSttService: record 16kHz PCM → WebSocket Gemini Live). 실패하면 FallbackSttRepository가 바꾼다
 class LiveSttRepository implements SttRepository {
   final LiveSttService _service;
   final GlossaryRepository _glossary;
@@ -27,6 +29,7 @@ class LiveSttRepository implements SttRepository {
   SegmentSplitter? _splitter;
   Timer? _tick;
 
+  /// 마이크 권한 확인(LiveSttService.prepare)
   @override
   Future<bool> prepare() => _service.prepare();
 
@@ -35,6 +38,7 @@ class LiveSttRepository implements SttRepository {
   @override
   Stream<SttEvent> startReason({required String lang}) => _start(lang, reason: true);
 
+  /// [흐름:통역통화 5] 통화 받아쓰기 시작 (언어 'en'이면 en-US, 'ko'면 ko-KR)
   @override
   Stream<SttEvent> start({required String lang}) => _start(lang, reason: false);
 

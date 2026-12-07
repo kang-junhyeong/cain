@@ -9,9 +9,13 @@ import 'localized_text.dart';
 
 /// [수업:2장 Dart] final 필드 + const 생성자. buildingId·officialUrl은 없는 부서가 있어 nullable
 class Contact {
+  /// 연락처 id (scholarships.json의 contactId, 담당자 프로필 departmentId와 같다)
   final String id;
+  /// 부서 이름
   final LocalizedText department;
+  /// 담당 업무
   final LocalizedText duty;
+  /// 전화번호 (없으면 '')
   final String phone;
   final String? buildingId;
   final String? officialUrl;

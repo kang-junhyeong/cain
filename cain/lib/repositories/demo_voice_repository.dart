@@ -1,7 +1,8 @@
 // ===== [구조] demo_voice_repository.dart =====
-// 역할: 키 없이 시연용: 소리 없이 글자 수만큼 기다렸다가 '재생 완료'로 끝나는 Demo 구현. 선택 조건: main.dart에서 CAIN_DEMO=true일 때 DemoVoiceRepository()로 만든다.
+// 역할: 키 없이 시연용: 소리 없이 글자 수만큼 기다렸다가 '재생 완료'로 끝나는 Demo 구현. 선택 조건: main.dart에서 CAIN_DEMO=true 또는 CAIN_SCRIPT=auto일 때 DemoVoiceRepository()로 만든다(realVoice).
+//       CAIN_SCRIPT가 켜져 있으면(true·auto) ScriptVoiceRepository가 이 구현을 fallback으로 감싼다.
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<VoiceRepository>.value 등록) → CallViewModel, ApplicationViewModel
+// 누가 나를 쓰나: main.dart(그대로 또는 ScriptVoiceRepository(fallback)로 감싸 Provider<VoiceRepository>.value 등록) → CallViewModel, ApplicationViewModel
 // 내가 쓰는 것: dart:async(Timer, Completer), VoiceRepository
 // 관련 흐름: [흐름:앱시작 1] [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:6장 비동기HTTP]

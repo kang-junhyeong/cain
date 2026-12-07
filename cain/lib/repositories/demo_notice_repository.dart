@@ -1,7 +1,7 @@
 // ===== [구조] demo_notice_repository.dart =====
-// 역할: 시연용 공지 3건(assets/data/notices_demo.json)을 돌려주는 Demo 구현. 선택 조건: --dart-define=CAIN_NOTICE=demo
+// 역할: 시연용 공지 3건(assets/data/notices_demo.json)을 돌려주는 Demo 구현. 선택 조건: CAIN_NOTICE=demo(기본, firestore가 아니면 모두 이 구현)
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<NoticeRepository>.value) → ApiFormRepository
+// 누가 나를 쓰나: main.dart(Provider<NoticeRepository>.value) → ApiFormRepository(analyzeConversation의 latest), CallViewModel(_checkNoticeName의 latest, CallScreen이 read로 넘김)
 // 내가 쓰는 것: rootBundle, jsonDecode, Notice.fromJson
 // 관련 흐름: [흐름:요구사항분석 2]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:6장 비동기HTTP]
@@ -30,6 +30,7 @@ class DemoNoticeRepository implements NoticeRepository {
     return all;
   }
 
+  /// 제목·영문 제목·요약·서류 이름에 검색어가 들어간 공지 (빈 검색어면 전체)
   @override
   Future<List<Notice>> search(String query) async {
     final q = query.trim().toLowerCase();
@@ -40,6 +41,7 @@ class DemoNoticeRepository implements NoticeRepository {
         .toList();
   }
 
+  /// id가 같은 공지 1건, 없으면 null
   @override
   Future<Notice?> findById(String id) async {
     for (final n in await _all()) {

@@ -1,7 +1,7 @@
 // ===== [구조] home_view_model.dart =====
 // 역할: 홈 화면의 주요 서비스(4개) 로드와 서비스 검색 결과 상태를 관리한다.
 // 계층: ViewModel
-// 누가 나를 쓰나: home_screen.dart HomeScreen(ChangeNotifierProvider create), _HomeTab/_SearchTab(watch/read)
+// 누가 나를 쓰나: home_screen.dart HomeScreen(ChangeNotifierProvider create: ..loadFeatured()), _HomeTab/_SearchTab(Consumer<HomeViewModel>로 그리기, read로 search·clearSearch)
 // 내가 쓰는 것: ServiceRepository(LocalServiceRepository), ServiceModel
 // 관련 흐름: [흐름:서비스검색 2] [흐름:서비스검색 3]
 // 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM]

@@ -3,6 +3,7 @@
 // 계층: ViewModel
 // 누가 나를 쓰나: form_work_screen.dart FormWorkScreen(ChangeNotifierProvider create: ApplicationViewModel(...)..start(locale)), _FormWorkBodyState(watch, vm.confirm 등)
 // 내가 쓰는 것: CallRepository(watchCall), ScholarshipRepository(getAll), FormRepository(watchForm/findForm/saveStudentAnswers), TranslationRepository(polishReason), VoiceRepository(speak/stop), SpeechService, AppStrings, AiApiException
+//   + SttRepository(startReason/stop — CAIN_SCRIPT=auto 대본 사유일 때만), ApplicationForm, Scholarship, ReasonDraft, SttEvent
 // 관련 흐름: [흐름:신청서작성 2] [흐름:신청서작성 3] [흐름:신청서작성 4] [흐름:신청서작성 5]
 // 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:9장 장치연결] [수업:10장 Firebase]
 import 'dart:async';
@@ -22,6 +23,7 @@ import '../services/speech_service.dart';
 
 /// [상태관리] 화면은 이 값(vm.reviewState)을 보고 질문 중·듣는 중·정리 중·미리보기·저장 중·완료 화면을 바꾼다.
 /// 장면 06 정보 확인 단계 상태
+/// [시험:Q31] ReviewState 7개: idle, asking, listening, polishing, preview, saving, drafted
 enum ReviewState {
   idle,
   asking,
@@ -387,6 +389,7 @@ class ApplicationViewModel extends ChangeNotifier {
   /// 이전 단계: _finishListening() / retryPolish()
   /// 다음 단계: preview → 화면 [맞아요] _FormWorkBodyState._confirm() → confirm() [흐름:신청서작성 5] / [다시 시도] retryPolish() / [다시 말하기] retell()
   /// polishReason → 미리보기. 실패하면 인식 문장을 유지하고 오류 문구
+  /// [시험:Q32] _polish → TranslationRepository.polishReason(_currentText, from: _studentLang) → ReasonDraft → ReviewState.preview
   Future<void> _polish() async {
     _reviewState = ReviewState.polishing;
     _reviewError = null;
@@ -394,6 +397,7 @@ class ApplicationViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       // [AI] [비동기] TranslationRepository.polishReason: Api면 AI가 JSON {korean, backTranslation} → ReasonDraft, Demo면 대체 결과
+      // [시험:Q32] 신청 사유 정리 호출 (한국어 정리 korean + 영어 역번역 backTranslation)
       final draft =
           await _translation.polishReason(_currentText, from: _studentLang);
       if (_disposed) return;
@@ -414,7 +418,8 @@ class ApplicationViewModel extends ChangeNotifier {
 
   /// [AI] [통신] [수업:5장 생성형AI] [수업:6장 비동기HTTP]
   /// AI 호출 오류 문구 (CallViewModel과 같은 분기, 6장 상태 코드):
-  /// 401 키 오류 / 429 사용량 초과 / 시간 초과 / 그 밖은 원래 문구
+  /// 키 없음(noKey) / 400·401 키 오류(invalidKey) / 403 차단(blocked) / 429 사용량 초과(quota) / 404 모델(model) / 시간 초과 / 그 밖은 원래 문구
+  /// [시험:Q44] 신청 사유 정리 실패 때 _reviewError로 화면에 보이는 오류 문구
   String _aiError(Object e, String fallback) {
     if (e is TimeoutException) return _strings.aiTimeout;
     if (e is AiApiException) {
@@ -452,6 +457,7 @@ class ApplicationViewModel extends ChangeNotifier {
   /// 이전 단계: _FormWorkBodyState._confirm()의 _formKey validate → vm.confirm(extraValues)
   /// 다음 단계: FormRepository.saveStudentAnswers → drafted → 화면 _openReview() → FormReviewScreen [흐름:신청서작성 6]
   /// [맞아요]: fields.reason(source student) + 다른 빈 칸 → status drafted
+  /// [시험:Q33] [That's right] → confirm(extraValues) → FormRepository.saveStudentAnswers → ReviewState.drafted
   Future<void> confirm(Map<String, String> extraValues) async {
     final draft = _draft;
     // [비동기] 초안이 없거나 미리보기 상태가 아니면 무시 (중복 저장 차단)
@@ -465,6 +471,7 @@ class ApplicationViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       // [통신] [비동기] 사유(korean) + 비어 있지 않은 키보드 입력값 저장을 기다린다.
+      // [시험:Q33] FormRepository.saveStudentAnswers(callId, {reason + 추가 칸})
       await _forms.saveStudentAnswers(callId, {
         'reason': draft.korean,
         for (final entry in extraValues.entries)
@@ -473,6 +480,7 @@ class ApplicationViewModel extends ChangeNotifier {
       // [비동기] await 뒤 dispose 확인
       if (_disposed) return;
       // [흐름:신청서작성 5] 저장 완료 → drafted (화면이 FormReviewScreen으로 이동)
+      // [시험:Q33] 저장 성공 → ReviewState.drafted
       _reviewState = ReviewState.drafted;
     } catch (_) {
       // [비동기] 실패: 저장 실패 문구, 미리보기로 되돌림
@@ -491,7 +499,7 @@ class ApplicationViewModel extends ChangeNotifier {
     _listenRestart?.cancel();
     // [비동기] 이후 콜백·notifyListeners 차단
     _disposed = true;
-    // [비동기] [수업:8장 실시간통신] Timer cancel, StreamSubscription 2개 cancel
+    // [비동기] [수업:8장 실시간통신] Timer cancel, StreamSubscription 3개(_formSub, _stepSub, _scriptSub) cancel
     _timer?.cancel();
     _formSub?.cancel();
     _stepSub?.cancel();

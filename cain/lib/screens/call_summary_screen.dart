@@ -20,6 +20,7 @@ import 'form_work_screen.dart';
 /// 결과: [홈으로] → pop(context, 'home')
 /// [구조] StatefulWidget(setState 구조, ViewModel 없음). 생성자로 callId를 받는다
 /// [흐름:통화요약 1] _CallBodyState._openSummary()에서 await Navigator.push<String>으로 열린다
+/// [시험:Q13] ViewModel 없이 StatefulWidget + setState만 쓰는 화면 ① (한 번 불러와 보여 주는 화면)
 class CallSummaryScreen extends StatefulWidget {
   final String callId;
 
@@ -54,7 +55,7 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     try {
       // [통신] [비동기] [흐름:통화요약 2] CallRepository.getMessages: 이 통화의 발화 목록 읽기
       final messages = await callRepo.getMessages(widget.callId);
-      // [AI] [비동기] [흐름:통화요약 2] TranslationRepository.summarize: Api 구현이면 AI 요약([흐름:통화요약 3]), 키가 없으면 Demo 구현
+      // [AI] [비동기] [흐름:통화요약 2] TranslationRepository.summarize: Api 구현이면 AI 요약([흐름:통화요약 3]), CAIN_DEMO면 Demo 구현, CAIN_SCRIPT면 대본 요약(Script 구현)
       final summary = await translation.summarize(messages, lang: locale);
       if (!mounted) return;
       // [상태관리] [흐름:통화요약 4] 성공: setState(_summary) → _SummaryRow 5개 표시
@@ -69,8 +70,9 @@ class _CallSummaryScreenState extends State<CallSummaryScreen> {
     }
   }
 
-  /// AI 오류 문구: 401 키 오류 / 429 사용량 초과 / 시간 초과 / 그 밖은 요약 실패 (6장 상태 코드)
-  /// [AI] [비동기] [흐름:통화요약 4] TimeoutException → aiTimeout / AiApiException 401 → aiKeyInvalid / 429 → aiBusy / 그 외 → summaryFailed
+  /// AI 오류 문구: 키 없음 / 키 오류 / 차단 / 사용량 초과(429) / 모델 없음(404) / 시간 초과 / 그 밖은 요약 실패 (6장 상태 코드)
+  /// [AI] [비동기] [흐름:통화요약 4] TimeoutException → aiTimeout / AiApiException.kind noKey → aiNoKey, invalidKey → aiKeyInvalid, blocked → aiKeyBlocked, quota → aiBusy, model → aiModelNotFound / 그 외 → summaryFailed
+  /// [시험:Q44] 요약 화면도 AiApiException.kind(noKey·invalidKey·blocked·quota·model)·시간 초과별 오류 문구 + [다시 시도]
   String _aiError(AppStrings strings, Object e) {
     if (e is TimeoutException) return strings.aiTimeout;
     if (e is AiApiException) {

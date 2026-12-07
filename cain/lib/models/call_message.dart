@@ -1,7 +1,8 @@
 // ===== [구조] call_message.dart =====
 // 역할: 통화 발화 1개(calls/{callId}/messages/{auto}) 모델: 말한 사람, 원문, 번역문, 시각
 // 계층: Model
-// 누가 나를 쓰나: FirebaseCallRepository, CallRepository, CallViewModel, CallScreen, ApiTranslationRepository·DemoTranslationRepository·TranslationRepository
+// 누가 나를 쓰나: CallRepository·FirebaseCallRepository, CallViewModel, PlaybackQueue, CallScreen, TranslationRepository(Api·Demo·Script),
+//               ConversationAnalysisRepository(Api·Demo·Script), FormRepository·DemoFormRepository·ApiFormRepository
 // 내가 쓰는 것: cloud_firestore(Timestamp)
 // 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 7] [흐름:통화요약 2] [흐름:통화요약 3]
 // 수업 개념: [수업:2장 Dart] [수업:8장 실시간통신] [수업:10장 Firebase]
@@ -9,10 +10,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 발화 1개 calls/{callId}/messages/{auto} (기획서 1-5)
 /// [수업:2장 Dart] final 필드 + const 생성자. createdAt은 서버 시각이 아직 없을 수 있어 DateTime?
+/// [시험:Q18][시험:Q45] CallViewModel._messages(List<CallMessage>)의 원소 = 대화 말풍선 1개
 class CallMessage {
+  /// Firestore 문서 id (messageId)
   final String id;
   final String speaker; // 'student' | 'staff'
+  /// 말한 사람 언어의 원문
   final String original;
+  /// 상대 언어 번역문 (상대 폰이 음성으로 재생)
   final String translated;
   final DateTime? createdAt;
   final String sourceLang;
@@ -24,6 +29,7 @@ class CallMessage {
   final int segmentIndex;
   final bool isLastOfTurn;
 
+  /// 내 역할이면 원문, 상대가 말한 것이면 번역문을 돌려준다
   String textFor(String role) => speaker == role ? original : translated;
 
   const CallMessage({

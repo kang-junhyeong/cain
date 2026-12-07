@@ -1,7 +1,8 @@
 // ===== [구조] speech_service.dart =====
 // 역할: speech_to_text 패키지로 마이크 음성을 글자로 바꾸는 장치 호출 서비스 (prepare/start/stop)
 // 계층: Service
-// 누가 나를 쓰나: CallViewModel(통화 중 내 차례 듣기), ApplicationViewModel(신청 사유 듣기) — 각 ViewModel이 SpeechService()를 직접 만든다
+// 누가 나를 쓰나: CallViewModel(통화 중 내 차례 듣기, CAIN_STT=device 경로), ApplicationViewModel(신청 사유 듣기) — 각 ViewModel이 SpeechService()를 직접 만든다
+//   DeviceSttRepository(main.dart가 DeviceSttRepository(SpeechService())를 FallbackSttRepository의 fallback으로 넘김: Live 첫 연결 실패 때 폰 음성 인식)
 // 내가 쓰는 것: speech_to_text(SpeechToText, SpeechRecognitionResult, SpeechListenOptions)
 // 관련 흐름: [흐름:통역통화 5] [흐름:통역통화 6] [흐름:신청서작성 3]
 // 수업 개념: [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart] [수업:9장 장치연결]
@@ -11,12 +12,15 @@ import 'package:speech_to_text/speech_to_text.dart';
 /// 음성 → 글자 (9장 24~28쪽)
 /// 9장 15쪽: Service는 장치 호출만 한다. 타이머와 상태는 ViewModel이 가진다.
 /// [구조] 장치 호출만. 침묵 타이머·차례·상태는 ViewModel이 가진다
+// [시험:Q39] Live 연결 실패 시 FallbackSttRepository → DeviceSttRepository가 쓰는 폰 음성 인식(speech_to_text)
 class SpeechService {
   // 9장 26쪽: SpeechToText 객체와 준비 여부
   // [수업:9장 장치연결] 상태 변수: 인식기 객체 1개와 initialize 성공 여부
   final SpeechToText speech;
+  /// recognizer: 테스트에서 가짜 인식기를 넣을 때만 쓴다 (없으면 SpeechToText())
   SpeechService({SpeechToText? recognizer})
       : speech = recognizer ?? SpeechToText();
+  /// initialize 성공 여부 (true면 prepare()가 다시 초기화하지 않는다)
   bool speechReady = false;
   bool _starting = false;
   int _generation = 0;

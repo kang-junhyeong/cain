@@ -29,6 +29,7 @@ class ContactRepository {
   }
 
   /// [흐름:장학금문의 3] contactId로 담당 부서 1개, 없으면 null (ScholarshipInquiryViewModel.lookup, StaffWaitingViewModel.start)
+  // [시험:Q08] ScholarshipInquiryViewModel.lookup()이 findByUrl 다음에 부른다: 장학금의 contactId → 담당 부서(Contact)
   Future<Contact?> getById(String id) async {
     final all = await getAll();
     try {

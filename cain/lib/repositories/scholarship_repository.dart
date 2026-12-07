@@ -14,6 +14,7 @@ import '../models/scholarship.dart';
 abstract class ScholarshipRepository {
   /// 공지 링크로 장학금을 찾는다. 못 찾으면 null
   /// [흐름:장학금문의 3] ScholarshipInquiryViewModel.lookup()이 호출한다.
+  // [시험:Q08] [Find the office] → _InquiryBodyState._lookup → ScholarshipInquiryViewModel.lookup(url, locale) → findByUrl → ContactRepository.getById
   Future<Scholarship?> findByUrl(String url);
   /// 전체 장학금: [흐름:신청서작성 2] ApplicationViewModel.start() / [흐름:신청서작성 6] _FormReviewScreenState._load()
   Future<List<Scholarship>> getAll();

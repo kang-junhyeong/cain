@@ -1,7 +1,7 @@
 // ===== [구조] profile_view_model.dart =====
 // 역할: 익명 로그인 + 시연용 프로필(UserProfile) 로드 상태를 관리한다. [시연 고정] 가입·저장 없음
 // 계층: ViewModel
-// 누가 나를 쓰나: main.dart(MultiProvider 등록, _StartScreen watch), ScholarshipInquiryScreen(프로필 읽기)
+// 누가 나를 쓰나: main.dart(MultiProvider 등록, _StartScreen watch), scholarship_inquiry_screen.dart _InquiryBodyState._startCall(read로 프로필 읽기)
 // 내가 쓰는 것: ProfileRepository, UserProfile, AppStrings(오류 문구)
 // 관련 흐름: [흐름:앱시작 4] [흐름:앱시작 5]
 // 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:10장 Firebase]
@@ -28,7 +28,9 @@ class ProfileViewModel extends ChangeNotifier {
   // [비동기] dispose 뒤 notifyListeners를 막는 플래그
   bool _disposed = false;
 
+  /// 시연용 프로필 (학생 kDemoStudent / 담당자 kDemoStaff). 로드 전·실패면 null
   UserProfile? get profile => _profile;
+  /// load() 실행 중인가
   bool get isLoading => _isLoading;
 
   /// load()가 한 번 끝났는가 (_StartScreen이 로딩 표시를 끄는 기준)
@@ -41,6 +43,7 @@ class ProfileViewModel extends ChangeNotifier {
   /// [흐름:앱시작 4] [비동기] 프로필 로드: ProfileRepository.load()(익명 로그인 → 역할별 시연용 프로필)
   /// 이전 단계: _StartScreen.build()의 첫 watch<ProfileViewModel> → create의 ..load() / _LoadErrorView 다시 시도
   /// 다음 단계: notifyListeners → _StartScreen.build() 분기 [흐름:앱시작 5]
+  /// [시험:Q02][시험:Q03] main의 ChangeNotifierProvider(create: ProfileViewModel(...)..load(kAppLang)) → _StartScreen 분기 기준 상태
   Future<void> load(String locale) async {
     // [비동기] 중복 요청 차단: 이미 로딩 중이거나 dispose됐으면 무시
     if (_isLoading || _disposed) return;
@@ -71,6 +74,7 @@ class ProfileViewModel extends ChangeNotifier {
         }
       }
       // [비동기] 실패: loadFailed=true + 현재 언어 오류 문구 → _StartScreen이 _LoadErrorView 표시
+      // [시험:Q44] 프로필(익명 로그인) 실패 오류 문구 profileLoadFailed
       _loadFailed = true;
       _errorMessage = AppStrings(locale).profileLoadFailed;
     } finally {

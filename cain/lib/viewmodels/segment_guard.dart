@@ -8,11 +8,14 @@
 //       3) 이번 차례에 이미 보낸 문장과 같은 문장 (같은 확정이 두 번 온 경우)
 //       4) 이미 보낸 문장을 앞부분에 포함한 누적 문장은 새 부분만 남긴다
 // 계층: ViewModel 도우미 (위젯·Navigator·Repository 호출 없음. 낱말 비교는 script_repository.dart의 순수 함수 wordOverlap)
-// 누가 나를 쓰나: CallViewModel(_startListening·_onLiveEvent·_pumpSegments)
+// 누가 나를 쓰나: CallViewModel(_startListening: start / _onLiveEvent: isEcho·accept / _pumpSegments: addEcho)
+// 내가 쓰는 것: wordOverlap (repositories/script_repository.dart의 순수 함수), RegExp
 // 관련 흐름: [흐름:통역통화 5] [흐름:통역통화 6]
 // 수업 개념: [수업:2장 Dart] [강의 밖] (정규식 RegExp)
 import '../repositories/script_repository.dart' show wordOverlap;
 
+/// [흐름:통역통화 6] 보내는 쪽 확정 문장 거름망: 에코·중복 문장을 번역·전송 전에 버린다 (CallViewModel._guard)
+/// [시험:Q20] 보내는 쪽 중복 전송 방지 = SegmentGuard(accept, isEcho)
 class SegmentGuard {
   static const _sameLimit = 0.8; // 이미 보낸 문장과 이만큼 겹치면 같은 문장
   static const _echoLimit = 0.6; // 내가 보낸 번역문과 이만큼 겹치면 에코
@@ -37,6 +40,7 @@ class SegmentGuard {
   }
 
   /// 중간 결과(자막)도 에코면 무시한다: 화면 자막·3초 침묵 타이머에 쓰지 않는다
+  /// [시험:Q20] isEcho: 상대 언어 문장이거나 내가 보낸 번역문과 60% 이상 겹치면 에코
   bool isEcho(String text) {
     final t = text.trim();
     if (t.isEmpty) return false;
@@ -45,6 +49,7 @@ class SegmentGuard {
   }
 
   /// 확정 문장 → 번역·전송할 문장. 보내지 않을 문장이면 null. 통과한 문장은 '보냄'으로 기록한다
+  /// [시험:Q19][시험:Q20] accept: CallViewModel._onLiveEvent(segment)가 부른다 → 통과하면 _enqueueSegment
   String? accept(String text) {
     final t = text.trim();
     if (t.isEmpty || isEcho(t)) return null;

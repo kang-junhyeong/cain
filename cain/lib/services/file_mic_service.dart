@@ -5,15 +5,17 @@
 //       실제 마이크처럼 100ms(3200바이트)씩 실시간 속도로 내보낸다. 앞 0.5초·뒤는 무음(실제 마이크가 조용할 때와 같다)
 //       → LiveSttService가 이 조각을 Gemini Live에 보내므로 받아쓰기 → 대본 매칭 → 번역 → 전송 경로가 실제와 같다
 // 계층: Service (파일 읽기. rootBundle)
-// 누가 나를 쓰나: LiveSttService(_startMic) ← main.dart(kFileMic)
-// 내가 쓰는 것: rootBundle, DemoScript(대사 순서·id)
+// 누가 나를 쓰나: LiveSttService(_startMic) ← main.dart(kFileMic이면 LiveSttService(fileMic: FileMicService()))
+// 내가 쓰는 것: rootBundle(assets/demo/script.json, assets/selftest/voice/*.wav), DemoScript(대사 순서·id), app_strings.dart(diagLog)
 // 관련 흐름: [흐름:통역통화 5] [흐름:신청서작성 3]
+// 수업 개념: [수업:8장 실시간통신] (async* + yield로 Stream 만들기) [수업:6장 비동기HTTP] (jsonDecode) [강의 밖]
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import '../app_strings.dart';
 import '../models/demo_script.dart';
 
+/// [강의 밖] [자체 테스트 전용] 실제 마이크 Stream과 같은 모양(Stream<Uint8List>)으로 대사 음성 파일을 흘려보내는 가상 마이크
 class FileMicService {
   static const _chunk = 3200; // 16000Hz × 2바이트 × 0.1초
   final Map<String, int> _next = {}; // 화자 → 다음 통화 대사 번호

@@ -1,8 +1,10 @@
 // ===== [구조] notice_repository.dart =====
 // 역할: 장학 공지 조회 계약(abstract) + 대화와 관련 있는 공지 후보를 고르는 순수 함수(rankNotices)
-//       구현은 main.dart가 CAIN_NOTICE로 고른다(기본 firestore → FirestoreNoticeRepository, demo → DemoNoticeRepository)
+//       구현은 main.dart가 CAIN_NOTICE로 고른다(기본 demo → DemoNoticeRepository, firestore → FirestoreNoticeRepository)
 // 계층: Repository
-// 누가 나를 쓰나: ApiFormRepository(분석용 공지 후보), main.dart (장학금 문의 화면은 쓰지 않는다: 2026-12-07 범위 제외)
+// 누가 나를 쓰나: main.dart(Provider<NoticeRepository>.value 등록), ApiFormRepository(latest·rankNotices·noticeNamedIn: 분석용 공지 후보),
+//               CallViewModel(_checkNoticeName: latest·noticeNamedIn, CallScreen이 read로 주입), DemoAnalysisRepository(noticeNamedIn)
+//               (장학금 문의 화면은 쓰지 않는다: 2026-12-07 범위 제외)
 // 내가 쓰는 것: Notice(models/notice.dart)
 // 관련 흐름: [흐름:요구사항분석 2] [흐름:공지수집 3]
 // 수업 개념: [수업:7장 Provider MVVM]

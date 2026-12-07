@@ -31,6 +31,7 @@ class DemoScholarshipRepository implements ScholarshipRepository {
 
   /// 데모: 링크가 맞지 않아도(빈 값 포함) 데모 장학금 1건을 돌려준다.
   /// [흐름:장학금문의 3] noticeUrl이 같은 장학금, 없으면 첫 번째 (시연용 정해진 답)
+  // [시험:Q08] ScholarshipInquiryViewModel.lookup()이 먼저 부른다 → 결과의 contactId로 ContactRepository.getById
   @override
   Future<Scholarship?> findByUrl(String url) async {
     final all = await getAll();

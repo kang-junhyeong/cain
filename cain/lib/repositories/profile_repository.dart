@@ -12,6 +12,7 @@ import '../services/cloud_call_service.dart';
 
 /// [시연 고정] 시연용 고정 로그인 정보 (실서비스에서는 학교 계정 로그인으로 교체).
 /// '로그인 사용자 프로필'로 쓰며, 통화 시작 순간 신청서 인적사항 6칸(이름·학번·학과·학년·연락처·이메일)에 그대로 들어간다
+// [시험:Q26] 인적사항 6칸 값의 출처: kDemoStudent → load() → ProfileViewModel.profile → ScholarshipInquiryViewModel.startCall → FormRepository.initFromProfile(source: 'profile')
 const kDemoStudent = UserProfile(
   role: 'student',
   name: 'Minh Tran',
@@ -53,6 +54,7 @@ class ProfileRepository {
 
   /// [흐름:앱시작 4] [비동기] 익명 로그인 → 역할에 맞는 시연용 프로필
   /// 이전 단계: ProfileViewModel.load() → 다음 단계: _StartScreen이 HomeScreen / StaffWaitingScreen 선택
+  // [시험:Q26] 학생이면 kDemoStudent, 담당자면 kDemoStaff를 돌려준다 (역할은 main.dart의 kAppRole)
   Future<UserProfile> load() async {
     await ensureSignedIn();
     return role == 'staff' ? kDemoStaff : kDemoStudent;

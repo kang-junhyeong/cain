@@ -4,7 +4,7 @@
 //       AI를 부르지 않으므로 같은 대화면 언제나 같은 결과다. ApiFormRepository가 이 결과를 그대로 저장·병합한다.
 // 계층: Repository
 // 누가 나를 쓰나: main.dart(CAIN_SCRIPT=true|auto) → ApiFormRepository.analyzeConversation()
-// 내가 쓰는 것: ScriptRepository(load, matchScript), DemoAnalysisRepository(keywordFields), AnalysisResult
+// 내가 쓰는 것: ScriptRepository(load), matchScript·matchPartialScript(script_repository.dart 순수 함수), DemoAnalysisRepository(keywordFields), AnalysisResult
 // 관련 흐름: [흐름:시연대본 4] [흐름:요구사항분석 3]
 // 수업 개념: [수업:7장 Provider MVVM] (ConversationAnalysisRepository 계약의 다른 구현)
 import '../models/analysis_result.dart';
@@ -18,6 +18,7 @@ import 'demo_analysis_repository.dart';
 import 'script_repository.dart';
 
 /// [구조] ConversationAnalysisRepository의 대본 구현 [시연 고정] ★ AI가 아니다
+// [시험:Q28][시험:Q47] B모드 대화 분석 구현 (실제 모드는 ApiAnalysisRepository가 Gemini로 같은 자리를 처리)
 class ScriptAnalysisRepository implements ConversationAnalysisRepository {
   final ScriptRepository _script;
   final double? _threshold;
@@ -40,6 +41,7 @@ class ScriptAnalysisRepository implements ConversationAnalysisRepository {
   }
 
   /// [흐름:시연대본 4] 발화 → 대사 매칭 → 대본 순서대로 칸 값(뒤 대사가 앞 값을 바꿈) + 카드
+  // [시험:Q28] FormRepository.analyzeConversation → ConversationAnalysisRepository.analyze(B모드: 여기) → 결과를 form/current에 병합
   @override
   Future<AnalysisResult> analyze({
     required List<CallMessage> messages,
@@ -53,6 +55,7 @@ class ScriptAnalysisRepository implements ConversationAnalysisRepository {
     final matched = <String, String>{};
     final unmatched = <CallMessage>[];
     for (final m in messages) {
+      // [시험:Q47] 발화가 대본 대사와 Dice 겹침 ≥ matchThreshold(0.6)이면 그 대사로 본다
       final unit = matchScript(script, m.original, speaker: m.speaker, threshold: _threshold);
       if (unit == null) {
         unmatched.add(m);
@@ -70,6 +73,7 @@ class ScriptAnalysisRepository implements ConversationAnalysisRepository {
     }
     // 3) 대본 순서대로 매칭된 대사의 칸 값
     // [흐름:시연대본 4] 카드(서류 찾음)는 revealsForm 대사(학생 1번)가 확정된 뒤에만. 그 대사를 건너뛰고 뒤 대사를 말했으면 그때
+    // [시험:Q27] 대본의 revealsForm 대사(l1_student_apply) 위치. 매칭되면 noticeId·confidence(cardConfidence 0.82 이상)가 생겨 AnalysisResult.revealsForm이 true
     final revealAt = script.lines.indexWhere((l) => l.revealsForm); // 없으면 -1: 첫 대사부터
     ScriptLine? last;
     var found = false;

@@ -4,7 +4,7 @@
 //       차례 하나 = 문장 하나: 말하는 동안 interim(자막)만 내보내고, stop() 때 지금까지 문장 전체를 segment 1개로 내보낸다
 //       → CallViewModel의 문장 단위 전송·차례 넘김(sendSegment → finishTurn → ackSegment)이 그대로 쓰인다
 // 계층: Repository
-// 누가 나를 쓰나: FallbackSttRepository (main.dart에서 만든다)
+// 누가 나를 쓰나: FallbackSttRepository(fallback으로 받음. main.dart에서 DeviceSttRepository(SpeechService())로 만든다), 테스트
 // 내가 쓰는 것: SpeechService(prepare·start·stop), SttEvent
 // 관련 흐름: [흐름:통역통화 5] [흐름:통역통화 6]
 // 수업 개념: [수업:9장 장치연결] [수업:8장 실시간통신] [수업:7장 Provider MVVM]
@@ -14,6 +14,7 @@ import '../services/speech_service.dart';
 import 'stt_repository.dart';
 
 /// [구조] SttRepository의 폰 음성 인식 구현
+// [시험:Q39] Live 연결 실패 시 FallbackSttRepository가 바꿔 끼우는 구현 (SpeechService = speech_to_text)
 class DeviceSttRepository implements SttRepository {
   final SpeechService _speech;
 
@@ -25,6 +26,7 @@ class DeviceSttRepository implements SttRepository {
   String _localeId = 'en_US';
   Timer? _restart;
 
+  /// 마이크 권한 확인 + speech_to_text initialize (SpeechService.prepare)
   @override
   Future<bool> prepare() => _speech.prepare();
 
@@ -33,6 +35,7 @@ class DeviceSttRepository implements SttRepository {
   @override
   Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
 
+  /// [흐름:통역통화 5] 받아쓰기 시작: 이전 Stream을 닫고 새 Stream을 만든 뒤 _listen (언어 'ko'면 ko_KR, 그 밖은 en_US)
   @override
   Stream<SttEvent> start({required String lang}) {
     _restart?.cancel();
@@ -46,6 +49,7 @@ class DeviceSttRepository implements SttRepository {
     return out.stream;
   }
 
+  /// SpeechService.start로 듣기 시작. 자막은 interim으로, 'done'이면 0.5초 뒤 앞부분을 보관하고 다시 듣는다
   Future<void> _listen(StreamController<SttEvent> out) async {
     await _speech.start(
       onText: (words, isFinal) {

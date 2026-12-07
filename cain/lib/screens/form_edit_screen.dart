@@ -13,6 +13,7 @@ import '../models/application_form.dart';
 /// 장면 07 [내용 수정]: 현재 값을 생성자로 받아 Form으로 고치고, 바뀐 값만 pop으로 돌려준다
 /// (4주차 데이터 왕복: Navigator.push<Map<String, String>> + 생성자 전달 + pop<T>)
 /// [흐름:신청서작성 7] [화면이동] 생성자로 values(현재 칸 값 Map)를 받는다 → 결과: pop<Map<String, String>>(바뀐 칸)
+/// [시험:Q13] ViewModel 없이 StatefulWidget + setState만 쓰는 화면 ③ (입력만 받는 화면)
 class FormEditScreen extends StatefulWidget {
   final Map<String, String> values;
 
@@ -44,8 +45,10 @@ class _FormEditScreenState extends State<FormEditScreen> {
   }
 
   /// [흐름:신청서작성 7] [저장]: validate → 원래 값과 다른 칸만 changed에 담아 pop<Map>으로 돌려준다
+  /// [시험:Q11] _FormEditScreenState._save(): validate 후 Navigator.pop<Map<String, String>>(context, changed)
   void _save() {
     // 4주차 Form + validator
+    // [시험:Q11][시험:Q36] _formKey.currentState!.validate(): 칸마다 validator를 실행해 하나라도 문구를 돌려주면 저장하지 않는다
     if (!_formKey.currentState!.validate()) return;
     final changed = <String, String>{};
     _ctrls.forEach((key, ctrl) {
@@ -53,6 +56,7 @@ class _FormEditScreenState extends State<FormEditScreen> {
       if (value != (widget.values[key] ?? '')) changed[key] = value;
     });
     // [화면이동] [수업:4장 상태관리] pop<T> 결과 반환 → _FormReviewScreenState._edit()의 await가 changed를 받는다
+    // [시험:Q11] 바뀐 칸만 담은 changed를 pop<T>로 돌려준다
     Navigator.pop<Map<String, String>>(context, changed);
   }
 
@@ -77,6 +81,7 @@ class _FormEditScreenState extends State<FormEditScreen> {
                   maxLines: key == 'reason' ? 6 : 1,
                   decoration: InputDecoration(labelText: strings.formFieldLabel(key)),
                   // [입력검증] 신청 사유는 빈 값 금지, 길이 제한 초과 차단
+                  // [시험:Q36] validator ③: 신청 사유(reason)는 빈 값 금지(validationRequired), 길이는 사유 500자·나머지 칸 100자 초과 차단(extraInfoTooLong)
                   validator: (value) {
                     final text = (value ?? '').trim();
                     // 신청 사유는 비울 수 없다 (장면 06에서 학생이 확인한 칸)

@@ -12,6 +12,7 @@ import '../models/glossary_term.dart';
 
 /// [구조] [수업:7장 Provider MVVM] abstract Repository 계약
 abstract class GlossaryRepository {
+  /// 용어 사전 전체 (ApiFormRepository 분석 입력, LiveSttRepository customVocabulary)
   Future<List<GlossaryTerm>> load();
 }
 
@@ -19,6 +20,7 @@ abstract class GlossaryRepository {
 class LocalGlossaryRepository implements GlossaryRepository {
   List<GlossaryTerm>? _cache;
 
+  /// 처음 한 번만 glossary.json을 읽고, 그다음부터는 _cache를 돌려준다
   @override
   Future<List<GlossaryTerm>> load() async {
     if (_cache != null) return _cache!;

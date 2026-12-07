@@ -1,8 +1,11 @@
 // ===== [구조] demo_form_repository.dart =====
-// 역할: 키 없이 시연용: AI 항목 추출 대신 시나리오 키워드로 정해진 칸·값을 채우는 Demo 구현. 저장은 실제 Firestore에 한다. 선택 조건: 키와 상관없이 항상(main.dart: DemoFormRepository(service: cloudCallService, fill: FormFillService())).
+// 역할: 키 없이 시연용: AI 항목 추출 대신 시나리오 키워드로 정해진 칸·값을 채우는 Demo 구현. 저장은 실제 Firestore에 한다.
+//       선택 조건: main.dart에서 CAIN_FORM=demo일 때 DemoFormRepository(service: cloudCallService, fill: FormFillService())로 직접 만든다.
+//       기본(CAIN_FORM=api)에서는 ApiFormRepository가 이 클래스를 extends하므로 initFromProfile·watchForm·saveStudentAnswers·buildFile·findForm·
+//       writePreview·loadTemplate·loadPageImage·watchAnalysis는 기본 모드에서도 이 파일의 코드가 실행된다.
 // 계층: Repository
-// 누가 나를 쓰나: main.dart(Provider<FormRepository>.value 등록) → ScholarshipInquiryViewModel, CallViewModel, ApplicationViewModel, FormReviewScreen
-// 내가 쓰는 것: CloudCallService(setForm·updateForm·getForm·formSnapshots), FormFillService(fillBytes·saveFile), ApplicationForm·FormFieldValue·FormStep·kFormFieldKeys, UserProfile
+// 누가 나를 쓰나: main.dart(Provider<FormRepository>.value 등록) → ScholarshipInquiryViewModel, CallViewModel, ApplicationViewModel, FormReviewScreen, FormOverlayView / ApiFormRepository(자식 클래스)
+// 내가 쓰는 것: CloudCallService(setForm·updateForm·getForm·formSnapshots·analysisSnapshots), FormFillService(fillBytes·saveFile·loadMap·renderFirstPage), DemoAnalysisRepository.keywordFields, ApplicationForm·FormFieldValue·FormStep·kFormFieldKeys, UserProfile
 // 관련 흐름: [흐름:앱시작 1] [흐름:장학금문의 4] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 5] [흐름:신청서작성 6] [흐름:신청서작성 7]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:6장 비동기HTTP] [수업:2장 Dart] [수업:10장 Firebase]
 
@@ -48,6 +51,7 @@ class DemoFormRepository implements FormRepository {
 
   /// [흐름:장학금문의 4] [통신] 통화 시작 순간: 로그인 프로필로 인적사항 6칸(source 'profile')을 채워 신청서 문서를 처음 만든다.
   /// 나머지 칸(대화로 채울 칸·신청 사유)은 빈 값. 프로필 칸은 이후 대화·AI가 덮어쓰지 않는다 (mergeAnalysis 규칙 1)
+  // [시험:Q26] 인적사항 6칸 채우기 (기본 api 모드도 ApiFormRepository가 물려받아 이 코드). profile = ProfileRepository의 kDemoStudent
   @override
   Future<void> initFromProfile(String callId, UserProfile profile) async {
     final profileValues = {
@@ -59,6 +63,7 @@ class DemoFormRepository implements FormRepository {
       'email': profile.email,
     };
     final fields = <String, dynamic>{};
+    // [시험:Q25] kFormFieldKeys 11칸을 모두 만든다 (프로필 6칸만 값이 있고 source 'profile')
     for (final key in kFormFieldKeys) {
       final value = profileValues[key] ?? '';
       // [통신] 모델(FormFieldValue) → Map(toJson)으로 바꿔 Firestore에 넣는다
@@ -71,6 +76,7 @@ class DemoFormRepository implements FormRepository {
     // 10장 30쪽: doc('current').set()
     // [통신] [비동기] form/current 문서 set (status 'filling')
     // revealed false: 통화 화면은 서류를 찾을 때까지 양식을 숨긴다 (ApiFormRepository.mergeAnalysis가 true로 바꾼다)
+    // [시험:Q27] 처음 저장은 revealed: false
     await _service.setForm(callId, {'fields': fields, 'status': 'filling', 'revealed': false});
   }
 
@@ -137,6 +143,7 @@ class DemoFormRepository implements FormRepository {
   /// [흐름:요구사항분석 0] [통신] 미리 보기 칸 저장 (ApiFormRepository도 같은 규칙으로 쓴다)
   /// 쓰지 않는 칸: 대화로 채우는 칸(kCallFieldKeys)이 아닌 칸(프로필·사유), 학생이 고친 칸, 이미 같은 값으로 확정된 칸
   /// 저장 값: source 'call', messageId 'preview_{turnId}', 확신도 0.5('확인 중' 점선)
+  // [시험:Q30] previewFromSpeech(Demo·Api 공통)의 저장 단계
   Future<void> writePreview(String callId, Map<String, String> fields,
       {required String turnId, required int elapsed}) async {
     final wanted = {
@@ -172,6 +179,7 @@ class DemoFormRepository implements FormRepository {
   }
 
   /// [흐름:신청서작성 1] [흐름:신청서작성 2] [통신] [수업:8장 실시간통신] form/current snapshots() → where(존재) → map(ApplicationForm.fromJson)
+  // [시험:Q24][시험:Q27] watchForm 구현: 양쪽 폰이 같은 form/current(revealed·칸 값)를 받는다
   @override
   Stream<ApplicationForm> watchForm(String callId) {
     // [강의 밖] Stream.where: 스트림에서 조건에 맞는 값만 통과시킨다. 이유: 10장은 Firestore 쿼리의 where(필드 조건)만 다루고,
@@ -184,6 +192,7 @@ class DemoFormRepository implements FormRepository {
   }
 
   /// [흐름:신청서작성 5] [흐름:신청서작성 7] [통신] 학생 입력 칸(source 'student') + status 'drafted'를 update 한 번으로 저장
+  // [시험:Q11][시험:Q33] saveStudentAnswers 구현 (Api 모드도 물려받음): 칸마다 source 'student' + status 'drafted'
   @override
   Future<void> saveStudentAnswers(String callId, Map<String, String> values) async {
     final updates = <String, dynamic>{'status': 'drafted'};
@@ -211,6 +220,7 @@ class DemoFormRepository implements FormRepository {
     final values = {for (final key in kFormFieldKeys) key: form.fields[key]?.value ?? ''};
     // 항상 assets의 원본 양식에서 다시 채운다 (FormFillService)
     // [비동기] FormFillService.fillBytes: assets 원본 양식에 값을 채운 바이트
+    // [시험:Q34] PDF 만들기: fillBytes(좌표에 drawString) → saveFile(앱 문서 폴더)
     final filled = await _fill.fillBytes(values);
     // [비동기] FormFillService.saveFile: 기기에 파일로 저장 → 경로
     final path = await _fill.saveFile(filled.bytes, values['name'] ?? '');
@@ -259,6 +269,7 @@ class DemoFormRepository implements FormRepository {
       {required List<CallMessage> messages, required int elapsed}) async {}
 
   /// [흐름:요구사항분석 5] [통신] [수업:8장 실시간통신] analysis/current snapshots() → where(존재) → map(AnalysisResult.fromJson)
+  // [시험:Q24] CallViewModel.start()가 listen하는 구독 (watchAnalysis)
   @override
   Stream<AnalysisResult> watchAnalysis(String callId) {
     return _service

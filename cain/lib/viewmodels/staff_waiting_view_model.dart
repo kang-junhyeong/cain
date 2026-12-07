@@ -1,7 +1,8 @@
 // ===== [구조] staff_waiting_view_model.dart =====
 // 역할: 담당자 부서로 들어오는 통화 요청 목록을 실시간으로 받고, [받기] 처리를 맡는다.
 // 계층: ViewModel
-// 누가 나를 쓰나: staff_waiting_screen.dart StaffWaitingScreen(ChangeNotifierProvider create: ..start(locale))
+// 누가 나를 쓰나: staff_waiting_screen.dart StaffWaitingScreen(ChangeNotifierProvider create: ..start(kAppLang)),
+//   _WaitingBody(build에서 watch, _accept에서 read().accept(request.id, locale))
 // 내가 쓰는 것: CallRepository(watchIncoming, accept, currentUid), ContactRepository(getById), CallRoom, Contact, AppStrings
 // 관련 흐름: [흐름:통역통화 1] [흐름:통역통화 2]
 // 수업 개념: [수업:6장 비동기HTTP] [수업:7장 Provider MVVM] [수업:8장 실시간통신] [수업:10장 Firebase]
@@ -39,6 +40,7 @@ class StaffWaitingViewModel extends ChangeNotifier {
   // [비동기] [수업:8장 실시간통신] 요청 목록 Stream 구독. dispose에서 cancel한다.
   StreamSubscription<List<CallRoom>>? _sub;
 
+  // [상태관리] getter로만 공개: 요청 목록(요청 카드), 부서 정보(AppBar 아래 부서명), 받기 처리 중, 오류 문구
   List<CallRoom> get requests => List.unmodifiable(_requests);
   Contact? get department => _department;
   bool get isAccepting => _isAccepting;
@@ -49,10 +51,12 @@ class StaffWaitingViewModel extends ChangeNotifier {
   /// 다음 단계: listen 콜백 → _requests → notifyListeners → 요청 카드 표시 → [받기] accept() [흐름:통역통화 2]
   /// [수업:8장 실시간통신] Stream.listen + StreamSubscription
   /// 10장 32쪽: snapshots → listen으로 요청 목록을 계속 받는다
+  /// [시험:Q10] start(locale): CallRepository.watchIncoming(departmentId)를 listen → _requests
   Future<void> start(String locale) async {
     // [비동기] 다시 start될 때 이전 구독을 먼저 끊는다.
     _sub?.cancel();
     // [통신] [수업:8장 실시간통신] CallRepository.watchIncoming(where + snapshots) → listen
+    // [시험:Q10] 부서로 온 'calling' 요청 실시간 구독
     _sub = _calls.watchIncoming(_departmentId).listen(
       (list) {
         // [비동기] dispose된 뒤 도착한 데이터는 무시
@@ -87,6 +91,7 @@ class StaffWaitingViewModel extends ChangeNotifier {
   /// 이전 단계: start()의 요청 목록 표시 [흐름:통역통화 1]
   /// 다음 단계: true를 받은 StaffWaitingScreen이 Navigator.push(CallScreen(callId, role: 'staff')) → CallViewModel.start() [흐름:통역통화 3]
   /// [받기]: status 'talking', staffUid 저장. 성공하면 true
+  /// [시험:Q10] accept(callId, locale): _WaitingBody._accept가 호출 → CallRepository.accept(callId, uid) → true면 CallScreen(role: 'staff')
   Future<bool> accept(String callId, String locale) async {
     // [비동기] 중복 받기 차단
     if (_isAccepting || _disposed) return false;
@@ -107,6 +112,7 @@ class StaffWaitingViewModel extends ChangeNotifier {
     var accepted = false;
     try {
       // [비동기] [통신] Firestore 통화 문서 갱신을 기다린다.
+      // [시험:Q10] CallRepository.accept: 트랜잭션으로 status 'talking' + staffUid 저장
       await _calls.accept(callId, uid);
       accepted = true;
     } catch (_) {

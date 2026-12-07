@@ -1,9 +1,10 @@
 // ===== [구조] demo_analysis_repository.dart =====
 // 역할: AI 없이 키워드 규칙으로 대화를 분석하는 Demo 구현. 신청서 키워드 규칙(keywordFields)도 이 파일 한곳에 둔다.
-//       선택 조건: --dart-define=CAIN_DEMO=true (CAIN_FORM=api일 때), 테스트
-//       DemoFormRepository.updateFromMessage()(CAIN_FORM=demo, 기존 동작)도 keywordFields()를 그대로 쓴다
+//       선택 조건: --dart-define=CAIN_DEMO=true이고 CAIN_SCRIPT가 꺼져 있을 때 (CAIN_FORM=api일 때), 테스트
+//       DemoFormRepository.updateFromMessage()·previewFromSpeech()(CAIN_FORM=demo, 기존 동작)도 keywordFields()를 그대로 쓴다
+//       AI 분석이 실패하면 ApiFormRepository.ruleFallback()이 모드와 상관없이 이 클래스의 analyze()를 쓴다
 // 계층: Repository
-// 누가 나를 쓰나: main.dart, DemoFormRepository, 테스트
+// 누가 나를 쓰나: main.dart, DemoFormRepository, ApiFormRepository.ruleFallback, ApiAnalysisRepository.previewFields, ScriptAnalysisRepository(keywordFields), 테스트
 // 내가 쓰는 것: AnalysisResult, ApplicationForm, CallMessage, Notice
 // 관련 흐름: [흐름:신청서작성 1] [흐름:요구사항분석 3]
 // 수업 개념: [수업:7장 Provider MVVM]
@@ -74,6 +75,7 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
       keywordFields(speaker, text, null);
 
   /// [흐름:요구사항분석 3] Demo 분석: 키워드로 공지를 고르고(근로 → 근로장학금 공지), 발화마다 keywordFields를 모은다
+  // [시험:Q29] AI 실패 시 ruleFallback이 이 analyze를 부른다 (결과 source 'rule')
   @override
   Future<AnalysisResult> analyze({
     required List<CallMessage> messages,

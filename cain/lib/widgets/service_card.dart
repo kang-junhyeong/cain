@@ -14,8 +14,11 @@ import '../models/service.dart';
 /// [수업:2장 Dart] 명명된 매개변수(required)로 service·locale·onTap(VoidCallback 콜백)을 받는다
 /// 카드 자체는 화면을 열지 않고 부모가 넘긴 onTap을 부른다 ([시연 고정] 홈에서는 빈 함수)
 class ServiceCard extends StatelessWidget {
+  /// 카드에 보여 줄 서비스 1건 (services.json)
   final ServiceModel service;
+  /// 제목·요약을 고를 언어 코드
   final String locale;
+  /// 카드를 눌렀을 때 부모가 정한 동작 ([시연 고정] 홈에서는 빈 함수)
   final VoidCallback onTap;
 
   const ServiceCard({

@@ -10,11 +10,17 @@ import 'localized_text.dart';
 
 /// [수업:2장 Dart] final 필드 + const 생성자. 문구 필드는 모두 LocalizedText
 class ServiceModel {
+  /// 서비스 id
   final String id;
+  /// 카드 제목
   final LocalizedText title;
+  /// 카드 요약
   final LocalizedText summary;
+  /// 위치
   final LocalizedText location;
+  /// 카드 아이콘 이름 (없으면 'info')
   final String iconName;
+  /// 검수 상태 ('approved'면 검수 완료 배지)
   final String verificationStatus;
 
   const ServiceModel({

@@ -2,7 +2,9 @@
 // 역할: [시연 고정] 시연 영상 대본(assets/demo/script.json) 모델. 대사(화자·원문·번역문·음성 파일·이 대사 뒤 칸 값·카드 확신도),
 //       고정 안내 음성(연결 안내·사유 질문), 찾은 서류 카드(공지), 통화 요약, 신청 사유 정리본
 // 계층: Model
-// 누가 나를 쓰나: ScriptRepository(읽기·매칭), ScriptTranslationRepository·ScriptVoiceRepository·ScriptAnalysisRepository·ScriptSttRepository
+// 누가 나를 쓰나: ScriptRepository(읽기·매칭), ScriptAnalysisRepository, FileMicService(자체 테스트)
+//               ScriptTranslationRepository·ScriptVoiceRepository·ScriptSttRepository·CallScreen은 ScriptRepository를 거쳐 ScriptLine을 쓴다
+// 내가 쓰는 것: call_summary.dart(CallSummary), notice.dart(Notice)
 // 관련 흐름: [흐름:시연대본 1]
 // 수업 개념: [수업:2장 Dart] (final 필드 + const 생성자 + factory fromJson)
 import 'call_summary.dart';
@@ -20,6 +22,7 @@ class ScriptLine {
   final double cardConfidence; // 이 대사 뒤 '찾은 서류' 카드 확신도
   final String? followUpQuestion; // 이 대사 뒤 담당자 카드의 '더 물어볼 것'
   // [흐름:시연대본 4] 이 대사가 실제로 말해져 확정되는 순간 찾은 서류 카드·원본 양식이 나타난다 (학생 1번 대사)
+  // [시험:Q27] 시연 대본에서 서류가 나타나는 조건: 이 대사의 revealsForm: true
   final bool revealsForm;
   // [흐름:통역통화 8] 이 대사의 번역 음성이 담당자 폰에서 끝나면 통화를 자동으로 끝낸다 (학생 마지막 대사)
   final bool endsCall;
@@ -100,6 +103,7 @@ class ScriptReason {
 
 /// 대본 전체
 class DemoScript {
+  // [시험:Q47] 말한 문장이 대본과 이 비율(script.json 0.6 = 60%) 이상 겹치면 Script 구현이 대본 값을 쓴다
   final double matchThreshold; // 단어 겹침 기준 (0~1). 이 값 이상이면 대본 문장으로 본다
   final Notice card; // '찾은 서류' 카드에 보일 공지
   final List<ScriptPrompt> prompts;

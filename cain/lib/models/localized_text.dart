@@ -8,7 +8,9 @@
 
 /// [수업:2장 Dart] ko·en 두 언어. JSON에 다른 언어 키가 있어도 읽지 않는다.
 class LocalizedText {
+  /// 한국어 값
   final String ko;
+  /// 영어 값
   final String en;
 
   const LocalizedText({

@@ -13,6 +13,7 @@ import 'script_repository.dart';
 import 'voice_repository.dart';
 
 /// [구조] VoiceRepository의 대본 구현 [시연 고정]
+// [시험:Q40][시험:Q47] 대본 모드 음성: 대본 문장이면 AssetAudioService.play(미리 만든 assets/demo/audio 파일), 아니면 _fallback(ApiVoiceRepository)
 class ScriptVoiceRepository implements VoiceRepository {
   final ScriptRepository _script;
   final AssetAudioService _files;
@@ -29,7 +30,7 @@ class ScriptVoiceRepository implements VoiceRepository {
   Timer? _silentTimer;
   Completer<void>? _silent;
 
-  /// 문장 → 음성 파일 경로 (대본 문장이 아니면 null). 공백·앞뒤만 정리해 정확히 같은 문장일 때만
+  /// 문장 → 음성 파일 경로 (대본 문장이 아니면 null). 앞뒤 공백만 정리해 정확히 같은 문장일 때만 (겹침 점수가 아니라 완전 일치)
   Future<String?> audioFor(String text) async {
     final script = await _script.load();
     final key = text.trim();
@@ -49,6 +50,7 @@ class ScriptVoiceRepository implements VoiceRepository {
     if (path != null && await _files.exists(path)) {
       try {
         lastRoute = 'file';
+        // [시험:Q40] 미리 만든 음성 파일 재생 (재생이 끝날 때까지 await)
         await _files.play(path);
         return;
       } catch (_) {
@@ -75,6 +77,7 @@ class ScriptVoiceRepository implements VoiceRepository {
     return done.future;
   }
 
+  /// 재생 중단: 소리 없는 대기·파일 재생·실제 음성을 모두 멈춘다
   @override
   Future<void> stop() async {
     _silentTimer?.cancel();

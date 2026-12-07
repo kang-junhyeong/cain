@@ -1,8 +1,9 @@
 // ===== [구조] voice_service.dart =====
 // 역할: 글자를 Gemini TTS(generateContent)로 보내 base64 PCM을 받아 WAV로 바꾸고 audioplayers로 재생한다. 재생이 끝나면 Future가 완료된다
 // 계층: Service
-// 누가 나를 쓰나: ApiVoiceRepository (main.dart 기본 모드(CAIN_DEMO가 아닐 때) VoiceService() 생성)
-// 내가 쓰는 것: http, dart:convert(jsonEncode), audioplayers(AudioPlayer, BytesSource), dart:async(Completer), ai_text_service.dart(apiKey, AiApiException)
+// 누가 나를 쓰나: ApiVoiceRepository (main.dart가 CAIN_DEMO·CAIN_SCRIPT=auto가 아닐 때 VoiceService() 생성. CAIN_SCRIPT=true면 ScriptVoiceRepository의 fallback), tool/make_script_audio.dart
+// 내가 쓰는 것: http, dart:convert(jsonEncode, base64Decode), audioplayers(AudioPlayer, BytesSource), dart:async(Completer),
+//   ai_text_service.dart(apiKey, checkGeminiKey, geminiError → AiApiException), gemini_models.dart(geminiTtsModel), gemini_response.dart(requestGemini, geminiAudio)
 // 관련 흐름: [흐름:통역통화 4] [흐름:통역통화 7] [흐름:신청서작성 3]
 // 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [수업:8장 실시간통신] [수업:11장 AI활용]
 // [강의 밖] AI 음성 재생 서비스.
@@ -21,6 +22,7 @@ import 'gemini_response.dart';
 const _ttsVoice = 'Kore';
 
 /// [구조] [AI] [강의 밖] AI 음성을 받아 재생. 화면·ViewModel은 VoiceRepository를 통해서만 쓴다
+// [시험:Q40][시험:Q41] 번역 음성 재생 서비스 (http 패키지 사용처 2: 음성)
 class VoiceService {
   // [강의 밖] 상태 변수: 재생기 1개, 지금 재생 중인 음성의 완료 신호(_done)
   final _player = AudioPlayer();
@@ -36,6 +38,8 @@ class VoiceService {
   /// - 통역통화 4: CallViewModel._playIntro() → ApiVoiceRepository.speak() → speak()(안내 음성) → 다음: waitingOther → _checkMyTurn()
   /// - 통역통화 7: CallViewModel._drainQueue() → ApiVoiceRepository.speak()(번역문) → speak() → 다음: CallRepository.acknowledge()(재생 확인 + 차례 넘김)
   /// - 신청서작성 3: ApplicationViewModel._ask()(신청 사유 질문) → speak() → 다음: _startListening()
+  //   (CAIN_STT=live 기본 경로에서는 재생 뒤 CallRepository.acknowledge() 대신 ackSegment()가 재생 확인 + 차례 넘김)
+  // [시험:Q40][시험:Q41] speak(): requestGemini(http.post, geminiTtsModel) → geminiAudio → base64Decode → _pcmToWav → audioplayers 재생
   Future<void> speak(String text, {required String lang}) async {
     // 번역은 TranslationRepository에서 먼저 완료한다. 여기서는 번역문을 읽기만 한다.
     // [강의 밖] 시작할 때의 세대 번호를 기억한다 (응답 뒤 stop() 여부 확인용)
@@ -91,6 +95,7 @@ class VoiceService {
         !mimeType.startsWith('audio/pcm')) {
       throw const FormatException('Unsupported audio format');
     }
+    // [시험:Q40] PCM이면 _pcmToWav로 44바이트 WAV 머리말을 붙인다 (이미 WAV면 그대로)
     final wav = mimeType.contains('wav')
         ? audio
         : _pcmToWav(audio, _sampleRate(mimeType));
@@ -106,6 +111,7 @@ class VoiceService {
     });
     try {
       // [강의 밖] [비동기] WAV로 만든 bytes를 재생하고, done.future로 재생이 끝날 때까지 기다린다
+      // [시험:Q40] audioplayers: AudioPlayer.play(BytesSource(wav)) → onPlayerComplete로 끝을 안다
       await _player
           .play(BytesSource(wav, mimeType: 'audio/wav'))
           .timeout(const Duration(seconds: 20));
@@ -145,6 +151,7 @@ int _sampleRate(String mimeType) {
 }
 
 /// [강의 밖] 16bit mono PCM 앞에 44바이트 WAV 머리말을 붙인다.
+// [시험:Q40] PCM → WAV 변환 함수
 Uint8List _pcmToWav(Uint8List pcm, int sampleRate) {
   const channels = 1;
   const bitsPerSample = 16;

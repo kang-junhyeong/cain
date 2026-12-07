@@ -3,7 +3,7 @@
 //       다음 대사를 자막(interim)처럼 낱말 단위로 흘려보낸 뒤 확정 문장(segment) 1개로 내보낸다.
 //       → CallViewModel의 문장 단위 전송·3초 침묵 차례 끝·재생 확인(ackSegment)이 실제 받아쓰기와 똑같이 돈다.
 //       통화 대사(start)와 신청 사유(startReason)는 따로 고른다:
-//       - start: 화자의 통화 대사를 대본 순서대로 (학생 5개, 담당자 4개). 다 쓰면 notice('scriptEnd') → CallViewModel이 통화 종료
+//       - start: 화자의 통화 대사를 대본 순서대로 (최종 대본 7줄: 학생 4개, 담당자 3개). 다 쓰면 notice('scriptEnd') → CallViewModel이 통화 종료
 //       - startReason: 언제나 신청 사유 대사 (ApplicationViewModel). 통화가 끝났으므로 통화 대사 위치를 처음으로 되돌린다
 //       (12/07 폰 시험: 사유 단계에 통화 첫 대사가 나왔다. 이전 코드는 사유를 학생 통화 대사 목록의 6번째로 두고 같은 위치값을 써서,
 //        통화 중 시작 횟수가 하나라도 달라지면 사유 단계가 다른 대사를 골랐다 → 사유는 위치값과 상관없이 고르게 바꿈)
@@ -30,6 +30,7 @@ class ScriptSttRepository implements SttRepository {
   Timer? _timer;
   String? _pending; // 아직 확정 문장으로 내보내지 않은 이번 대사
 
+  /// 마이크 권한 확인: 마이크를 쓰지 않으므로 언제나 true
   @override
   Future<bool> prepare() async => true; // 마이크 권한 필요 없음
 
@@ -113,6 +114,7 @@ class ScriptSttRepository implements SttRepository {
     });
   }
 
+  /// 받아쓰기 끝: 남은 대사는 확정 문장으로 내보내고 Stream을 닫는다
   @override
   Future<void> stop() async {
     _timer?.cancel();
