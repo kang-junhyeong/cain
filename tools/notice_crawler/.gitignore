@@ -1,0 +1,13 @@
+# 서비스 계정 키는 절대 커밋하지 않는다 (가능하면 저장소 밖에 둔다)
+serviceAccount*.json
+service-account*.json
+*-firebase-adminsdk-*.json
+*credentials*.json
+# samples/ 외의 JSON은 무시
+*.json
+!samples/*.json
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/

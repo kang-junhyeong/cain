@@ -1,0 +1,5 @@
+requests==2.34.2
+beautifulsoup4==4.15.0
+firebase-admin==7.8.0
+# Windows에는 IANA 시간대 DB가 없어 zoneinfo("Asia/Seoul")에 필요하다
+tzdata==2026.6

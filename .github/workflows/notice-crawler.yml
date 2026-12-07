@@ -1,0 +1,39 @@
+# KOREATECH 장학공지 크롤러 — 매일 06:10(KST) 실행
+name: notice-crawler
+
+on:
+  schedule:
+    - cron: '10 21 * * *'   # UTC 21:10 = KST 06:10
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notice-crawler
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/notice_crawler/requirements.txt
+
+      - name: 의존성 설치
+        run: python -m pip install -r tools/notice_crawler/requirements.txt
+
+      - name: 파서 단위 테스트
+        run: python -m unittest discover -s tools/notice_crawler/tests -v
+
+      - name: 크롤러 실행
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python tools/notice_crawler/crawler.py --pages 2

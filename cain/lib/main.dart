@@ -26,6 +26,8 @@ import 'repositories/conversation_analysis_repository.dart';
 import 'repositories/demo_analysis_repository.dart';
 import 'repositories/demo_form_repository.dart';
 import 'repositories/demo_notice_repository.dart';
+import 'repositories/firestore_notice_repository.dart';
+import 'services/notice_service.dart';
 import 'repositories/demo_scholarship_repository.dart';
 import 'repositories/demo_translation_repository.dart';
 import 'repositories/firebase_call_repository.dart';
@@ -80,7 +82,10 @@ Future<void> main() async {
   // [흐름:요구사항분석 1] 신청서 칸 채우기: CAIN_FORM=api(기본) → AI 대화 분석 + 병합(ApiFormRepository)
   //   CAIN_FORM=demo → 이전과 같은 키워드 규칙(DemoFormRepository)
   // 분석 자체는 CAIN_DEMO=true면 키워드 Demo(DemoAnalysisRepository), 아니면 Gemini(ApiAnalysisRepository)
-  final NoticeRepository noticeRepository = DemoNoticeRepository();
+  // [흐름:공지수집 3] 공지: CAIN_NOTICE=firestore(기본) → 크롤러가 채운 Firestore notices, demo → assets/data/notices_demo.json 3건
+  final NoticeRepository noticeRepository = kNoticeMode == 'demo'
+      ? DemoNoticeRepository()
+      : FirestoreNoticeRepository(NoticeService());
   final GlossaryRepository glossaryRepository = LocalGlossaryRepository();
   final ConversationAnalysisRepository analysisRepository = demoMode
       ? const DemoAnalysisRepository()
