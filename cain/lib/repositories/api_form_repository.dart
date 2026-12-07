@@ -48,6 +48,20 @@ class ApiFormRepository extends DemoFormRepository {
     required int elapsed,
   }) async {}
 
+  /// [흐름:요구사항분석 0] 말하는 도중 미리 보기: 분석 구현의 빠른 규칙(previewFields)으로 '확인 중' 값을 먼저 저장한다
+  /// - 대본(B): 중간 결과가 대사와 50% 이상 겹치면 그 대사의 칸 / Api(A)·Demo: 키워드 규칙
+  @override
+  Future<void> previewFromSpeech(
+    String callId, {
+    required String speaker,
+    required String text,
+    required String turnId,
+    required int elapsed,
+  }) async {
+    final fields = await _analysis.previewFields(speaker: speaker, text: text);
+    await writePreview(callId, fields, turnId: turnId, elapsed: elapsed);
+  }
+
   /// [흐름:요구사항분석 2] 공지 후보 고르기 → [흐름:요구사항분석 3] AI 분석 → [흐름:요구사항분석 4] 저장·병합
   /// 1) NoticeRepository.latest() → rankNotices(대화와 겹치는 낱말 순, 마감 전, 상위 10개)
   /// 2) ConversationAnalysisRepository.analyze(대화, 후보, 현재 신청서, 용어 사전, 직전 noticeId)
@@ -107,7 +121,11 @@ class ApiFormRepository extends DemoFormRepository {
     final saved = result.withNotice(notice, intentChanged: changed);
     await service.setAnalysis(callId, saved.toJson());
 
-    final updates = mergeAnalysis(form, saved, elapsed: elapsed);
+    // 병합 전에 신청서를 다시 읽는다: 분석하는 동안 들어온 미리 보기 값까지 보고 판단한다
+    final latestData = await service.getForm(callId);
+    final latest = latestData == null ? form : ApplicationForm.fromJson(latestData);
+    final updates = mergeAnalysis(latest, saved,
+        elapsed: elapsed, analyzedMessageIds: {for (final m in messages) m.id});
     if (updates.isNotEmpty) await service.updateForm(callId, updates);
   }
 
@@ -153,9 +171,12 @@ class ApiFormRepository extends DemoFormRepository {
   /// 규칙 2) 의도가 바뀌면(intentChanged) noticeId를 바꾸고, 통화로 채운 칸 중 이번에 다시 안 나온 칸은
   ///         지우지 않고 stale로 보관한다. 이름·학번 같은 공통(프로필) 칸은 그대로 둔다
   /// 규칙 3) 같은 서류에서 같은 칸의 새 값이 기존 값보다 확신도가 낮으면 바꾸지 않는다
+  /// 규칙 4) 근거 발화(evidenceMessageId)가 없는 값은 칸에 쓰지 않는다 (실제로 말한 내용만)
+  /// 규칙 5) 말하는 도중 미리 보기 값(provisional): 그 차례의 발화가 분석에 들어왔는데 이번 결과에 그 칸이 없으면 지운다
+  ///         (중간 결과는 대사와 겹쳤지만 끝까지 다른 말을 한 경우 → 말하지 않은 값이 남지 않게). 같은 칸이 나오면 확정 값으로 바뀐다
   /// 표시) 확신도 0.7 이상은 확정, 미만은 '확인 중' (FormFieldValue.checking)
   static Map<String, dynamic> mergeAnalysis(ApplicationForm? current, AnalysisResult result,
-      {required int elapsed}) {
+      {required int elapsed, Set<String> analyzedMessageIds = const {}}) {
     final updates = <String, dynamic>{};
     if (result.noticeId != null && result.noticeId != current?.noticeId) {
       updates['noticeId'] = result.noticeId;
@@ -165,6 +186,7 @@ class ApiFormRepository extends DemoFormRepository {
     final source = result.source == 'rule' ? 'rule' : 'call';
     result.fields.forEach((key, field) {
       if (!kCallFieldKeys.contains(key) || field.value.trim().isEmpty) return;
+      if ((field.evidenceMessageId ?? '').isEmpty) return; // 규칙 4
       final existing = current?.fields[key];
       if (existing != null) {
         if (existing.editedByUser) return; // 규칙 1
@@ -172,6 +194,7 @@ class ApiFormRepository extends DemoFormRepository {
         final sameNotice = !result.intentChanged && !existing.stale;
         // 'rule'도 통화에서 채운 값으로 본다 (fromCall)
         if (existing.fromCall &&
+            !existing.provisional && // 미리 보기 값은 확정 값으로 언제든 바뀐다
             sameNotice &&
             (existing.confidence ?? 1.0) > field.confidence) {
           return; // 규칙 3
@@ -194,9 +217,17 @@ class ApiFormRepository extends DemoFormRepository {
       ).toJson();
       filled.add(key);
     });
+    // 규칙 5: 확정되지 않은 미리 보기 값 지우기 (그 차례의 발화가 이번 분석에 들어온 경우만)
+    current?.fields.forEach((key, value) {
+      if (!value.provisional || filled.contains(key) || updates.containsKey('fields.$key')) return;
+      final turnId = value.messageId!.substring(kPreviewPrefix.length);
+      final spoken = analyzedMessageIds.any((id) => id == turnId || id.startsWith('${turnId}_'));
+      if (!spoken) return; // 아직 말하는 중 → 그대로 둔다
+      updates['fields.$key'] = FormFieldValue(label: value.label, value: '', source: '').toJson();
+    });
     if (result.intentChanged && current != null) {
       current.fields.forEach((key, value) {
-        if (value.fromCall && !value.stale && !filled.contains(key) && value.value.isNotEmpty) {
+        if (value.fromCall && !value.provisional && !value.stale && !filled.contains(key) && value.value.isNotEmpty) {
           updates['fields.$key'] = FormFieldValue(
             label: value.label,
             value: value.value,

@@ -21,6 +21,12 @@ const kProfileFieldKeys = ['name', 'studentId', 'department', 'grade', 'phone', 
 /// 프로필 칸은 AI에 보내지도, AI가 채우지도 않는다
 const kCallFieldKeys = ['eligibility', 'documents', 'deadline', 'submitMethod'];
 
+/// [흐름:요구사항분석 0] 미리 보기 값의 근거 id 앞부분 (preview_ + 말하는 중인 차례 id)
+const kPreviewPrefix = 'preview_';
+
+/// 미리 보기 값의 확신도: 0.7 미만이라 '확인 중'(점선)으로 보이고, 확정 값(대본 0.95·AI·규칙 0.75)이 오면 덮인다
+const kPreviewConfidence = 0.5;
+
 /// 신청서 칸 1개. source가 "임의 작성 금지"의 근거다 (기획서 장면 05~06)
 /// [수업:2장 Dart] final 필드 + const 생성자 (명명된 매개변수, messageId·filledAt은 선택이라 nullable)
 class FormFieldValue {
@@ -51,6 +57,8 @@ class FormFieldValue {
   bool get fromCall => source == 'call' || source == 'rule';
   // AI 확신도가 기준 미만이면 '확인 중' (점선 표시)
   bool get checking => confidence != null && confidence! < 0.7;
+  // [흐름:요구사항분석 0] 말하는 도중 미리 보기 값: 근거가 아직 '말하는 중인 차례'(preview_차례id)다. 확정 문장 분석이 확정하거나 지운다
+  bool get provisional => messageId?.startsWith(kPreviewPrefix) == true;
 
   // 2주차 factory fromJson
   // [통신] [수업:2장 Dart] Firestore Map → 객체

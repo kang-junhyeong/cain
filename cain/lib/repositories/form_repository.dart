@@ -32,6 +32,18 @@ abstract class FormRepository {
     required int elapsed,
   });
 
+  /// [흐름:요구사항분석 0] 말하는 도중 미리 보기: 받아쓰기 중간 결과(text)로 채울 수 있는 칸을 '확인 중'(점선)으로 먼저 저장한다.
+  /// 근거는 messageId 'preview_{turnId}'. 같은 차례의 확정 문장 분석이 같은 값이면 확정, 그 칸이 안 나오면 지운다 (mergeAnalysis).
+  /// 학생·담당자 폰 모두 부르고, form/current에 저장하므로 상대 폰에도 같은 방식으로 나타난다
+  /// CallViewModel._onLiveEvent(interim)·_onText()가 부른다
+  Future<void> previewFromSpeech(
+    String callId, {
+    required String speaker,
+    required String text,
+    required String turnId,
+    required int elapsed,
+  });
+
   /// [흐름:신청서작성 1] [흐름:신청서작성 2] [수업:8장 실시간통신] 신청서 실시간 구독
   /// (CallViewModel·ApplicationViewModel은 listen, FormReviewScreen은 .first로 한 번)
   Stream<ApplicationForm> watchForm(String callId);
@@ -49,7 +61,7 @@ abstract class FormRepository {
   /// [흐름:신청서작성 2] ApplicationViewModel.start()가 listen한다 (Stream).
   Stream<FormStep> findForm(String noticeUrl);
 
-  /// [흐름:요구사항분석 1] CAIN_FORM=api일 때 CallViewModel이 1.5초 디바운스 뒤 부른다 (학생 폰만).
+  /// [흐름:요구사항분석 1] CAIN_FORM=api일 때 CallViewModel이 확정 문장이 올 때마다 디바운스 없이 바로 부른다 (학생 폰만).
   /// 대화 전체를 AI로 분석 → analysis/current 저장 → 병합 규칙으로 form/current 갱신.
   /// Demo(CAIN_FORM=demo)는 아무것도 하지 않는다 (칸 채우기는 updateFromMessage 키워드 규칙)
   Future<void> analyzeConversation(String callId,

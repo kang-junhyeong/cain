@@ -26,6 +26,19 @@ class ScriptAnalysisRepository implements ConversationAnalysisRepository {
       : _script = script,
         _threshold = threshold;
 
+  /// [흐름:시연대본 4] 말하는 도중 미리 보기: 중간 결과가 대사(또는 대사의 문장)와 50% 이상 겹치는 순간 그 대사의 칸 값.
+  /// 대본은 '매칭'에만 쓴다: 대사를 실제로 말하고 있을 때만 값이 나오고, 말하지 않은 대사의 칸은 비어 있다
+  @override
+  Future<Map<String, String>> previewFields({required String speaker, required String text}) async {
+    final script = await _script.load();
+    final unit = matchPartialScript(script, text, speaker: speaker);
+    if (unit == null) return const {};
+    return {
+      for (final e in unit.line.fields.entries)
+        if (kCallFieldKeys.contains(e.key)) e.key: e.value,
+    };
+  }
+
   /// [흐름:시연대본 4] 발화 → 대사 매칭 → 대본 순서대로 칸 값(뒤 대사가 앞 값을 바꿈) + 카드
   @override
   Future<AnalysisResult> analyze({

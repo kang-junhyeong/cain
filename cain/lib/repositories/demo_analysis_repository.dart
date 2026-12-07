@@ -28,7 +28,9 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
   /// [흐름:신청서작성 1] 반환: 새로 채울 칸 키 → 값 (통화로 이미 채운 칸은 다시 채우지 않음)
   static Map<String, String> keywordFields(String speaker, String text, ApplicationForm? current) {
     // 'call'(AI)과 'rule'(AI 실패 대체) 모두 통화에서 채운 값
-    bool filledByCall(String key) => current?.fields[key]?.fromCall == true;
+    // 말하는 도중 미리 보기 값(provisional)은 아직 채운 값으로 보지 않는다 (확정 문장으로 다시 채운다)
+    bool filledByCall(String key) =>
+        current?.fields[key]?.fromCall == true && current?.fields[key]?.provisional != true;
     final out = <String, String>{};
     if (speaker != 'student') {
       if (!filledByCall('eligibility') && _hasKo(text, '신청 대상')) {
@@ -36,7 +38,7 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
       }
 
       final existingDocs = current?.fields['documents'];
-      var docs = existingDocs != null && existingDocs.fromCall ? existingDocs.value : null;
+      var docs = existingDocs != null && existingDocs.fromCall && !existingDocs.provisional ? existingDocs.value : null;
       var docsChanged = false;
       if (docs == null && (_hasKo(text, '재학증명서') || _hasKo(text, '성적증명서'))) {
         docs = _documentsValue;
@@ -60,6 +62,11 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
     }
     return out;
   }
+
+  /// [흐름:요구사항분석 0] 말하는 도중 미리 보기: 키워드 규칙 그대로
+  @override
+  Future<Map<String, String>> previewFields({required String speaker, required String text}) async =>
+      keywordFields(speaker, text, null);
 
   /// [흐름:요구사항분석 3] Demo 분석: 키워드로 공지를 고르고(근로 → 근로장학금 공지), 발화마다 keywordFields를 모은다
   @override

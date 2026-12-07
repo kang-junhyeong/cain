@@ -117,6 +117,59 @@ class DemoFormRepository implements FormRepository {
     await _service.updateForm(callId, updates);
   }
 
+  /// [흐름:요구사항분석 0] 말하는 도중 미리 보기 (CAIN_FORM=demo): 중간 결과에 키워드 규칙 → '확인 중'으로 저장
+  @override
+  Future<void> previewFromSpeech(
+    String callId, {
+    required String speaker,
+    required String text,
+    required String turnId,
+    required int elapsed,
+  }) async {
+    final fields = DemoAnalysisRepository.keywordFields(speaker, text, null);
+    await writePreview(callId, fields, turnId: turnId, elapsed: elapsed);
+  }
+
+  // 마지막으로 저장한 미리 보기 (통화 id → '차례|키=값…'). 같은 내용이면 다시 읽고 쓰지 않는다 (중간 결과는 초당 여러 번 온다)
+  final Map<String, String> _lastPreview = {};
+
+  /// [흐름:요구사항분석 0] [통신] 미리 보기 칸 저장 (ApiFormRepository도 같은 규칙으로 쓴다)
+  /// 쓰지 않는 칸: 대화로 채우는 칸(kCallFieldKeys)이 아닌 칸(프로필·사유), 학생이 고친 칸, 이미 같은 값으로 확정된 칸
+  /// 저장 값: source 'call', messageId 'preview_{turnId}', 확신도 0.5('확인 중' 점선)
+  Future<void> writePreview(String callId, Map<String, String> fields,
+      {required String turnId, required int elapsed}) async {
+    final wanted = {
+      for (final e in fields.entries)
+        if (kCallFieldKeys.contains(e.key) && e.value.trim().isNotEmpty) e.key: e.value,
+    };
+    if (wanted.isEmpty) return;
+    final signature = '$turnId|${wanted.entries.map((e) => '${e.key}=${e.value}').join('|')}';
+    if (_lastPreview[callId] == signature) return;
+    _lastPreview[callId] = signature;
+    // [통신] [비동기] 현재 값을 한 번 읽어 확정·학생 입력 칸을 지킨다
+    final data = await _service.getForm(callId);
+    final current = data == null ? null : ApplicationForm.fromJson(data);
+    final updates = <String, dynamic>{};
+    wanted.forEach((key, value) {
+      final existing = current?.fields[key];
+      if (existing != null) {
+        if (existing.editedByUser || existing.source == 'profile') return;
+        if (existing.value == value && existing.fromCall) return; // 이미 같은 값(확정 또는 미리 보기)
+      }
+      updates['fields.$key'] = FormFieldValue(
+        label: fieldLabels[key] ?? key,
+        value: value,
+        source: 'call',
+        messageId: '$kPreviewPrefix$turnId',
+        filledAt: elapsed,
+        confidence: kPreviewConfidence,
+      ).toJson();
+    });
+    if (updates.isEmpty) return;
+    // [통신] [비동기] 바뀐 칸만 update → 양쪽 폰 watchForm으로 전달
+    await _service.updateForm(callId, updates);
+  }
+
   /// [흐름:신청서작성 1] [흐름:신청서작성 2] [통신] [수업:8장 실시간통신] form/current snapshots() → where(존재) → map(ApplicationForm.fromJson)
   @override
   Stream<ApplicationForm> watchForm(String callId) {

@@ -130,14 +130,14 @@ void main() {
     test('나중에 AI가 성공하면 확신도가 같거나 높은 AI 값이 rule 값을 바꾸고 source는 call', () {
       final form = ApplicationForm(status: 'filling', noticeId: 'n', fields: {'deadline': rule('12/11 17:00', 0.75)});
       final updates = ApiFormRepository.mergeAnalysis(
-          form, ai({'deadline': const AnalyzedField(value: '12월 11일 17:00', confidence: 0.9)}), elapsed: 3);
+          form, ai({'deadline': const AnalyzedField(value: '12월 11일 17:00', confidence: 0.9, evidenceMessageId: 'm1')}), elapsed: 3);
       expect(updates['fields.deadline']['source'], 'call');
     });
 
     test('확신도가 낮은 AI 값은 rule 값을 바꾸지 않는다 (규칙 3)', () {
       final form = ApplicationForm(status: 'filling', noticeId: 'n', fields: {'deadline': rule('12/11 17:00', 0.75)});
       final updates = ApiFormRepository.mergeAnalysis(
-          form, ai({'deadline': const AnalyzedField(value: '12월', confidence: 0.5)}), elapsed: 3);
+          form, ai({'deadline': const AnalyzedField(value: '12월', confidence: 0.5, evidenceMessageId: 'm1')}), elapsed: 3);
       expect(updates.containsKey('fields.deadline'), isFalse);
     });
 
@@ -214,7 +214,7 @@ class _CountingAnalysis extends FailingAnalysis {
       noticeId: null,
       confidence: 0,
       candidates: [],
-      fields: {'deadline': AnalyzedField(value: '12/11 17:00', confidence: 0.9)},
+      fields: {'deadline': AnalyzedField(value: '12/11 17:00', confidence: 0.9, evidenceMessageId: 'm1')},
       intentChanged: false,
     );
   }

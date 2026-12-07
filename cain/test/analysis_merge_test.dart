@@ -41,7 +41,7 @@ void main() {
         'deadline': field('12/20', 'student'),
       });
       final updates = ApiFormRepository.mergeAnalysis(
-          form, result({'deadline': const AnalyzedField(value: '12/11 17:00', confidence: 0.95)}),
+          form, result({'deadline': const AnalyzedField(value: '12/11 17:00', confidence: 0.95, evidenceMessageId: 'm1')}),
           elapsed: 30);
       expect(updates.containsKey('fields.deadline'), isFalse);
     });
@@ -49,7 +49,7 @@ void main() {
     test('규칙 1: 프로필 칸은 AI가 채우지 않는다', () {
       final form = ApplicationForm(status: 'filling', fields: {'grade': field('3학년', 'profile')});
       final updates = ApiFormRepository.mergeAnalysis(
-          form, result({'grade': const AnalyzedField(value: '2학년', confidence: 0.9)}), elapsed: 5);
+          form, result({'grade': const AnalyzedField(value: '2학년', confidence: 0.9, evidenceMessageId: 'm1')}), elapsed: 5);
       expect(updates.containsKey('fields.grade'), isFalse);
     });
 
@@ -58,7 +58,7 @@ void main() {
         'deadline': field('12/11 17:00', 'call', confidence: 0.9),
       });
       final updates = ApiFormRepository.mergeAnalysis(
-          form, result({'deadline': const AnalyzedField(value: '12/12', confidence: 0.4)}), elapsed: 10);
+          form, result({'deadline': const AnalyzedField(value: '12/12', confidence: 0.4, evidenceMessageId: 'm1')}), elapsed: 10);
       expect(updates.containsKey('fields.deadline'), isFalse);
     });
 
@@ -70,7 +70,7 @@ void main() {
           form,
           result({
             'documents': const AnalyzedField(value: '재학증명서, 성적증명서', confidence: 0.8, evidenceMessageId: 'm2'),
-            'submitMethod': const AnalyzedField(value: '이메일', confidence: 0.6),
+            'submitMethod': const AnalyzedField(value: '이메일', confidence: 0.6, evidenceMessageId: 'm1'),
           }),
           elapsed: 42);
       final docs = FormFieldValue.fromJson(updates['fields.documents'] as Map<String, dynamic>);
@@ -90,7 +90,7 @@ void main() {
       });
       final updates = ApiFormRepository.mergeAnalysis(
           form,
-          result({'documents': const AnalyzedField(value: '한국장학재단 온라인 신청', confidence: 0.6)},
+          result({'documents': const AnalyzedField(value: '한국장학재단 온라인 신청', confidence: 0.6, evidenceMessageId: 'm1')},
               noticeId: 'work', intentChanged: true),
           elapsed: 60);
       expect(updates['noticeId'], 'work');
@@ -109,7 +109,7 @@ void main() {
         'deadline': field('12/11 17:00', 'call', confidence: 0.9),
       });
       final updates = ApiFormRepository.mergeAnalysis(
-          form, result({'deadline': const AnalyzedField(value: '12/11 17:00', confidence: 0.9)}), elapsed: 10);
+          form, result({'deadline': const AnalyzedField(value: '12/11 17:00', confidence: 0.9, evidenceMessageId: 'm1')}), elapsed: 10);
       expect(updates, isEmpty);
     });
   });

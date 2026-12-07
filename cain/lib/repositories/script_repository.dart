@@ -101,5 +101,31 @@ ScriptUnit? matchScript(DemoScript script, String text,
   return bestScore >= limit ? best : null;
 }
 
+/// [흐름:시연대본 4] 말하는 도중(받아쓰기 중간 결과) 대사 찾기.
+/// - 덮은 비율(coverage) = 겹친 낱말 수 ÷ 대사(또는 대사의 문장 하나) 낱말 수. 대사의 절반 이상을 말했으면 그 대사로 본다
+/// - 정확도(precision) = 겹친 낱말 수 ÷ 지금까지 말한 낱말 수. 절반 미만이면 다른 말을 하는 중으로 보고 고르지 않는다
+/// 같은 화자의 후보만, 덮은 비율이 가장 큰 것 (같으면 대본 앞쪽). 기준 미만이면 null
+ScriptUnit? matchPartialScript(DemoScript script, String text,
+    {required String speaker, double minCoverage = 0.5, double minPrecision = 0.5}) {
+  final said = scriptTokens(text);
+  if (said.isEmpty) return null;
+  ScriptUnit? best;
+  var bestCoverage = 0.0;
+  for (final unit in scriptUnits(script)) {
+    if (unit.line.speaker != speaker) continue;
+    final line = scriptTokens(unit.original);
+    if (line.isEmpty) continue;
+    final common = said.intersection(line).length;
+    final coverage = common / line.length;
+    final precision = common / said.length;
+    if (precision < minPrecision) continue;
+    if (coverage > bestCoverage) {
+      best = unit;
+      bestCoverage = coverage;
+    }
+  }
+  return bestCoverage >= minCoverage ? best : null;
+}
+
 /// 말하는 사람: 학생은 영어, 담당자는 한국어로 말한다 (번역의 from 언어로 정한다)
 String speakerForLang(String lang) => lang == 'ko' ? 'staff' : 'student';

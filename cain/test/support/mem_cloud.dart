@@ -125,6 +125,9 @@ class FailingAnalysis implements ConversationAnalysisRepository {
     calls++;
     throw error;
   }
+
+  @override
+  Future<Map<String, String>> previewFields({required String speaker, required String text}) async => const {};
 }
 
 const campusNotice = Notice(

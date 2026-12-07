@@ -136,14 +136,17 @@ class CallViewModel extends ChangeNotifier {
   StreamSubscription<ApplicationForm>? _formSub;
   final Set<String> _formProcessed = {}; // 같은 메시지를 두 번 처리하지 않게
 
-  // [흐름:요구사항분석 1] AI 대화 분석 (CAIN_FORM=api일 때만)
-  // [비동기] [수업:8장 실시간통신] 디바운스: 발화가 올 때마다 1.5초 타이머를 다시 걸고, 조용해지면 한 번 분석한다
-  static const _analysisDebounce = Duration(milliseconds: 1500);
+  // [흐름:요구사항분석 1] AI 대화 분석 (CAIN_FORM=api일 때만). 확정 문장이 올 때마다 디바운스 없이 바로 분석한다
   AnalysisResult? _analysis; // analysis/current 최신 값 ('찾은 서류' 카드)
   StreamSubscription<AnalysisResult>? _analysisSub;
-  Timer? _analysisTimer;
   bool _analysisRunning = false; // 분석 중에 새 발화가 오면 끝난 뒤 한 번 더
   bool _analysisAgain = false;
+
+  // [흐름:요구사항분석 0] 말하는 도중 미리 보기 (양쪽 폰): 중간 결과 → FormRepository.previewFromSpeech → '확인 중' 칸
+  String? _speechTurnId; // CAIN_STT=device: 이번에 말하는 발화 id (전송 때 같은 id를 쓴다). live는 _liveTurnId
+  bool _previewing = false; // 미리 보기 저장 중 (겹치지 않게 하나씩)
+  String? _previewText; // 저장을 기다리는 가장 최근 중간 결과 (그 사이 온 것은 마지막 것만)
+  String? _previewTurn;
 
   // [상태관리] 통역을 막지 않는 상태 알림 (화면 상태 칸에 한 줄). _error와 달리 [다시 시도]가 없다
   String? _sttNotice; // 받아쓰기: 폰 음성 인식으로 전환 / 재연결 중
@@ -407,6 +410,12 @@ class CallViewModel extends ChangeNotifier {
     _messagesReady = true;
     // 상대(speaker != role)가 보냈고, 아직 재생 안 했고, 대기열에 처음 넣는 메시지만 (sequence 순서로)
     _queue.sync(_messages, role);
+    // [흐름:신청서작성 1] 학생 폰: 확정 문장이 도착하면 재생을 기다리지 않고 바로 칸 확정(분석). 같은 발화는 한 번만
+    if (role == 'student') {
+      for (final m in _messages) {
+        _updateForm(m.id, m.speaker, m.original, m.translated);
+      }
+    }
     notifyListeners();
     _drainQueue();
     _checkMyTurn();
@@ -588,6 +597,9 @@ class CallViewModel extends ChangeNotifier {
       });
       return;
     }
+    // 이번 발화 id: 말하는 동안 미리 보기 근거(preview_id)와 전송 id가 같게 미리 만든다
+    _speechTurnId =
+        '${role}_${DateTime.now().microsecondsSinceEpoch}_${_messageRandom.nextInt(1 << 32)}';
     // [통신] 9장 27·28쪽: listen(onResult) + partialResults → 말하는 중간 결과도 _onText로
     await _speech.start(
         onText: _onText,
@@ -608,6 +620,7 @@ class CallViewModel extends ChangeNotifier {
     _currentText = next;
     _error = null;
     notifyListeners();
+    _preview(next); // [흐름:요구사항분석 0] 중간 결과로 칸 미리 보기
     _resetTimer(_silence, _finishTurn); // 새 단어가 오면 5초 다시 시작
   }
 
@@ -684,7 +697,8 @@ class CallViewModel extends ChangeNotifier {
   Future<void> _sendCurrent() async {
     if (_disposed || _state == CallState.ended || _isEnding) return;
     _state = CallState.translating;
-    _pendingId ??=
+    // 말하는 동안 미리 보기에 쓴 id(_speechTurnId)를 그대로 발화 id로 쓴다 → 미리 보기 값과 확정 발화가 이어진다
+    _pendingId ??= _speechTurnId ??
         '${role}_${DateTime.now().microsecondsSinceEpoch}_${_messageRandom.nextInt(1 << 32)}';
     notifyListeners();
     final original = _currentText;
@@ -709,6 +723,7 @@ class CallViewModel extends ChangeNotifier {
       // [흐름:신청서작성 1] 내가 한 말로도 칸을 갱신 (인적사항은 로그인 프로필 값이라 대화로 바꾸지 않는다)
       _updateForm(id, role, original, _pendingTranslation!);
       _pendingId = null;
+      _speechTurnId = null;
       _pendingTranslation = null;
       _myTurnUsed = true;
       _currentText = '';
@@ -733,13 +748,16 @@ class CallViewModel extends ChangeNotifier {
     switch (e.type) {
       case SttEventType.interim:
         if (_state != CallState.listening || e.text.isEmpty) return;
+        // [흐름:통역통화 5] 중간 결과는 문장 끝을 기다리지 않고 바로 자막으로 (실제 받아쓰기 그대로, 대본으로 바꾸지 않는다)
         _currentText = e.text;
         _error = null;
         if (_sttNotice == _strings.sttReconnecting) _sttNotice = null; // 다시 연결됨
         notifyListeners();
+        _preview(e.text); // [흐름:요구사항분석 0] 중간 결과로 칸 미리 보기
         if (!_endingTurn) _resetTimer(_turnSilence, _endLiveTurn);
       case SttEventType.segment:
         _currentText = '';
+        _preview(e.text); // 중간 결과 없이 바로 확정 문장이 온 경우에도 분석 전에 미리 보기
         _enqueueSegment(e.text);
         if (!_endingTurn && _state == CallState.listening) {
           _resetTimer(_turnSilence, _endLiveTurn);
@@ -883,12 +901,15 @@ class CallViewModel extends ChangeNotifier {
   Future<void> _updateForm(String messageId, String speaker, String original,
       String translated) async {
     if (role != 'student' || _formProcessed.contains(messageId)) return;
-    _formProcessed.add(messageId);
-    // [흐름:요구사항분석 1] CAIN_FORM=api: 키워드 규칙 대신 대화 전체 AI 분석을 예약한다
+    // [흐름:요구사항분석 1] CAIN_FORM=api: 키워드 규칙 대신 대화 전체 분석을 바로 한다 (디바운스 없음).
+    // 분석 입력은 발화 목록(_messages)이므로, 이 발화가 목록에 들어온 뒤(_onMessages)에 처리한다
     if (_aiForm) {
-      _scheduleAnalysis();
+      if (!_messages.any((m) => m.id == messageId)) return;
+      _formProcessed.add(messageId);
+      _runAnalysis();
       return;
     }
+    _formProcessed.add(messageId);
     try {
       await _formRepo.updateFromMessage(
         callId,
@@ -903,10 +924,35 @@ class CallViewModel extends ChangeNotifier {
     }
   }
 
-  /// [흐름:요구사항분석 1] [비동기] [수업:8장 실시간통신] 디바운스 타이머: 이전 타이머 cancel → 1.5초 뒤 _runAnalysis
-  void _scheduleAnalysis() {
-    _analysisTimer?.cancel();
-    _analysisTimer = Timer(_analysisDebounce, _runAnalysis);
+  /// [흐름:요구사항분석 0] [비동기] 말하는 도중 미리 보기 요청: 중간 결과가 올 때마다 부른다 (양쪽 폰)
+  /// 저장 중이면 가장 최근 문장만 기억했다가 끝난 뒤 한 번 더 (중간 결과는 초당 여러 번 온다)
+  void _preview(String text) {
+    final turnId = _stt != null ? _liveTurnId : _speechTurnId;
+    if (_disposed || turnId == null || text.trim().isEmpty) return;
+    _previewText = text;
+    _previewTurn = turnId;
+    if (_previewing) return;
+    _runPreview();
+  }
+
+  /// [흐름:요구사항분석 0] [비동기] FormRepository.previewFromSpeech: 대본(B) 50% 매칭 / Api(A) 키워드 규칙 → '확인 중' 칸
+  /// 실패해도 통역을 막지 않는다 (확정 문장 분석이 다시 채운다)
+  Future<void> _runPreview() async {
+    _previewing = true;
+    try {
+      while (_previewText != null && !_disposed) {
+        final text = _previewText!;
+        final turnId = _previewTurn!;
+        _previewText = null;
+        await _formRepo.previewFromSpeech(callId,
+            speaker: role, text: text, turnId: turnId, elapsed: _seconds);
+      }
+    } catch (error) {
+      debugPrint('[미리 보기] 실패: $error');
+      _previewText = null;
+    } finally {
+      _previewing = false;
+    }
   }
 
   /// [흐름:요구사항분석 1] [AI] [비동기] FormRepository.analyzeConversation(대화 전체, 통화 경과 초)
@@ -932,7 +978,7 @@ class CallViewModel extends ChangeNotifier {
       _analysisRunning = false;
       if (_analysisAgain && !_disposed) {
         _analysisAgain = false;
-        _scheduleAnalysis();
+        _runAnalysis();
       }
     }
   }
@@ -1073,7 +1119,6 @@ class CallViewModel extends ChangeNotifier {
     _msgSub?.cancel();
     _formSub?.cancel();
     _analysisSub?.cancel();
-    _analysisTimer?.cancel();
     _speech.stop();
     _stopLive();
     _voice.stop();

@@ -14,6 +14,7 @@ import '../models/glossary_term.dart';
 import '../models/notice.dart';
 import '../services/ai_text_service.dart';
 import 'conversation_analysis_repository.dart';
+import 'demo_analysis_repository.dart';
 
 /// [구조] [AI] ConversationAnalysisRepository의 Api 구현 (Gemini 텍스트 모델 + 구조화된 출력)
 class ApiAnalysisRepository implements ConversationAnalysisRepository {
@@ -60,6 +61,12 @@ class ApiAnalysisRepository implements ConversationAnalysisRepository {
 
   /// [흐름:요구사항분석 3] [AI] [수업:5장 생성형AI] 대화 + 공지 후보 + 칸 목록 + 현재 값 + 용어 사전 → Gemini(JSON) → AnalysisResult
   /// 개인정보 보호: 프로필 칸(이름·학번·전화 등)은 프롬프트에 넣지 않는다. 대화와 공지만 보낸다
+  /// [흐름:요구사항분석 0] 말하는 도중 미리 보기: AI 결과가 오기 전 받아쓰기 중간 결과에 키워드 규칙을 적용한다 ('확인 중' 점선).
+  /// AI 결과(analyze)가 오면 병합에서 덮어쓰고, AI가 실패하면 키워드 규칙(source 'rule')으로 확정한다
+  @override
+  Future<Map<String, String>> previewFields({required String speaker, required String text}) async =>
+      DemoAnalysisRepository.keywordFields(speaker, text, null);
+
   @override
   Future<AnalysisResult> analyze({
     required List<CallMessage> messages,
