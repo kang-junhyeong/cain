@@ -175,7 +175,7 @@ class DemoFormRepository implements FormRepository {
   }
 
   FormTemplate? _template;
-  Uint8List? _pageImage;
+  Future<Uint8List>? _pageImage;
 
   /// [흐름:요구사항분석 5] [비동기] form_map.json → FormTemplate (한 번만 읽어 캐시)
   @override
@@ -183,10 +183,17 @@ class DemoFormRepository implements FormRepository {
     return _template ??= FormTemplate.fromJson(await _fill.loadMap());
   }
 
-  /// [흐름:요구사항분석 5] [비동기] 원본 1쪽 이미지 (한 번만 렌더링해 캐시)
+  /// [흐름:요구사항분석 5] [비동기] 원본 1쪽 이미지: 한 번만 렌더링해 캐시한다.
+  /// Future를 보관하므로 통화 화면·신청서 화면이 동시에 불러도 렌더링은 한 번. 실패하면 캐시를 비워 다음에 다시 시도
   @override
   Future<Uint8List> loadPageImage() async {
-    return _pageImage ??= await _fill.renderFirstPage();
+    final pending = _pageImage ??= _fill.renderFirstPage();
+    try {
+      return await pending;
+    } catch (_) {
+      if (identical(_pageImage, pending)) _pageImage = null;
+      rethrow;
+    }
   }
 
   /// [흐름:요구사항분석 1] Demo(CAIN_FORM=demo)는 대화 분석을 하지 않는다 (칸은 updateFromMessage 키워드 규칙이 채움)

@@ -1,4 +1,4 @@
-// 학교 교내 장학금 신청서(assets/forms/교내장학금신청서.pdf)에 FormFillService로 값을 채우는 테스트.
+// 학교 교내 장학금 신청서(assets/forms/scholarship_form.pdf)에 FormFillService로 값을 채우는 테스트.
 // 실제 API·Firestore 없이 assets만 쓴다.
 // [영상용] --dart-define=CAIN_FILL_OUT=<폴더> 를 주면 채운 PDF(filled.pdf)를 그 폴더에 저장한다
 // (기획/video_work/make_fill_video.sh가 시연 영상 뒷부분을 만들 때 쓴다).

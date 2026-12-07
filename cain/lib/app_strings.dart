@@ -462,6 +462,11 @@ class AppStrings {
         ko: '원본 양식에 칸이 없는 정보예요. 화면에만 보이고 PDF에는 출력되지 않아요.',
         en: 'The original form has no box for these. Shown here only; not printed on the PDF.',
       );
+  // [흐름:요구사항분석 5] 원본 양식 이미지를 못 열었을 때 한 줄 안내 (오류 내용은 화면에 보이지 않는다)
+  String get overlayImageFailed => _t(
+        ko: '원본 양식 화면을 열지 못해 칸 목록으로 보여 드려요.',
+        en: 'Could not open the original form image, so the fields are shown as a list.',
+      );
 
   // [수업:2장 Dart] 명명된 매개변수(required) + 조건 연산자: 한국어면 ko, 그 밖에는 en
   // [흐름:요구사항분석 3] AI 분석 실패 → 키워드 규칙 대체 (통화 화면 한 줄, 양쪽 폰)

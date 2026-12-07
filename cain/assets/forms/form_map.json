@@ -1,5 +1,5 @@
 {
-  "source": "assets/forms/교내장학금신청서.pdf",
+  "source": "assets/forms/scholarship_form.pdf",
   "font": "assets/fonts/NotoSansKR-Regular.ttf",
   "outputPrefix": "교내장학금신청서",
   "outputExtension": "pdf",

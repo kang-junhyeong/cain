@@ -58,7 +58,7 @@ class _FormWorkBody extends StatefulWidget {
 }
 
 class _FormWorkBodyState extends State<_FormWorkBody> {
-  // 원본 양식 파일 이름 (assets/forms/교내장학금신청서.pdf)
+  // 양식 찾기 2단계에 보여 주는 공지 첨부파일 이름 (앱이 채우는 파일은 assets/forms/scholarship_form.pdf)
   static const _attachmentName = '교내장학금신청서.pdf';
   static const _maxExtraLength = 100;
 

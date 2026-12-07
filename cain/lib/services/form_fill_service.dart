@@ -26,21 +26,40 @@ class FilledPdf {
   const FilledPdf({required this.bytes, required this.overflowKeys});
 }
 
+/// PDF bytes → 1쪽 PNG bytes. 기본은 pdfx(안드로이드 PdfRenderer), 테스트는 가짜를 넣는다
+typedef PdfPageRenderer = Future<Uint8List> Function(Uint8List pdfBytes);
+
 /// [구조] [강의 밖] PDF 채우기 전용 서비스. 칸 값(Map)은 DemoFormRepository가 Firestore에서 읽어 넘긴다
 class FormFillService {
   // 칸 키 ↔ PDF 칸 좌표 대응표 (원본 파일·폰트 경로, 출력 파일명 규칙 포함)
   static const _mapAsset = 'assets/forms/form_map.json';
+
+  // 1쪽 렌더러 (생성자로 바꿀 수 있다: 폰 없이 테스트하려고)
+  final PdfPageRenderer _renderer;
+
+  FormFillService({PdfPageRenderer? renderer}) : _renderer = renderer ?? _renderWithPdfx;
 
   /// [흐름:요구사항분석 5] 대응표(form_map.json) 전체 Map — FormRepository.loadTemplate()이 FormTemplate.fromJson으로 바꾼다
   Future<Map<String, dynamic>> loadMap() async {
     return jsonDecode(await rootBundle.loadString(_mapAsset)) as Map<String, dynamic>;
   }
 
-  /// [강의 밖] [흐름:요구사항분석 5] 원본 양식 PDF 1쪽을 PNG 이미지로 렌더링 (pdfx: 안드로이드 내장 PdfRenderer)
-  /// 오버레이 배경으로 쓴다. 화질을 위해 pt 크기의 2배로 그린다
-  Future<Uint8List> renderFirstPage() async {
+  /// [흐름:요구사항분석 5] [비동기] 원본 양식 PDF bytes (rootBundle.load — fillBytes와 같은 방식)
+  Future<Uint8List> loadSourceBytes() async {
     final map = await loadMap();
-    final doc = await pdfx.PdfDocument.openAsset(map['source'] as String);
+    return (await rootBundle.load(map['source'] as String)).buffer.asUint8List();
+  }
+
+  /// [강의 밖] [흐름:요구사항분석 5] 원본 양식 PDF 1쪽을 PNG 이미지로 렌더링
+  /// 1) rootBundle로 bytes를 읽고 2) 렌더러(pdfx openData)에 bytes를 넘긴다.
+  /// pdfx openAsset은 쓰지 않는다: 안드로이드에서 에셋 경로를 직접 열다가 "File not found"(PdfRendererException)가 났다 (12/07 폰 실행)
+  Future<Uint8List> renderFirstPage() async {
+    return _renderer(await loadSourceBytes());
+  }
+
+  /// [강의 밖] pdfx: bytes로 문서를 열어(openData) 1쪽을 pt 크기의 2배 PNG로 그린다 (화질)
+  static Future<Uint8List> _renderWithPdfx(Uint8List pdfBytes) async {
+    final doc = await pdfx.PdfDocument.openData(pdfBytes);
     try {
       final page = await doc.getPage(1);
       try {

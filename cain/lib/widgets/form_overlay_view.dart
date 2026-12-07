@@ -51,7 +51,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
   FormTemplate? _template;
   Uint8List? _image;
   bool _loading = true;
-  String? _error;
+  bool _failed = false; // 원본 양식(이미지·대응표)을 못 열었음 → 칸 목록 카드
   bool _hideGuide = false; // [안내 숨기기]
   final Set<String> _highlighted = {};
   final List<Timer> _timers = [];
@@ -74,8 +74,10 @@ class _FormOverlayViewState extends State<FormOverlayView> {
         _image = image;
       });
     } catch (e) {
+      // 오류 내용(스택트레이스 포함)은 로그에만 남기고, 화면은 칸 목록 카드 + 한 줄 안내로 대신한다
+      debugPrint('[양식] 원본 이미지 열기 실패: $e');
       if (!mounted) return;
-      setState(() => _error = '$e');
+      setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -121,9 +123,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
   Widget build(BuildContext context) {
     final strings = widget.strings;
     if (_loading) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
-    if (_template == null || _image == null) {
-      return Text(_error ?? strings.formEmpty, style: const TextStyle(color: AppTheme.warning));
-    }
+    if (_failed || _template == null || _image == null) return _fieldListCard(strings);
     final template = _template!;
     final values = _values;
     return Container(
@@ -171,6 +171,51 @@ class _FormOverlayViewState extends State<FormOverlayView> {
             );
           }),
           _extraInfo(template, strings),
+        ],
+      ),
+    );
+  }
+
+  /// [흐름:요구사항분석 5] 원본 양식을 못 열었을 때: 한 줄 안내 + 칸 목록(라벨 + 값). 강조·'확인 중' 표시는 같다
+  Widget _fieldListCard(AppStrings strings) {
+    return Container(
+      key: const ValueKey('formFieldListCard'),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.divider),
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(strings.formPanelTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(strings.overlayImageFailed, style: const TextStyle(fontSize: 12, color: AppTheme.warning)),
+          const SizedBox(height: 8),
+          for (final key in kFormFieldKeys)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 400),
+              color: _highlighted.contains(key) ? AppTheme.warning.withValues(alpha: 0.25) : Colors.transparent,
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 96,
+                    child: Text(strings.formFieldLabel(key),
+                        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                  ),
+                  Expanded(
+                    child: Text(
+                      (widget.form?.fields[key]?.value ?? '').isEmpty ? '-' : widget.form!.fields[key]!.value,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
