@@ -8,7 +8,9 @@
 
 import '../models/analysis_result.dart';
 import '../models/application_form.dart';
+import 'dart:typed_data';
 import '../models/call_message.dart';
+import '../models/form_template.dart';
 import '../models/user_profile.dart';
 import '../services/cloud_call_service.dart';
 import '../services/form_fill_service.dart';
@@ -170,6 +172,21 @@ class DemoFormRepository implements FormRepository {
       // yield: Stream에 값 1개를 내보내고 다음 반복으로
       yield FormStep(index: i, done: true);
     }
+  }
+
+  FormTemplate? _template;
+  Uint8List? _pageImage;
+
+  /// [흐름:요구사항분석 5] [비동기] form_map.json → FormTemplate (한 번만 읽어 캐시)
+  @override
+  Future<FormTemplate> loadTemplate() async {
+    return _template ??= FormTemplate.fromJson(await _fill.loadMap());
+  }
+
+  /// [흐름:요구사항분석 5] [비동기] 원본 1쪽 이미지 (한 번만 렌더링해 캐시)
+  @override
+  Future<Uint8List> loadPageImage() async {
+    return _pageImage ??= await _fill.renderFirstPage();
   }
 
   /// [흐름:요구사항분석 1] Demo(CAIN_FORM=demo)는 대화 분석을 하지 않는다 (칸은 updateFromMessage 키워드 규칙이 채움)

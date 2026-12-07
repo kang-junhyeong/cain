@@ -8,7 +8,9 @@
 
 import '../models/analysis_result.dart';
 import '../models/application_form.dart';
+import 'dart:typed_data';
 import '../models/call_message.dart';
+import '../models/form_template.dart';
 import '../models/user_profile.dart';
 
 /// 신청서 계약. 지금은 Demo만 있고, 나중에 ApiFormRepository(askAi로 항목 추출)로 바꿀 수 있다.
@@ -55,4 +57,10 @@ abstract class FormRepository {
 
   /// [흐름:요구사항분석 5] [수업:8장 실시간통신] analysis/current 실시간 구독 (양쪽 폰의 '찾은 서류' 카드)
   Stream<AnalysisResult> watchAnalysis(String callId);
+
+  /// [흐름:요구사항분석 5] 좌표가 등록된 원본 양식(form_map.json) → FormOverlayView
+  Future<FormTemplate> loadTemplate();
+
+  /// [흐름:요구사항분석 5] 원본 양식 1쪽 이미지(PNG bytes) → FormOverlayView 배경
+  Future<Uint8List> loadPageImage();
 }

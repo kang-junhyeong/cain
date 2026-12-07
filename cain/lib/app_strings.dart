@@ -445,6 +445,13 @@ class AppStrings {
   String get followUpLabel => _t(ko: '더 확인할 것', en: 'To ask');
   String get formChecking => _t(ko: '확인 중', en: 'Checking');
   String get formStale => _t(ko: '이전 서류 값', en: 'From previous document');
+  String get overlayHideGuide => _t(ko: '안내 숨기기', en: 'Hide guide');
+  String get overlayShowGuide => _t(ko: '안내 보기', en: 'Show guide');
+  String get overlayExtraTitle => _t(ko: '추가 정보', en: 'Additional info');
+  String get overlayExtraNote => _t(
+        ko: '원본 양식에 칸이 없는 정보예요. 화면에만 보이고 PDF에는 출력되지 않아요.',
+        en: 'The original form has no box for these. Shown here only; not printed on the PDF.',
+      );
 
   // [수업:2장 Dart] 명명된 매개변수(required) + 조건 연산자: 한국어면 ko, 그 밖에는 en
   String _t({required String ko, required String en}) =>

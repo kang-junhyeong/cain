@@ -3,19 +3,22 @@
   "font": "assets/fonts/NotoSansKR-Regular.ttf",
   "outputPrefix": "교내장학금신청서",
   "outputExtension": "pdf",
+  "templateId": "koreatech_campus_scholarship",
+  "page": [595, 841],
+  "extraKeys": ["grade", "email", "eligibility", "documents", "deadline", "submitMethod"],
   "fields": [
-    { "key": "department", "rect": [145, 106, 108, 25], "fontSize": 10, "minFontSize": 7 },
-    { "key": "studentId", "rect": [291, 106, 116, 25], "fontSize": 10, "minFontSize": 7 },
-    { "key": "name", "rect": [443, 106, 118, 25], "fontSize": 10, "minFontSize": 7 },
-    { "key": "reason", "rect": [104, 232, 456, 66], "fontSize": 10, "minFontSize": 7, "multiline": true },
-    { "key": "phone", "part": 0, "rect": [145, 301, 58, 20], "fontSize": 10 },
+    { "key": "department", "rect": [145, 106, 108, 25], "fontSize": 10, "minFontSize": 7, "labelKo": "학부/과", "labelEn": "Department", "labelRect": [104, 113.1, 35, 11] },
+    { "key": "studentId", "rect": [291, 106, 116, 25], "fontSize": 10, "minFontSize": 7, "labelKo": "학번", "labelEn": "Student ID", "labelRect": [261.7, 113.1, 20.2, 11] },
+    { "key": "name", "rect": [443, 106, 118, 25], "fontSize": 10, "minFontSize": 7, "labelKo": "성명", "labelEn": "Name", "labelRect": [414.7, 113.1, 20.2, 11] },
+    { "key": "reason", "rect": [104, 232, 456, 66], "fontSize": 10, "minFontSize": 7, "multiline": true, "labelKo": "신청 사유", "labelEn": "Reason", "labelRect": [41.6, 256.4, 24.7, 11] },
+    { "key": "phone", "part": 0, "rect": [145, 301, 58, 20], "fontSize": 10, "labelKo": "연락처", "labelEn": "Phone", "labelRect": [107, 305.9, 29.1, 9.9] },
     { "key": "phone", "part": 1, "rect": [211, 301, 48, 20], "fontSize": 10 },
     { "key": "phone", "part": 2, "rect": [267, 301, 58, 20], "fontSize": 10 },
-    { "key": "applyYear", "value": "2026", "rect": [260, 649, 62, 14], "fontSize": 10 },
-    { "key": "applySemester", "value": "2", "rect": [353, 649, 33, 14], "fontSize": 10 },
+    { "key": "applyYear", "value": "2026", "rect": [260, 649, 62, 14], "fontSize": 10, "labelKo": "학년도", "labelEn": "Academic year", "labelRect": [323, 651.7, 29, 9.9] },
+    { "key": "applySemester", "value": "2", "rect": [353, 649, 33, 14], "fontSize": 10, "labelKo": "학기", "labelEn": "Semester", "labelRect": [386.6, 651.7, 19.4, 9.9] },
     { "key": "today", "part": 0, "rect": [396, 669, 60, 14], "fontSize": 10 },
     { "key": "today", "part": 1, "rect": [469, 669, 37, 14], "fontSize": 10 },
     { "key": "today", "part": 2, "rect": [519, 669, 37, 14], "fontSize": 10 },
-    { "key": "name", "rect": [389, 703, 111, 14], "fontSize": 10, "minFontSize": 7 }
+    { "key": "name", "rect": [389, 703, 111, 14], "fontSize": 10, "minFontSize": 7, "labelKo": "신청자", "labelEn": "Applicant", "labelRect": [354.3, 705.7, 32.3, 9.9] }
   ]
 }

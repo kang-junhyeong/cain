@@ -17,6 +17,7 @@ import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/call_view_model.dart';
 import '../widgets/form_live_panel.dart';
+import '../widgets/form_overlay_view.dart';
 import 'call_summary_screen.dart';
 
 /// 장면 02~04 통화 화면: 연결 → 차례대로 듣기·번역·재생 → 종료
@@ -311,7 +312,44 @@ class _CallBodyState extends State<_CallBody> {
                 ),
               ),
 
-            if (vm.role == 'student')
+            // [흐름:요구사항분석 5] CAIN_FORM=api: 양쪽 폰이 원본 양식 오버레이를 실시간으로 본다 (학생만 영어 라벨)
+            if (vm.aiForm && !ended)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height *
+                          (_panelOpen ? 0.45 : 0.06)),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        // [상태관리] 탭 → setState로 접기·펼치기 (FormLivePanel 헤더와 같은 동작)
+                        InkWell(
+                          onTap: () => setState(() => _panelOpen = !_panelOpen),
+                          child: Row(children: [
+                            Expanded(
+                                child: Text(strings.formPanelTitle,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700))),
+                            Icon(_panelOpen
+                                ? Icons.expand_more
+                                : Icons.expand_less),
+                          ]),
+                        ),
+                        if (_panelOpen)
+                          FormOverlayView(
+                            form: vm.form,
+                            strings: strings,
+                            showEnglishLabels: vm.role == 'student',
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            if (vm.role == 'student' && !vm.aiForm)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ConstrainedBox(

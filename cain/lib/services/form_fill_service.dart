@@ -13,6 +13,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+// [강의 밖] 원본 양식 페이지를 이미지로 (Syncfusion의 PdfDocument와 이름이 같아 pdfx. 접두어를 붙인다)
+import 'package:pdfx/pdfx.dart' as pdfx;
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 /// 채운 결과: PDF bytes와 최소 글자 크기로도 칸을 넘친 칸 키 목록
@@ -28,6 +30,35 @@ class FilledPdf {
 class FormFillService {
   // 칸 키 ↔ PDF 칸 좌표 대응표 (원본 파일·폰트 경로, 출력 파일명 규칙 포함)
   static const _mapAsset = 'assets/forms/form_map.json';
+
+  /// [흐름:요구사항분석 5] 대응표(form_map.json) 전체 Map — FormRepository.loadTemplate()이 FormTemplate.fromJson으로 바꾼다
+  Future<Map<String, dynamic>> loadMap() async {
+    return jsonDecode(await rootBundle.loadString(_mapAsset)) as Map<String, dynamic>;
+  }
+
+  /// [강의 밖] [흐름:요구사항분석 5] 원본 양식 PDF 1쪽을 PNG 이미지로 렌더링 (pdfx: 안드로이드 내장 PdfRenderer)
+  /// 오버레이 배경으로 쓴다. 화질을 위해 pt 크기의 2배로 그린다
+  Future<Uint8List> renderFirstPage() async {
+    final map = await loadMap();
+    final doc = await pdfx.PdfDocument.openAsset(map['source'] as String);
+    try {
+      final page = await doc.getPage(1);
+      try {
+        final image = await page.render(
+          width: page.width * 2,
+          height: page.height * 2,
+          format: pdfx.PdfPageImageFormat.png,
+          backgroundColor: '#FFFFFF',
+        );
+        if (image == null) throw StateError('page render failed');
+        return image.bytes;
+      } finally {
+        await page.close();
+      }
+    } finally {
+      await doc.close();
+    }
+  }
 
   /// 대응표 한 줄의 값: 'value'가 있으면 고정 값, 없으면 values[key].
   /// 'part'가 있으면 '-'로 나눈 조각 (예: 010-0000-0000의 0번 = 010, 오늘 날짜 2026-12-5의 1번 = 12)

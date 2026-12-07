@@ -17,6 +17,7 @@ import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/application_view_model.dart';
 import '../widgets/form_live_panel.dart';
+import '../widgets/form_overlay_view.dart';
 import 'form_review_screen.dart';
 
 /// 장면 05: AI가 공지에서 신청서 양식을 찾는 과정 (데모, AI 작업 화면 공유처럼)
@@ -184,7 +185,11 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
 
           const SizedBox(height: 16),
           // [수업:8장 실시간통신] vm.form: watchForm 스트림 값을 공용 패널에 표시
-          FormLivePanel(form: vm.form, strings: strings),
+          // [흐름:요구사항분석 5] CAIN_FORM=api면 통화 화면과 같은 원본 양식 오버레이, demo면 기존 패널
+          if (kAiForm)
+            FormOverlayView(form: vm.form, strings: strings, showEnglishLabels: true)
+          else
+            FormLivePanel(form: vm.form, strings: strings),
         ],
       ),
     );
