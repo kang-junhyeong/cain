@@ -283,7 +283,8 @@ class ApplicationViewModel extends ChangeNotifier {
     _draft = null;
     notifyListeners();
     _scriptSub?.cancel();
-    _scriptSub = stt.start(lang: _studentLang).listen((e) {
+    // 통화 대사(start)가 아니라 신청 사유(startReason): 통화 중 몇 번 말했는지와 상관없이 사유 대사
+    _scriptSub = stt.startReason(lang: _studentLang).listen((e) {
       if (_disposed || _reviewState != ReviewState.listening) return;
       if (e.type == SttEventType.interim || e.type == SttEventType.segment) {
         _currentText = e.text;

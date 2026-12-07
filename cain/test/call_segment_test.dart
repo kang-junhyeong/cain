@@ -125,6 +125,10 @@ class FakeStt implements SttRepository {
   int stopCalls = 0;
   @override
   Future<bool> prepare() async => true;
+  /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
+  @override
+  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+
   @override
   Stream<SttEvent> start({required String lang}) {
     startCalls++;
@@ -157,6 +161,9 @@ class RecordVoice extends Fake implements VoiceRepository {
 }
 
 class NoForms extends Fake implements FormRepository {
+  @override
+  Future<void> previewFromSpeech(String callId,
+      {required String speaker, required String text, required String turnId, required int elapsed}) async {}
   @override
   Stream<ApplicationForm> watchForm(String callId) => const Stream.empty();
   @override

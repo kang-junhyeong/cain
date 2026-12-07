@@ -29,6 +29,10 @@ class DeviceSttRepository implements SttRepository {
   Future<bool> prepare() => _speech.prepare();
 
   /// [흐름:통역통화 5] 9장 27~28쪽 listen + partialResults → interim 이벤트
+  /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
+  @override
+  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+
   @override
   Stream<SttEvent> start({required String lang}) {
     _restart?.cancel();

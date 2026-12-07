@@ -69,6 +69,9 @@ class TestVoice extends Fake implements VoiceRepository {
 
 class TestForms extends Fake implements FormRepository {
   @override
+  Future<void> previewFromSpeech(String callId,
+      {required String speaker, required String text, required String turnId, required int elapsed}) async {}
+  @override
   Stream<ApplicationForm> watchForm(String callId) => const Stream.empty();
   @override
   Future<void> updateFromMessage(String callId,

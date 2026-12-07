@@ -36,7 +36,7 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 ```
 
 비밀 파일(`env.json`, `lib/config/firebase_config.dart`) 준비, 실행 스위치 표(`CAIN_STT`·`CAIN_FORM`·`CAIN_NOTICE`·`CAIN_SCRIPT`), Demo 모드는 [앱 README](cain/README.md)를 본다.
-시연 영상 촬영(모드 A 실제 기능 / B `CAIN_SCRIPT=true` 대본 / C `CAIN_SCRIPT=auto` 자동)은 [`기획/촬영_준비물.md`](기획/촬영_준비물.md)를 본다.
+시연 영상 촬영(기본 B `CAIN_SCRIPT=true` 대본 매칭 / A 실제 기능 / C `CAIN_SCRIPT=auto` 보험용: 자동 진행, 실제 발화 아님)은 [`기획/촬영_준비물.md`](기획/촬영_준비물.md)를 본다.
 
 ## 기술 구성
 

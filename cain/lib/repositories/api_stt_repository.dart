@@ -31,6 +31,10 @@ class LiveSttRepository implements SttRepository {
   Future<bool> prepare() => _service.prepare();
 
   /// [흐름:통역통화 5] Live 받아쓰기 시작 → 서버 확정마다 segment, 8초 넘게 확정이 없으면 강제 segment
+  /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
+  @override
+  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+
   @override
   Stream<SttEvent> start({required String lang}) {
     _cleanup();

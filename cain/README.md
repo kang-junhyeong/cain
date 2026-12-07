@@ -42,7 +42,7 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 
 - 학생 폰은 앱을 열면 바로 홈(영어), 담당자 폰은 바로 학생지원팀 통화 대기 화면(한국어)이 나온다.
 - `CAIN_NOTICE`는 기본값이 `demo`라서 리허설에 따로 붙이지 않는다. 크롤러가 모은 실제 공지에는 `templateId`(좌표가 등록된 양식)가 없어서, 원본 양식 오버레이가 나오는 공지는 `assets/data/notices_demo.json`의 시연용 공지뿐이다.
-- 시연 영상 촬영은 모드 A(기본) / B(`CAIN_SCRIPT=true`) / C(`CAIN_SCRIPT=auto`) 중에서 고른다. 두 폰은 같은 모드로 실행한다. 모드별 명령·촬영 순서: `기획/촬영_준비물.md`
+- 시연 영상 촬영은 **B(`CAIN_SCRIPT=true`)로 한다**(받아쓰기·자막은 실제 발화, 대본은 번역·음성·칸 매칭에만). A는 실제 기능, C(`CAIN_SCRIPT=auto`)는 보험용(자동 진행, 실제 발화 아님). 두 폰은 같은 모드로 실행한다. 모드별 명령·촬영 순서: `기획/촬영_준비물.md`
 
 #### 실행 스위치 (`app_strings.dart`, 모두 `String.fromEnvironment`)
 

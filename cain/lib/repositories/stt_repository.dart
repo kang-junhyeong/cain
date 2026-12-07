@@ -17,6 +17,10 @@ abstract class SttRepository {
   /// 연속 받아쓰기 시작. lang: 'en' | 'ko'. 반환: interim(자막) / segment(확정 문장) / error
   Stream<SttEvent> start({required String lang});
 
+  /// [흐름:신청서작성 3] 신청 사유 받아쓰기. 실제 구현은 start와 같다.
+  /// 대본 자동 모드(ScriptSttRepository)만 통화 대사 순서와 상관없이 신청 사유 대사를 쓴다
+  Stream<SttEvent> startReason({required String lang});
+
   /// 받아쓰기 끝 (남은 자막은 마지막 segment로 내보낸 뒤 Stream을 닫는다)
   Future<void> stop();
 }

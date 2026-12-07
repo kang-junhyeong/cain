@@ -29,6 +29,10 @@ class FallbackSttRepository implements SttRepository {
   Future<bool> prepare() => _switched ? _fallback.prepare() : _primary.prepare();
 
   /// [흐름:통역통화 5] 받아쓰기 시작: 지금 쓰는 구현의 이벤트를 그대로 넘긴다. primary 오류면 fallback으로 바꿔 이어 간다
+  /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
+  @override
+  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+
   @override
   Stream<SttEvent> start({required String lang}) {
     _turn?.sub?.cancel();

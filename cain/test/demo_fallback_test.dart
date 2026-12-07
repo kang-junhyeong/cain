@@ -45,6 +45,10 @@ class ScriptedStt implements SttRepository {
   ScriptedStt(this.name, this.events);
   @override
   Future<bool> prepare() async => true;
+  /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
+  @override
+  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+
   @override
   Stream<SttEvent> start({required String lang}) {
     starts++;
