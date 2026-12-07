@@ -54,6 +54,30 @@ abstract class CallRepository {
     required String targetLang,
   });
 
+  // ───────── 문장 단위 전송 (CAIN_STT=live) ─────────
+
+  /// [흐름:통역통화 6] 문장 하나 전송 (트랜잭션: 메시지 + lastSequence + activeTurnId + pendingMessageId).
+  /// 같은 messageId 재전송은 무시(멱등). 말하는 쪽이 segmentIndex 순서대로 하나씩 기다리며 부른다
+  Future<void> sendSegment(
+    String callId, {
+    required String messageId,
+    required String turnId,
+    required int segmentIndex,
+    required String speaker,
+    required String original,
+    required String translated,
+    required String sourceLang,
+    required String targetLang,
+  });
+
+  /// [흐름:통역통화 6] 차례 끝: 마지막 문장에 isLastOfTurn, 방에 speakerDone + turnLastMessageId
+  Future<void> finishTurn(String callId,
+      {required String turnId, required String lastMessageId, required String role});
+
+  /// [흐름:통역통화 7] 문장 재생 확인: delivery 'played' + lastPlayedSeq.
+  /// ★ 이번 차례의 마지막 문장(turnLastMessageId)이고 speakerDone이면 같은 트랜잭션에서 turn을 넘긴다 (turn을 바꾸는 유일한 곳)
+  Future<void> ackSegment(String callId, String messageId, String role);
+
   /// [흐름:통역통화 3] [흐름:통역통화 7] 발화 목록 실시간 구독 → 상대 폰 CallViewModel._onMessages()
   Stream<List<CallMessage>> watchMessages(String callId);
 

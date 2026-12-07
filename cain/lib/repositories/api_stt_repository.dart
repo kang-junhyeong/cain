@@ -77,7 +77,8 @@ class LiveSttRepository implements SttRepository {
     final rest = _splitter?.flush();
     if (out != null && !out.isClosed) {
       if (rest != null) out.add(SttEvent.segment(rest));
-      await out.close();
+      // close()의 Future는 듣는 쪽이 구독을 끊을 때 끝날 수 있다 → 기다리면 CallViewModel._endLiveTurn이 멈춘다. 닫기만 한다
+      unawaited(out.close());
     }
     _cleanup();
   }

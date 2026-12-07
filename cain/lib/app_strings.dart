@@ -445,6 +445,8 @@ class AppStrings {
   String get followUpLabel => _t(ko: '더 확인할 것', en: 'To ask');
   String get formChecking => _t(ko: '확인 중', en: 'Checking');
   String get formStale => _t(ko: '이전 서류 값', en: 'From previous document');
+  // [흐름:통역통화 6] CAIN_STT=live 차례 끝 버튼 (3초 침묵이면 자동)
+  String get endTurn => _t(ko: '말 끝내기', en: 'Done speaking');
   String get overlayHideGuide => _t(ko: '안내 숨기기', en: 'Hide guide');
   String get overlayShowGuide => _t(ko: '안내 보기', en: 'Show guide');
   String get overlayExtraTitle => _t(ko: '추가 정보', en: 'Additional info');

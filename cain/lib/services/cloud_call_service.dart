@@ -144,6 +144,101 @@ class CloudCallService {
     });
   }
 
+  // ───────── 문장 단위 전송 (CAIN_STT=live) ─────────
+
+  /// [흐름:통역통화 6] [강의 밖] 문장 하나 저장. 같은 차례(activeTurnId)의 문장은 상대가 재생 중이어도 이어서 보낼 수 있다.
+  /// 새 차례는 이전 차례가 모두 재생·확인(pendingMessageId null)된 뒤에만 시작한다. 같은 id 재전송은 무시(멱등)
+  Future<void> sendSegment(
+      String callId, String messageId, Map<String, dynamic> message) async {
+    final roomRef = _db.collection('calls').doc(callId);
+    final msgRef = roomRef.collection('messages').doc(messageId);
+    await _db.runTransaction((tx) async {
+      final room = (await tx.get(roomRef)).data();
+      final existing = await tx.get(msgRef);
+      final speaker = message['speaker'];
+      final turnId = message['turnId'];
+      if (room == null || room['${speaker}Uid'] != currentUid) {
+        throw StateError('Invalid participant');
+      }
+      if (existing.exists) return;
+      final active = room['activeTurnId'];
+      final sameTurn = active == turnId && room['speakerDone'] != true;
+      final newTurn = active == null && room['pendingMessageId'] == null;
+      if (room['status'] != 'talking' ||
+          room['turn'] != speaker ||
+          room['studentReady'] != true ||
+          room['staffReady'] != true ||
+          !(sameTurn || newTurn)) {
+        throw StateError('Turn is not available');
+      }
+      final sequence = (room['lastSequence'] as int? ?? 0) + 1;
+      tx.set(msgRef, {
+        ...message,
+        'sequence': sequence,
+        'delivery': 'sent',
+        'createdAt': FieldValue.serverTimestamp()
+      });
+      tx.update(roomRef, {
+        'lastSequence': sequence,
+        'pendingMessageId': messageId,
+        'activeTurnId': turnId,
+        'speakerDone': false,
+      });
+    });
+  }
+
+  /// [흐름:통역통화 6] [강의 밖] 차례 끝 표시: 마지막 문장 isLastOfTurn + 방 speakerDone·turnLastMessageId
+  Future<void> finishTurn(
+      String callId, String turnId, String lastMessageId, String role) async {
+    final roomRef = _db.collection('calls').doc(callId);
+    final msgRef = roomRef.collection('messages').doc(lastMessageId);
+    await _db.runTransaction((tx) async {
+      final room = (await tx.get(roomRef)).data();
+      if (room == null || room['${role}Uid'] != currentUid) {
+        throw StateError('Invalid participant');
+      }
+      if (room['activeTurnId'] != turnId) return; // 이미 넘어간 차례
+      tx.update(msgRef, {'isLastOfTurn': true});
+      tx.update(roomRef, {'speakerDone': true, 'turnLastMessageId': lastMessageId});
+    });
+  }
+
+  /// [흐름:통역통화 7] [강의 밖] 문장 재생 확인. 마지막 문장이고 speakerDone이면 같은 트랜잭션에서 turn을 넘긴다
+  Future<void> ackSegment(String callId, String messageId, String role) async {
+    final roomRef = _db.collection('calls').doc(callId);
+    final msgRef = roomRef.collection('messages').doc(messageId);
+    await _db.runTransaction((tx) async {
+      final room = (await tx.get(roomRef)).data();
+      final message = (await tx.get(msgRef)).data();
+      if (room == null ||
+          message == null ||
+          room['${role}Uid'] != currentUid ||
+          message['speaker'] == role) {
+        throw StateError('Invalid recipient');
+      }
+      final roomUpdate = <String, dynamic>{};
+      if (message['delivery'] != 'played') {
+        tx.update(msgRef,
+            {'delivery': 'played', 'playedAt': FieldValue.serverTimestamp()});
+        final seq = message['sequence'] as int? ?? 0;
+        if (seq > (room['lastPlayedSeq'] as int? ?? 0)) roomUpdate['lastPlayedSeq'] = seq;
+      }
+      if (room['status'] == 'talking' &&
+          room['speakerDone'] == true &&
+          room['turnLastMessageId'] == messageId &&
+          room['turn'] != role) {
+        roomUpdate.addAll({
+          'turn': role,
+          'pendingMessageId': null,
+          'activeTurnId': null,
+          'speakerDone': false,
+          'turnLastMessageId': null,
+        });
+      }
+      if (roomUpdate.isNotEmpty) tx.update(roomRef, roomUpdate);
+    });
+  }
+
   // 10장 32쪽: where + snapshots로 실시간 목록 (같다 조건 2개라 복합 색인 불필요)
   // [통신] [수업:8장 실시간통신] [수업:10장 Firebase] [흐름:통역통화 1] 이전 단계: StaffWaitingViewModel.start() → FirebaseCallRepository.watchIncoming() → 다음 단계: CallRoom.fromDoc 목록 → _requests → notifyListeners
   Stream<QuerySnapshot<Map<String, dynamic>>> incomingSnapshots(

@@ -19,6 +19,10 @@ class CallMessage {
   final String targetLang;
   final int sequence;
   final String delivery; // sent | played
+  // [흐름:통역통화 6] 문장 단위 전송(CAIN_STT=live)일 때만: 같은 차례의 문장 묶음 id, 차례 안 순서, 마지막 문장 여부
+  final String? turnId;
+  final int segmentIndex;
+  final bool isLastOfTurn;
 
   String textFor(String role) => speaker == role ? original : translated;
 
@@ -32,6 +36,9 @@ class CallMessage {
     this.targetLang = '',
     this.sequence = 0,
     this.delivery = 'sent',
+    this.turnId,
+    this.segmentIndex = 0,
+    this.isLastOfTurn = false,
   });
 
   // [이전 개념 복습: 2주차 factory fromJson, 9장 13쪽 null 검사]
@@ -51,6 +58,9 @@ class CallMessage {
       targetLang: json['targetLang'] as String? ?? '',
       sequence: json['sequence'] as int? ?? 0,
       delivery: json['delivery'] as String? ?? 'sent',
+      turnId: json['turnId'] as String?,
+      segmentIndex: (json['segmentIndex'] as num?)?.toInt() ?? 0,
+      isLastOfTurn: json['isLastOfTurn'] == true,
     );
   }
 }

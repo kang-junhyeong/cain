@@ -24,6 +24,11 @@ class CallRoom {
   final bool staffReady;
   final bool fromCache;
   final String? pendingMessageId;
+  // [흐름:통역통화 6] 문장 단위 전송(CAIN_STT=live)일 때만 쓰는 값. device 모드에서는 항상 기본값
+  final String? activeTurnId; // 지금 말하는 차례 id (문장들이 같은 값을 가진다)
+  final bool speakerDone; // 말하는 쪽이 차례를 끝냄 ([말 끝내기] 또는 3초 침묵)
+  final String? turnLastMessageId; // 이번 차례의 마지막 문장 id (이 문장 재생이 끝나야 turn이 넘어간다)
+  final int lastPlayedSeq; // 듣는 쪽이 재생을 마친 마지막 sequence
   bool get bothReady => studentReady && staffReady;
 
   const CallRoom({
@@ -41,6 +46,10 @@ class CallRoom {
     this.staffReady = false,
     this.fromCache = false,
     this.pendingMessageId,
+    this.activeTurnId,
+    this.speakerDone = false,
+    this.turnLastMessageId,
+    this.lastPlayedSeq = 0,
   });
 
   // [이전 개념 복습: 2주차 factory fromJson, 9장 13쪽 null 검사]
@@ -65,6 +74,10 @@ class CallRoom {
       staffReady: json['staffReady'] == true,
       fromCache: fromCache,
       pendingMessageId: json['pendingMessageId'] as String?,
+      activeTurnId: json['activeTurnId'] as String?,
+      speakerDone: json['speakerDone'] == true,
+      turnLastMessageId: json['turnLastMessageId'] as String?,
+      lastPlayedSeq: (json['lastPlayedSeq'] as num?)?.toInt() ?? 0,
     );
   }
 }

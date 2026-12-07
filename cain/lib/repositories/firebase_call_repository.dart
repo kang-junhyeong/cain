@@ -128,6 +128,42 @@ class FirebaseCallRepository implements CallRepository {
     }).timeout(const Duration(seconds: 20));
   }
 
+  /// [흐름:통역통화 6] [통신] [강의 밖] 문장 하나를 트랜잭션으로 저장 (CloudCallService.sendSegment)
+  @override
+  Future<void> sendSegment(
+    String callId, {
+    required String messageId,
+    required String turnId,
+    required int segmentIndex,
+    required String speaker,
+    required String original,
+    required String translated,
+    required String sourceLang,
+    required String targetLang,
+  }) async {
+    await _service.sendSegment(callId, messageId, {
+      'speaker': speaker,
+      'original': original,
+      'translated': translated,
+      'sourceLang': sourceLang,
+      'targetLang': targetLang,
+      'turnId': turnId,
+      'segmentIndex': segmentIndex,
+      'isLastOfTurn': false,
+    }).timeout(const Duration(seconds: 20));
+  }
+
+  @override
+  Future<void> finishTurn(String callId,
+          {required String turnId, required String lastMessageId, required String role}) =>
+      _service
+          .finishTurn(callId, turnId, lastMessageId, role)
+          .timeout(const Duration(seconds: 20));
+
+  @override
+  Future<void> ackSegment(String callId, String messageId, String role) =>
+      _service.ackSegment(callId, messageId, role).timeout(const Duration(seconds: 20));
+
   /// [흐름:통화요약 2] [통신] [비동기] messages를 Future로 한 번 읽어 CallMessage.fromDoc 목록으로
   @override
   Future<List<CallMessage>> getMessages(String callId) async {

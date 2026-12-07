@@ -13,6 +13,7 @@ import '../models/analysis_result.dart';
 import '../models/call_message.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
+import '../repositories/stt_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../viewmodels/call_view_model.dart';
@@ -44,6 +45,8 @@ class CallScreen extends StatelessWidget {
         role: role,
         locale: role == 'student' ? kStudentLang : 'ko', // [시연 고정] 오류 문구도 통화 화면 언어와 같게
         aiForm: kAiForm, // [흐름:요구사항분석 1] CAIN_FORM=api면 AI 분석 + 양쪽 카드
+        // [흐름:통역통화 5] CAIN_STT=live면 Gemini Live 연속 받아쓰기(문장 단위 전송), device면 null → 기존 SpeechService
+        stt: kLiveStt ? context.read<SttRepository>() : null,
       )..start(),
       child: const _CallBody(),
     );
@@ -295,18 +298,19 @@ class _CallBodyState extends State<_CallBody> {
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
+                    // CAIN_STT=live: 듣는 중에는 언제든 [말 끝내기] (말한 문장은 이미 하나씩 전송 중)
                     onPressed:
                         vm.state == CallState.ready && vm.online && !vm.muted
                             ? vm.startSpeaking
                             : vm.state == CallState.listening &&
-                                    vm.currentText.isNotEmpty
+                                    (vm.liveStt || vm.currentText.isNotEmpty)
                                 ? vm.finishSpeaking
                                 : null,
                     icon: Icon(vm.state == CallState.listening
-                        ? Icons.send
+                        ? (vm.liveStt ? Icons.stop_circle : Icons.send)
                         : Icons.mic),
                     label: Text(vm.state == CallState.listening
-                        ? strings.sendSpeech
+                        ? (vm.liveStt ? strings.endTurn : strings.sendSpeech)
                         : strings.startSpeaking),
                   ),
                 ),

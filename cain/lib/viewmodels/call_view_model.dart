@@ -19,7 +19,7 @@
 //     / translating(번역·저장 중) / waitingOther(상대 차례·대기) / playing(안내·상대 번역문 재생) / ended(종료)
 //  2. 상태 흐름: connecting → playing(안내) → waitingOther → ready → listening → translating → waitingOther
 //     → (상대가 말하면) playing → waitingOther/ready … → ended
-//  3. 차례 규칙: Firestore calls/{callId}.turn이 기준. turn을 바꾸는 곳은 _drainQueue()의 acknowledge() 하나뿐
+//  3. 차례 규칙: Firestore calls/{callId}.turn이 기준. turn을 바꾸는 곳은 _drainQueue()의 재생 확인 하나뿐 (device: acknowledge, live: 마지막 문장의 ackSegment — _handOff는 그 재시도)
 //     (상대 음성 재생을 마친 폰이 트랜잭션으로 turn을 자기로 바꾼다). pendingMessageId가 남아 있으면 아무도 말 못 한다.
 //  4. 말하기: startSpeaking() → _startListening() → _onText()(새 단어마다 5초 타이머 재시작)
 //     → [전송] finishSpeaking() 또는 5초 침묵 → _finishTurn() → _sendCurrent()(translate → sendMessage)
@@ -35,12 +35,15 @@ import '../models/analysis_result.dart';
 import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_room.dart';
+import '../models/stt_event.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
+import '../repositories/stt_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
 import '../services/ai_text_service.dart';
 import '../services/speech_service.dart';
+import 'playback_queue.dart';
 
 /// [상태관리] 통화 화면이 보는 상태 하나. 화면(call_screen.dart)은 이 값만 보고 문구(_stateLabel)와 버튼을 고른다.
 /// [수업:2장 Dart] enum: 정해진 값 중 하나만 가질 수 있는 타입
@@ -69,6 +72,9 @@ class CallViewModel extends ChangeNotifier {
   // [통신] 음성 인식 Service (9장 15쪽: 장치 호출은 Service). 테스트에서는 가짜를 넣을 수 있게 선택 인자
   final SpeechService _speech;
 
+  // [흐름:통역통화 5] CAIN_STT=live면 Gemini Live 연속 받아쓰기(문장 단위 전송). null이면 기존 SpeechService(device) 경로
+  final SttRepository? _stt;
+
   // [흐름:요구사항분석 1] CAIN_FORM=api(kAiForm)면 true: 키워드 규칙 대신 AI 대화 분석, 양쪽 폰이 신청서·분석을 구독
   final bool _aiForm;
 
@@ -81,8 +87,10 @@ class CallViewModel extends ChangeNotifier {
     required this.role,
     required String locale,
     SpeechService? speech,
+    SttRepository? stt,
     bool aiForm = false,
   })  : _callRepo = callRepo,
+        _stt = stt,
         _aiForm = aiForm,
         _translation = translation,
         _voice = voice,
@@ -139,15 +147,27 @@ class CallViewModel extends ChangeNotifier {
   String? _pendingId; // 보내는 중인 발화 id (재시도해도 같은 id → 중복 저장 방지)
   String? _pendingTranslation; // 번역은 성공했는데 저장이 실패한 경우, 재시도 때 다시 번역하지 않게 보관
   final _messageRandom = Random.secure(); // 발화 id의 난수 부분
-  final Set<String> _queued = {}; // 재생 대기열에 넣은 메시지 id
-  final Set<String> _audioCompleted = {}; // 음성 재생까지 끝낸 메시지 id (acknowledge만 재시도할 때 다시 재생 안 함)
-  final Set<String> _played = {}; // delivery == 'played'인 메시지 id (지난 음성을 다시 재생하지 않게)
 
   bool _myTurnUsed = false; // 이번 내 차례에 이미 말했는지 (한 차례에 한 번만 말하기)
   String? _lastTurn; // 직전 turn 값 (turn이 나에게 새로 왔을 때 _myTurnUsed를 풀기 위해)
 
-  // [흐름:통역통화 7] 상대 발화 재생 대기열: 음성이 겹치지 않게 하나씩 재생한다
-  final List<CallMessage> _queue = [];
+  // [흐름:통역통화 7] 상대 발화 재생 대기열: 음성이 겹치지 않게 하나씩, sequence 순서로 재생한다 (playback_queue.dart)
+  final PlaybackQueue _queue = PlaybackQueue();
+
+  // [흐름:통역통화 6] 문장 단위 전송 (CAIN_STT=live)
+  // 말하는 동안 마이크·받아쓰기는 계속 켜져 있고, 확정 문장마다 [번역 → sendSegment]를 뒤에서 순서대로 처리한다
+  static const _turnSilence = Duration(seconds: 3); // 3초 넘게 새 말이 없으면 차례 끝
+  StreamSubscription<SttEvent>? _sttSub;
+  Completer<void>? _sttDone; // 받아쓰기 Stream이 끝나면(마지막 문장까지 받은 뒤) 완료
+  String? _liveTurnId; // 이번 차례 id (문장들이 같은 값)
+  int _segIndex = 0; // 이번 차례의 다음 문장 번호
+  final List<_Segment> _segQueue = []; // 번역·전송을 기다리는 문장 (순서대로)
+  bool _pumping = false; // _pumpSegments() 실행 중
+  Completer<void>? _pumpIdle; // _pumpSegments()가 끝나면 완료 (차례 끝에서 기다림)
+  String? _lastSentId; // 이번 차례에 마지막으로 보낸 문장 id
+  bool _endingTurn = false; // _endLiveTurn() 실행 중
+  bool _turnEndPending = false; // 차례를 끝내려는데 전송 실패한 문장이 남음 → [다시 시도] 뒤 끝낸다
+  bool _handingOff = false; // 차례 넘김 재확인 중
   bool _draining = false; // _drainQueue() 실행 중
 
   // ===== [상태관리] getter: 화면은 이것만 읽는다 (private 상태는 바꿀 수 없음) =====
@@ -162,6 +182,7 @@ class CallViewModel extends ChangeNotifier {
   bool get isEnding => _isEnding;
   ApplicationForm? get form => _form;
   AnalysisResult? get analysis => _analysis;
+  bool get liveStt => _stt != null;
   bool get aiForm => _aiForm;
   String get myLanguage => _myLang;
   // [AI] [흐름:통역통화 4] 안내 음성 문장 (app_strings.dart callIntro, 내 언어로)
@@ -210,7 +231,12 @@ class CallViewModel extends ChangeNotifier {
   }
 
   /// [흐름:통역통화 6] [전송] 버튼: 5초를 기다리지 않고 바로 보낸다 (인식된 글자가 있을 때만)
+  /// CAIN_STT=live: [말 끝내기] 버튼 → _endLiveTurn() (남은 문장 전송 후 차례 끝)
   Future<void> finishSpeaking() async {
+    if (_stt != null) {
+      if (_state == CallState.listening) await _endLiveTurn();
+      return;
+    }
     if (_state == CallState.listening && _currentText.trim().isNotEmpty) {
       await _finishTurn();
     }
@@ -308,6 +334,16 @@ class CallViewModel extends ChangeNotifier {
     // turn이 나에게 새로 넘어온 순간 → 이번 차례에 다시 말할 수 있게 _myTurnUsed 해제
     if (room.turn == role && _lastTurn != role) _myTurnUsed = false;
     _lastTurn = room.turn;
+    // [흐름:통역통화 7] (CAIN_STT=live) 마지막 문장을 이미 재생했는데 그 뒤에 speakerDone이 온 경우 → 재생 확인을 다시 보내 차례를 넘긴다
+    final lastId = room.turnLastMessageId;
+    if (_stt != null &&
+        room.speakerDone &&
+        room.turn != role &&
+        lastId != null &&
+        _queue.isPlayed(lastId) &&
+        !_handingOff) {
+      _handOff(lastId);
+    }
     // [흐름:통역통화 4] 담당자가 받아서 status가 'talking'이 되면 안내 음성부터 (한 번만)
     if (room.status == 'talking' &&
         online &&
@@ -339,13 +375,8 @@ class CallViewModel extends ChangeNotifier {
         return time != 0 ? time : a.id.compareTo(b.id);
       });
     _messagesReady = true;
-    for (final m in _messages) {
-      if (m.delivery == 'played') _played.add(m.id);
-      // 상대(speaker != role)가 보냈고, 아직 재생 안 했고, 대기열에 처음 넣는 메시지만
-      if (m.speaker != role && !_played.contains(m.id) && _queued.add(m.id)) {
-        _queue.add(m);
-      }
-    }
+    // 상대(speaker != role)가 보냈고, 아직 재생 안 했고, 대기열에 처음 넣는 메시지만 (sequence 순서로)
+    _queue.sync(_messages, role);
     notifyListeners();
     _drainQueue();
     _checkMyTurn();
@@ -400,7 +431,7 @@ class CallViewModel extends ChangeNotifier {
       }
       failureLabel = _strings.speechUnavailable;
       // 9장 26쪽: initialize(권한 요청 포함)는 한 번만 — SpeechService.prepare()
-      if (!await _speech.prepare()) throw StateError('Microphone unavailable');
+      if (!await _prepareMic()) throw StateError('Microphone unavailable');
       if (_disposed || _state == CallState.ended || _isEnding) return;
       failureLabel = _strings.callLoadFailed;
       // [통신] studentReady / staffReady = true
@@ -449,18 +480,21 @@ class CallViewModel extends ChangeNotifier {
         // [흐름:신청서작성 1] 받은 발화로 신청서 칸 채우기 (학생 폰만, DemoFormRepository 키워드 규칙 — AI 아님)
         _updateForm(m.id, m.speaker, m.original, m.translated);
         // [AI] 번역문을 내 언어 음성으로 재생. 재생이 끝날 때까지 기다린다 (acknowledge만 재시도할 땐 건너뜀)
-        if (!_audioCompleted.contains(m.id)) {
+        if (!_queue.isAudioDone(m.id)) {
           await _voice.speak(m.translated, lang: _myLang);
           if (_disposed || _state == CallState.ended || _isEnding) return;
-          _audioCompleted.add(m.id);
+          _queue.markAudioDone(m.id);
         }
         failureLabel = _strings.turnChangeFailed;
         // [통신] [강의 밖] runTransaction: delivery 'played' + turn = 내 역할 + pendingMessageId = null
-        await _callRepo.acknowledge(callId, m.id, role);
+        // (CAIN_STT=live: ackSegment — 문장마다 played, 차례의 마지막 문장일 때만 turn을 넘긴다)
+        if (_stt != null) {
+          await _callRepo.ackSegment(callId, m.id, role);
+        } else {
+          await _callRepo.acknowledge(callId, m.id, role);
+        }
         if (_disposed || _state == CallState.ended || _isEnding) return;
-        _played.add(m.id);
-        _queued.remove(m.id);
-        _queue.removeAt(0);
+        _queue.complete(m.id);
       }
       _state = CallState.waitingOther;
     } catch (error) {
@@ -479,7 +513,7 @@ class CallViewModel extends ChangeNotifier {
     _listenRestart?.cancel();
     if (_disposed || _startingListen || !online || !bothReady) return;
     _startingListen = true;
-    final prepared = await _speech.prepare();
+    final prepared = await _prepareMic();
     _startingListen = false;
     if (!prepared) {
       _fail(StateError('Microphone unavailable'), _strings.speechUnavailable,
@@ -502,6 +536,20 @@ class CallViewModel extends ChangeNotifier {
     _currentText = '';
     notifyListeners();
     _resetTimer(_noSpeech, _onNoSpeech); // 시작할 때도 타이머
+    // [흐름:통역통화 5] CAIN_STT=live: 연속 받아쓰기. 확정 문장마다 _onLiveEvent → _enqueueSegment (마이크는 차례 끝까지 켜짐)
+    if (_stt != null) {
+      _liveTurnId = '${role}_${DateTime.now().microsecondsSinceEpoch}';
+      _segIndex = 0;
+      _lastSentId = null;
+      _segQueue.clear();
+      _turnEndPending = false;
+      await _sttSub?.cancel();
+      final done = _sttDone = Completer<void>();
+      _sttSub = _stt!.start(lang: _myLang).listen(_onLiveEvent, onDone: () {
+        if (!done.isCompleted) done.complete();
+      });
+      return;
+    }
     // [통신] 9장 27·28쪽: listen(onResult) + partialResults → 말하는 중간 결과도 _onText로
     await _speech.start(
         onText: _onText,
@@ -563,6 +611,12 @@ class CallViewModel extends ChangeNotifier {
     _timer?.cancel();
     _state = CallState.waitingOther;
     _speech.stop();
+    if (_stt != null) {
+      _sttSub?.cancel();
+      _sttSub = null;
+      _stt!.stop();
+      _liveTurnId = null;
+    }
     _fail(StateError('Recognition failed'), _strings.speechUnavailable,
         _startListening);
   }
@@ -627,6 +681,152 @@ class CallViewModel extends ChangeNotifier {
       if (!_disposed) notifyListeners();
     }
     _drainQueue();
+  }
+
+  // ───────── 문장 단위 전송 (CAIN_STT=live) ─────────
+
+  /// 마이크 준비: live는 record 권한, device는 speech_to_text initialize (9장 26쪽)
+  Future<bool> _prepareMic() => _stt != null ? _stt!.prepare() : _speech.prepare();
+
+  /// [흐름:통역통화 5] [상태관리] 받아쓰기 이벤트: interim → 자막 / segment → 전송 대기열 / error → 차례 끝
+  /// 새 말이 올 때마다 3초 침묵 타이머를 다시 건다 (3초 넘게 조용하면 _endLiveTurn)
+  void _onLiveEvent(SttEvent e) {
+    if (_disposed || _liveTurnId == null) return;
+    switch (e.type) {
+      case SttEventType.interim:
+        if (_state != CallState.listening || e.text.isEmpty) return;
+        _currentText = e.text;
+        _error = null;
+        notifyListeners();
+        if (!_endingTurn) _resetTimer(_turnSilence, _endLiveTurn);
+      case SttEventType.segment:
+        _currentText = '';
+        _enqueueSegment(e.text);
+        if (!_endingTurn && _state == CallState.listening) {
+          _resetTimer(_turnSilence, _endLiveTurn);
+        }
+        notifyListeners();
+      case SttEventType.error:
+        if (_state != CallState.listening) return;
+        _error = _strings.speechUnavailable;
+        _endLiveTurn();
+    }
+  }
+
+  void _enqueueSegment(String text) {
+    if (text.trim().isEmpty) return;
+    _segQueue.add(_Segment(_segIndex++, text.trim()));
+    _pumpSegments();
+  }
+
+  /// [흐름:통역통화 6] [AI] [비동기] [통신] 문장 대기열을 순서대로 [번역 → sendSegment]. 마이크·상태(listening)는 건드리지 않는다
+  /// 실패하면 그 문장에서 멈추고 [다시 시도](_retrySegments) — 같은 messageId라 다시 보내도 중복 저장되지 않는다
+  Future<void> _pumpSegments() async {
+    if (_pumping || _disposed) return;
+    _pumping = true;
+    _pumpIdle = Completer<void>();
+    try {
+      while (_segQueue.isNotEmpty && !_disposed && !_isEnding && _state != CallState.ended) {
+        final seg = _segQueue.first;
+        final turnId = _liveTurnId;
+        if (turnId == null) break;
+        seg.translated ??= await _translation.translate(seg.text, from: _myLang, to: _otherLang);
+        if (seg.translated!.trim().isEmpty) {
+          seg.translated = null;
+          throw const FormatException('Translation returned no text');
+        }
+        if (_disposed || _state == CallState.ended || _isEnding) return;
+        final id = '${turnId}_${seg.index}';
+        await _callRepo.sendSegment(callId,
+            messageId: id,
+            turnId: turnId,
+            segmentIndex: seg.index,
+            speaker: role,
+            original: seg.text,
+            translated: seg.translated!,
+            sourceLang: _myLang,
+            targetLang: _otherLang);
+        _segQueue.removeAt(0);
+        _lastSentId = id;
+        // [흐름:신청서작성 1] 내가 한 말로도 칸 갱신 (CAIN_FORM=api면 분석 예약)
+        _updateForm(id, role, seg.text, seg.translated!);
+      }
+    } catch (error) {
+      if (!_disposed && _state != CallState.ended) {
+        _error = _aiError(error, _strings.translateFailed);
+        _retryAction = _retrySegments;
+      }
+    } finally {
+      _pumping = false;
+      _pumpIdle?.complete();
+      _pumpIdle = null;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// [다시 시도]: 멈춘 문장부터 다시 보내고, 차례를 끝내던 중이었으면 이어서 끝낸다
+  Future<void> _retrySegments() async {
+    await _pumpSegments();
+    if (_segQueue.isEmpty && _turnEndPending) {
+      _turnEndPending = false;
+      await _endLiveTurn();
+    }
+  }
+
+  /// [흐름:통역통화 6] [비동기] 차례 끝 ([말 끝내기] 또는 3초 침묵)
+  /// 받아쓰기 stop(audioStreamEnd, 남은 자막은 마지막 문장) → 대기열 전송 완료까지 기다림 → finishTurn(마지막 문장 표시)
+  /// turn은 여기서 바꾸지 않는다: 상대가 마지막 문장 재생을 마치고 ackSegment할 때 넘어간다
+  Future<void> _endLiveTurn() async {
+    if (_stt == null || _liveTurnId == null || _endingTurn || _disposed) return;
+    _endingTurn = true;
+    _timer?.cancel();
+    _state = CallState.translating;
+    notifyListeners();
+    try {
+      await _stt!.stop(); // 남은 확정 문장이 _onLiveEvent로 들어온 뒤 Stream이 닫힌다
+      // 구독을 끊지 않고 Stream이 스스로 끝나기를 기다린다 (끊으면 마지막 문장이 사라질 수 있다). 최대 2초
+      await _sttDone?.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+      _sttSub = null;
+      _sttDone = null;
+      if (_pumping) await _pumpIdle?.future; // 보내는 중인 문장이 끝날 때까지
+      await _pumpSegments();
+      if (_disposed || _state == CallState.ended || _isEnding) return;
+      if (_segQueue.isNotEmpty) {
+        // 전송 실패한 문장이 남음: 오류 문구와 [다시 시도]는 _pumpSegments가 이미 걸어 두었다
+        _turnEndPending = true;
+        _state = CallState.waitingOther;
+        return;
+      }
+      if (_lastSentId != null) {
+        await _callRepo.finishTurn(callId,
+            turnId: _liveTurnId!, lastMessageId: _lastSentId!, role: role);
+        _myTurnUsed = true;
+      }
+      _liveTurnId = null;
+      _lastSentId = null;
+      _currentText = '';
+      _state = CallState.waitingOther;
+    } catch (error) {
+      _endingTurn = false;
+      _fail(error, _strings.turnChangeFailed, _endLiveTurn);
+      return;
+    } finally {
+      _endingTurn = false;
+      if (!_disposed) notifyListeners();
+    }
+    _checkMyTurn();
+  }
+
+  /// [흐름:통역통화 7] (CAIN_STT=live) 이미 재생한 마지막 문장에 대해 재생 확인을 다시 보내 차례를 넘긴다
+  Future<void> _handOff(String messageId) async {
+    _handingOff = true;
+    try {
+      await _callRepo.ackSegment(callId, messageId, role);
+    } catch (error) {
+      _fail(error, _strings.turnChangeFailed, () => _handOff(messageId));
+    } finally {
+      _handingOff = false;
+    }
   }
 
   /// [흐름:신청서작성 1] [통신] 발화 1개로 신청서 칸 채우기 (학생 폰만, 같은 메시지는 한 번만)
@@ -714,6 +914,12 @@ class CallViewModel extends ChangeNotifier {
   void toggleMute() {
     if (_state == CallState.ended) return;
     _muted = !_muted;
+    // CAIN_STT=live: 말하는 중 음소거 → 지금까지 말한 문장을 보내고 차례를 끝낸다
+    if (_muted && _stt != null && _state == CallState.listening) {
+      notifyListeners();
+      _endLiveTurn();
+      return;
+    }
     if (_muted &&
         (_state == CallState.listening || _state == CallState.ready)) {
       _timer?.cancel();
@@ -735,6 +941,7 @@ class CallViewModel extends ChangeNotifier {
     _timer?.cancel();
     _listenRestart?.cancel();
     _speech.stop();
+    _stopLive();
     _voice.stop();
     _state = CallState.waitingOther;
     _error = null;
@@ -769,7 +976,18 @@ class CallViewModel extends ChangeNotifier {
     _queue.clear();
     _currentText = '';
     _speech.stop();
+    _stopLive();
     _voice.stop();
+  }
+
+  /// 받아쓰기 강제 정지 (종료·화면 닫힘). 보내지 못한 문장은 버린다
+  void _stopLive() {
+    if (_stt == null) return;
+    _sttSub?.cancel();
+    _sttSub = null;
+    _segQueue.clear();
+    _liveTurnId = null;
+    _stt!.stop();
   }
 
   void _showError(String message) {
@@ -800,8 +1018,18 @@ class CallViewModel extends ChangeNotifier {
     _analysisSub?.cancel();
     _analysisTimer?.cancel();
     _speech.stop();
+    _stopLive();
     _voice.stop();
     if (!wasEnded) _endSilently(); // await 없이 호출
     super.dispose();
   }
+}
+
+/// [흐름:통역통화 6] 전송을 기다리는 문장 1개 (번역 결과는 재시도 때 다시 번역하지 않게 보관)
+class _Segment {
+  final int index;
+  final String text;
+  String? translated;
+
+  _Segment(this.index, this.text);
 }
