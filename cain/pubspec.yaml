@@ -30,6 +30,7 @@ dependencies:
   # [강의 밖] 결과 파일을 저장할 앱 문서 폴더 경로
   path_provider: ^2.1.6
   pdfx: ^2.11.1
+  record: ^7.2.0
 
 dev_dependencies:
   flutter_test:

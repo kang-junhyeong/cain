@@ -8,3 +8,6 @@ const geminiTextModel = 'gemini-3.5-flash-lite';
 
 /// [AI] [강의 밖] AI 음성(TTS) 모델
 const geminiTtsModel = 'gemini-3.8-flash-tts';
+
+/// [AI] [강의 밖] 연속 받아쓰기(Live WebSocket) 모델 — CAIN_STT=live. 연결 점검: dart run tool/live_stt_check.dart
+const geminiLiveSttModel = 'gemini-3.5-transcribe-live';

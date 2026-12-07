@@ -1,0 +1,25 @@
+// ===== [구조] stt_event.dart =====
+// 역할: 연속 받아쓰기(CAIN_STT=live) 이벤트 1개: 자막(interim) / 확정 문장(segment) / 오류(error)
+// 계층: Model
+// 누가 나를 쓰나: LiveSttService → LiveSttRepository → CallViewModel
+// 관련 흐름: [흐름:통역통화 5] [흐름:통역통화 6]
+// 수업 개념: [수업:2장 Dart]
+
+/// 받아쓰기 이벤트 종류
+enum SttEventType {
+  interim, // 말하는 중 자막 (계속 바뀜)
+  segment, // 확정 문장 (쉼마다 1개) → 번역·전송 단위
+  error, // 연결 실패 (재연결도 실패)
+}
+
+/// [수업:2장 Dart] final 필드 + const 생성자
+class SttEvent {
+  final SttEventType type;
+  final String text;
+
+  const SttEvent(this.type, this.text);
+
+  const SttEvent.interim(this.text) : type = SttEventType.interim;
+  const SttEvent.segment(this.text) : type = SttEventType.segment;
+  const SttEvent.error(this.text) : type = SttEventType.error;
+}

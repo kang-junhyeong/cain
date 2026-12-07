@@ -16,8 +16,8 @@ import 'dart:typed_data';
 import 'package:cain/services/gemini_models.dart';
 import 'package:http/http.dart' as http;
 
-/// 점검 대상 모델 (지시서 §4 Phase 1 값. 공식 문서와 다르면 여기만 바꿔 다시 실행)
-const liveModel = 'gemini-3.5-transcribe-live';
+/// 점검 대상 모델: 앱과 같은 상수 (gemini_models.dart의 geminiLiveSttModel. 공식 문서와 다르면 그 파일만 고친다)
+const liveModel = geminiLiveSttModel;
 const _base = 'https://generativelanguage.googleapis.com/v1beta';
 const _wsUrl = 'wss://generativelanguage.googleapis.com/ws/'
     'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';

@@ -17,6 +17,7 @@ import 'app_theme.dart';
 import 'config/firebase_config.dart';
 import 'repositories/api_analysis_repository.dart';
 import 'repositories/api_form_repository.dart';
+import 'repositories/api_stt_repository.dart';
 import 'repositories/api_translation_repository.dart';
 import 'repositories/api_voice_repository.dart';
 import 'repositories/call_repository.dart';
@@ -36,6 +37,7 @@ import 'repositories/local_service_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'repositories/scholarship_repository.dart';
 import 'repositories/service_repository.dart';
+import 'repositories/stt_repository.dart';
 import 'repositories/translation_repository.dart';
 import 'repositories/voice_repository.dart';
 import 'screens/home_screen.dart';
@@ -43,6 +45,7 @@ import 'screens/staff_waiting_screen.dart';
 import 'services/ai_text_service.dart';
 import 'services/cloud_call_service.dart';
 import 'services/form_fill_service.dart';
+import 'services/live_stt_service.dart';
 import 'services/voice_service.dart';
 import 'viewmodels/profile_view_model.dart';
 
@@ -90,6 +93,11 @@ Future<void> main() async {
           notices: noticeRepository,
           glossary: glossaryRepository)
       : DemoFormRepository(service: cloudCallService, fill: FormFillService());
+
+  // [흐름:통역통화 5] 받아쓰기: CAIN_STT=live(기본) → Gemini Live 연속 스트림(LiveSttRepository)
+  //   CAIN_STT=device → CallScreen이 이 Repository를 넘기지 않아 CallViewModel이 기존 SpeechService를 그대로 쓴다
+  final SttRepository sttRepository =
+      LiveSttRepository(service: LiveSttService(), glossary: glossaryRepository);
   final TranslationRepository translationRepository = demoMode
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());
@@ -114,6 +122,7 @@ Future<void> main() async {
         Provider<FormRepository>.value(value: formRepository),
         Provider<NoticeRepository>.value(value: noticeRepository),
         Provider<GlossaryRepository>.value(value: glossaryRepository),
+        Provider<SttRepository>.value(value: sttRepository),
         // [상태관리] [흐름:앱시작 4] ProfileViewModel은 처음 watch될 때 create가 실행되어 load() 시작
         // - context.read<ProfileRepository>()로 Repository를 넘기고, 앱 언어(kAppLang)로 오류 문구를 만든다.
         ChangeNotifierProvider(
