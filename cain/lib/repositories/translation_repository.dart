@@ -1,5 +1,5 @@
 // ===== [구조] translation_repository.dart =====
-// 역할: 통역 번역·통화 요약·신청 사유 정리 계약(abstract). 구현은 main.dart가 GEMINI_API_KEY로 고른다.
+// 역할: 통역 번역·통화 요약·신청 사유 정리 계약(abstract). 구현은 main.dart가 CAIN_DEMO로 고른다(기본 Api, --dart-define=CAIN_DEMO=true면 Demo).
 // 계층: Repository
 // 누가 나를 쓰나: CallViewModel(translate), CallSummaryScreen(summarize), ApplicationViewModel(polishReason), main.dart(Provider<TranslationRepository>.value 등록)
 // 내가 쓰는 것: CallMessage, CallSummary, ReasonDraft(models/application_form.dart)

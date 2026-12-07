@@ -19,7 +19,7 @@
 | 파일 | 내용 | 만드는 법 |
 |---|---|---|
 | `cain/env.json` | `GEMINI_API_KEY` | `cain/env.example.json`을 복사해 값 입력 |
-| `cain/lib/config/firebase_config.dart` | `firebaseOptions` (apiKey, appId, messagingSenderId, projectId, storageBucket) | 10장 lab10 형식. 팀원에게 받기 |
+| `cain/lib/config/firebase_config.dart` | `firebaseOptions` (apiKey, appId, messagingSenderId, projectId, storageBucket) | `cain/lib/config/firebase_config.example.dart`를 복사해 값 입력 (10장 lab10 형식). 값은 팀원에게 받기 |
 
 - 두 파일과 `flutterfire configure` 생성물(`lib/firebase_options.dart`, `android/app/google-services.json`, `firebase.json`)은 `.gitignore`에 있다. **커밋하지 않는다.**
 

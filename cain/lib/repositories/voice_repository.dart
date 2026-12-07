@@ -1,5 +1,5 @@
 // ===== [구조] voice_repository.dart =====
-// 역할: 음성 재생 계약(abstract). 구현은 main.dart가 GEMINI_API_KEY로 고른다.
+// 역할: 음성 재생 계약(abstract). 구현은 main.dart가 CAIN_DEMO로 고른다(기본 Api, --dart-define=CAIN_DEMO=true면 Demo).
 // 계층: Repository
 // 누가 나를 쓰나: CallViewModel(_playIntro·_speak·_onNoSpeech), ApplicationViewModel(_ask), main.dart(Provider<VoiceRepository>.value 등록)
 // 내가 쓰는 것: 없음

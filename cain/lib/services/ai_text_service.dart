@@ -12,7 +12,7 @@ import 'gemini_models.dart';
 import 'gemini_response.dart';
 
 // 5장 askAi: 키는 실행 시 --dart-define-from-file=env.json 으로 주입
-// [AI] [수업:5장 생성형AI] 키 값은 코드에 쓰지 않고 실행할 때 주입받는다 (비어 있으면 main이 Demo 구현을 고른다)
+// [AI] [수업:5장 생성형AI] 키 값은 코드에 쓰지 않고 실행할 때 주입받는다 (Demo 구현은 키가 아니라 --dart-define=CAIN_DEMO=true일 때만 main이 고른다. 키가 비면 오류 문구를 보여 준다)
 const apiKey = String.fromEnvironment('GEMINI_API_KEY');
 
 // 모델 이름은 gemini_models.dart의 geminiTextModel 한곳에서 관리한다
@@ -41,7 +41,7 @@ void logGeminiKey() {
   }
 }
 
-/// 키가 비었으면 호출 전에 막는다 (main은 키가 없으면 Demo를 쓰므로 보통은 오지 않음)
+/// 키가 비었으면 호출 전에 막는다 (main은 키가 없어도 Api 구현을 쓰므로 여기서 AiApiException(0, 'noKey') → 화면에 키 오류 문구)
 void checkGeminiKey() {
   if (apiKey.isEmpty) {
     logGeminiKey();
@@ -108,7 +108,7 @@ class AiTextService {
             'x-goog-api-key': apiKey,
             'Content-Type': 'application/json',
           },
-          // [통신] [AI] [수업:5장 생성형AI] body: Map → jsonEncode로 JSON 문자열. 'input'에 프롬프트를 넣는다
+          // [통신] [AI] [수업:5장 생성형AI] body: Map → jsonEncode로 JSON 문자열. 'contents' → 'parts' → 'text'에 프롬프트를 넣는다
           body: jsonEncode({
             'contents': [
               {
