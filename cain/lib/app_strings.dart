@@ -462,6 +462,10 @@ class AppStrings {
         ko: '원본 양식에 칸이 없는 정보예요. 화면에만 보이고 PDF에는 출력되지 않아요.',
         en: 'The original form has no box for these. Shown here only; not printed on the PDF.',
       );
+  // [흐름:통역통화 5] 통합 통화 화면 상단: 내가 말하는 중 / 상대 말을 듣는 중, 실시간 자막 안내
+  String get talkSpeaking => _t(ko: '말하는 중', en: 'Speaking');
+  String get talkHearing => _t(ko: '듣는 중', en: 'Listening');
+  String get liveCaptionHint => _t(ko: '말씀하세요…', en: 'Go ahead…');
   // [흐름:장학금문의 4] 로그인 프로필에서 채운 인적사항 칸 표시
   String get formFromProfile => _t(ko: '프로필에서 가져옴', en: 'From your profile');
   // [흐름:요구사항분석 5] 원본 양식 이미지를 못 열었을 때 한 줄 안내 (오류 내용은 화면에 보이지 않는다)

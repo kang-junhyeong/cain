@@ -1,18 +1,23 @@
 // ===== [구조] form_overlay_view.dart =====
 // 역할: 원본 양식 PDF 1쪽 이미지 위에 신청서 값을 실시간으로 겹쳐 보여 주는 공용 위젯("홀로그램")
-//       통화 화면(학생·담당자)과 신청서 작성 화면이 같은 위젯을 쓴다. CAIN_FORM=api일 때만 쓰인다(demo는 FormLivePanel).
+//       통화 화면(학생·담당자 폰 모두, 항상 펼침)과 신청서 작성 화면이 같은 위젯을 쓴다. CAIN_FORM=api일 때 쓰인다(demo는 FormLivePanel).
 // 계층: View (공용 위젯)
 // 누가 나를 쓰나: CallScreen(양쪽 폰), FormWorkScreen
 // 내가 쓰는 것: FormRepository(loadTemplate·loadPageImage, read로 가져옴), FormTemplate, ApplicationForm, FormFillService.valueOf(출력과 같은 값 규칙)
 // 관련 흐름: [흐름:요구사항분석 5] [흐름:신청서작성 1]
-// 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM]
+// 수업 개념: [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신](Timer.periodic)
 //
 // 표시 규칙
 // - 좌표: form_map의 pt 값 × (화면 너비 / 페이지 너비)  → overlayRect()
 // - 학생 화면: 원본 한국어 라벨 바로 아래에 영어 라벨을 반투명으로 (예: 성명 → Name). [안내 숨기기]로 끈다
-// - 담당자 화면: 영어 라벨 없이 값만
-// - 값이 새로 들어오면 2초간 강조, '확인 중'(확신도 0.7 미만) 값은 점선 테두리
+// - 담당자 화면: 영어 라벨 없이 값만 (한국어만)
+// - 값이 새로 들어오면 타이핑되듯 한 글자씩(typingInterval, 기본 35ms/글자) + 다 쓴 뒤 2초 강조
+// - 채워지는 칸이 화면 밖이면 그 칸까지 자동 스크롤 (Scrollable.ensureVisible)
+// - '확인 중'(확신도 0.7 미만, 말하는 도중의 미리 보기 값) 값은 점선 테두리
+// - liveValues: 화면이 직접 넘기는 임시 값(예: 신청 사유를 말하는 동안의 받아쓰기). 점선으로 보이고 저장되지 않는다
 // - 원본에 칸이 없는 정보(학년·이메일·서류·마감 등)는 아래 '추가 정보'에 보여 준다. PDF로 출력되지 않는다
+// - 로그인 프로필에서 온 인적사항 칸(source 'profile')은 옅은 초록 바탕 + '프로필에서 가져옴' 표시
+// - 원본 양식을 못 열면 오류 문장 대신 칸 목록 카드 + 한 줄 안내
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -35,12 +40,16 @@ class FormOverlayView extends StatefulWidget {
   final ApplicationForm? form;
   final AppStrings strings;
   final bool showEnglishLabels; // 학생 화면만 true
+  final Map<String, String> liveValues; // 저장 전 임시 값 (점선). 예: {'reason': 받아쓰기 중간 결과}
+  final Duration typingInterval; // 한 글자가 나타나는 간격 (Duration.zero면 바로 전체)
 
   const FormOverlayView({
     super.key,
     required this.form,
     required this.strings,
     required this.showEnglishLabels,
+    this.liveValues = const {},
+    this.typingInterval = const Duration(milliseconds: 35),
   });
 
   @override
@@ -53,8 +62,17 @@ class _FormOverlayViewState extends State<FormOverlayView> {
   bool _loading = true;
   bool _failed = false; // 원본 양식(이미지·대응표)을 못 열었음 → 칸 목록 카드
   bool _hideGuide = false; // [안내 숨기기]
+
+  // [상태관리] 타이핑: 칸 키 → 지금까지 보여 준 글자 수 (키가 없으면 전체를 보여 준다)
+  final Map<String, int> _shown = {};
+  Timer? _typer;
+  // [상태관리] 강조 중인 칸과 강조를 끄는 타이머 (칸마다 하나)
   final Set<String> _highlighted = {};
-  final List<Timer> _timers = [];
+  final Map<String, Timer> _highlightTimers = {};
+  // 자동 스크롤 대상: 칸 키마다 화면 위치를 찾을 GlobalKey
+  final Map<String, GlobalKey> _boxKeys = {};
+
+  GlobalKey _boxKey(String key) => _boxKeys.putIfAbsent(key, () => GlobalKey());
 
   @override
   void initState() {
@@ -83,42 +101,113 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     }
   }
 
-  /// [수업:4장 상태관리] didUpdateWidget: 새로 채워지거나 바뀐 칸을 2초 강조 (FormLivePanel과 같은 방식)
+  /// 칸의 지금 값: 임시 값(liveValues)이 있으면 그것, 없으면 신청서 값
+  static String _valueIn(FormOverlayView w, String key) {
+    final live = w.liveValues[key];
+    if (live != null && live.isNotEmpty) return live;
+    return w.form?.fields[key]?.value ?? '';
+  }
+
+  /// [수업:4장 상태관리] didUpdateWidget: 새로 채워지거나 바뀐 칸 → 타이핑 시작 + 강조 + 자동 스크롤
+  /// 앞부분이 같으면(받아쓰기 중간 결과가 늘어나는 경우) 이미 보여 준 글자 뒤부터 이어서 친다
   @override
   void didUpdateWidget(covariant FormOverlayView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final before = oldWidget.form;
-    final after = widget.form;
-    if (before == null || after == null) return;
+    if (oldWidget.form == null && oldWidget.liveValues.isEmpty) return; // 처음 받은 값(프로필)은 바로 보여 준다
+    String? firstChanged;
     for (final key in kFormFieldKeys) {
-      final newValue = after.fields[key]?.value ?? '';
-      if (newValue.isNotEmpty && newValue != (before.fields[key]?.value ?? '')) {
-        _highlighted.add(key);
-        _timers.add(Timer(const Duration(seconds: 2), () {
-          if (!mounted) return;
-          setState(() => _highlighted.remove(key));
-        }));
+      final before = _valueIn(oldWidget, key);
+      final after = _valueIn(widget, key);
+      if (after == before) continue;
+      if (after.isEmpty) {
+        _shown.remove(key);
+        continue;
       }
+      final visible = before.substring(0, (_shown[key] ?? before.length).clamp(0, before.length));
+      if (widget.typingInterval > Duration.zero) {
+        _shown[key] = after.startsWith(visible) ? visible.length : 0;
+      }
+      _highlight(key, after.length - (_shown[key] ?? after.length));
+      firstChanged ??= key;
     }
+    if (_shown.isNotEmpty) _startTyping();
+    final target = firstChanged;
+    if (target != null) {
+      // 그린 뒤에 위치를 알 수 있으므로 다음 프레임에 스크롤
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(target));
+    }
+  }
+
+  /// 강조: 남은 글자를 다 친 뒤 2초까지 (같은 칸이 다시 바뀌면 타이머를 새로 건다)
+  void _highlight(String key, int remainingChars) {
+    _highlighted.add(key);
+    _highlightTimers[key]?.cancel();
+    _highlightTimers[key] = Timer(widget.typingInterval * remainingChars + const Duration(seconds: 2), () {
+      if (!mounted) return;
+      setState(() => _highlighted.remove(key));
+    });
+  }
+
+  /// [수업:8장 실시간통신] Timer.periodic: 칠 글자가 남은 칸마다 한 글자씩 늘린다. 다 치면 멈춘다
+  void _startTyping() {
+    if (_typer != null) return;
+    _typer = Timer.periodic(widget.typingInterval, (t) {
+      if (!mounted) return;
+      setState(() {
+        for (final key in _shown.keys.toList()) {
+          final full = _valueIn(widget, key).length;
+          final next = _shown[key]! + 1;
+          if (next >= full) {
+            _shown.remove(key);
+          } else {
+            _shown[key] = next;
+          }
+        }
+      });
+      if (_shown.isEmpty) {
+        t.cancel();
+        _typer = null;
+      }
+    });
+  }
+
+  /// [강의 밖] Scrollable.ensureVisible: 감싸고 있는 스크롤 화면을 그 칸이 보이는 위치까지 움직인다
+  void _scrollTo(String key) {
+    final ctx = _boxKeys[key]?.currentContext;
+    if (!mounted || ctx == null) return;
+    Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 300),
+        alignment: 0.3,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit);
   }
 
   @override
   void dispose() {
-    for (final t in _timers) {
+    _typer?.cancel();
+    for (final t in _highlightTimers.values) {
       t.cancel();
     }
     super.dispose();
   }
 
+  /// 화면에 보여 줄 값: 타이핑 중이면 앞부분만
+  String _display(String key) {
+    final full = _valueIn(widget, key);
+    final shown = _shown[key];
+    return shown == null ? full : full.substring(0, shown.clamp(0, full.length));
+  }
+
+  bool _isLive(String key) => (widget.liveValues[key] ?? '').isNotEmpty;
+
   Map<String, String> get _values {
     final now = DateTime.now();
     return {
-      for (final key in kFormFieldKeys) key: widget.form?.fields[key]?.value ?? '',
+      for (final key in kFormFieldKeys) key: _display(key),
       'today': '${now.year}-${now.month}-${now.day}',
     };
   }
 
-  /// [수업:3장 레이아웃] Column[헤더(제목 + 안내 숨기기), LayoutBuilder > Stack[원본 이미지, Positioned 칸·라벨], 추가 정보]
+  /// [수업:3장 레이아웃] Column[헤더(제목 + 안내 숨기기), 범례, LayoutBuilder > Stack[원본 이미지, Positioned 칸·라벨], 추가 정보]
   @override
   Widget build(BuildContext context) {
     final strings = widget.strings;
@@ -126,6 +215,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     if (_failed || _template == null || _image == null) return _fieldListCard(strings);
     final template = _template!;
     final values = _values;
+    final keyed = <String>{}; // 같은 칸이 두 곳(성명·신청자)에 있으면 첫 칸에만 스크롤 키
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -164,10 +254,10 @@ class _FormOverlayViewState extends State<FormOverlayView> {
               child: Stack(
                 children: [
                   Positioned.fill(child: Image.memory(_image!, fit: BoxFit.fill)),
-                  for (final f in template.fields) _valueBox(f, values, at(f.rect), width),
+                  for (final f in template.fields) _valueBox(f, values, at(f.rect), keyed.add(f.key)),
                   if (widget.showEnglishLabels && !_hideGuide)
                     for (final f in template.fields)
-                      if (f.labelRect != null && f.labelEn != null) _englishLabel(f, at(f.labelRect!), width),
+                      if (f.labelRect != null && f.labelEn != null) _englishLabel(f, at(f.labelRect!)),
                 ],
               ),
             );
@@ -178,7 +268,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     );
   }
 
-  /// [흐름:요구사항분석 5] 원본 양식을 못 열었을 때: 한 줄 안내 + 칸 목록(라벨 + 값). 강조·'확인 중' 표시는 같다
+  /// [흐름:요구사항분석 5] 원본 양식을 못 열었을 때: 한 줄 안내 + 칸 목록(라벨 + 값). 타이핑·강조·'확인 중' 표시는 같다
   Widget _fieldListCard(AppStrings strings) {
     return Container(
       key: const ValueKey('formFieldListCard'),
@@ -198,6 +288,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
           const SizedBox(height: 8),
           for (final key in kFormFieldKeys)
             AnimatedContainer(
+              key: _boxKey(key),
               duration: const Duration(milliseconds: 400),
               color: _highlighted.contains(key) ? AppTheme.warning.withValues(alpha: 0.25) : Colors.transparent,
               padding: const EdgeInsets.symmetric(vertical: 3),
@@ -211,11 +302,13 @@ class _FormOverlayViewState extends State<FormOverlayView> {
                   ),
                   Expanded(
                     child: Text(
-                      (widget.form?.fields[key]?.value ?? '').isEmpty ? '-' : widget.form!.fields[key]!.value,
+                      _display(key).isEmpty ? '-' : _display(key),
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  if (widget.form?.fields[key]?.source == 'profile')
+                  if (_checking(key))
+                    Text(strings.formChecking, style: const TextStyle(fontSize: 10, color: AppTheme.warning))
+                  else if (widget.form?.fields[key]?.source == 'profile')
                     Text('👤 ${strings.formFromProfile}',
                         style: const TextStyle(fontSize: 10, color: AppTheme.success)),
                 ],
@@ -225,6 +318,9 @@ class _FormOverlayViewState extends State<FormOverlayView> {
       ),
     );
   }
+
+  /// '확인 중': 확신도 0.7 미만(말하는 도중 미리 보기 포함) 또는 화면 임시 값
+  bool _checking(String key) => _isLive(key) || widget.form?.fields[key]?.checking == true;
 
   /// [흐름:장학금문의 4] '프로필에서 가져옴' 작은 표시 (프로필 칸이 하나라도 있을 때만)
   Widget _profileLegend(AppStrings strings) {
@@ -240,18 +336,20 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     );
   }
 
-  /// 칸 하나: 값(출력 규칙과 같은 FormFillService.valueOf) + 강조 + '확인 중' 점선
-  Widget _valueBox(TemplateField f, Map<String, String> values, Rect r, double width) {
+  /// 칸 하나: 값(출력 규칙과 같은 FormFillService.valueOf, 타이핑 중이면 앞부분) + 강조 + '확인 중' 점선
+  /// scrollTarget이 true인 칸(그 키의 첫 칸)에 자동 스크롤용 GlobalKey를 단다
+  Widget _valueBox(TemplateField f, Map<String, String> values, Rect r, bool scrollTarget) {
     final text = FormFillService.valueOf(f.spec, values);
     final field = widget.form?.fields[f.key];
-    final checking = field?.checking == true;
-    final stale = field?.stale == true;
+    final checking = _checking(f.key) && text.isNotEmpty;
+    final stale = field?.stale == true && !_isLive(f.key);
     final highlighted = _highlighted.contains(f.key);
-    final fromProfile = field?.source == 'profile' && text.isNotEmpty;
+    final fromProfile = field?.source == 'profile' && text.isNotEmpty && !_isLive(f.key);
     final fontSize = (r.height * (f.multiline ? 0.18 : 0.5)).clamp(6.0, 14.0);
     return Positioned.fromRect(
       rect: r,
       child: AnimatedContainer(
+        key: scrollTarget ? _boxKey(f.key) : null,
         duration: const Duration(milliseconds: 400),
         decoration: BoxDecoration(
           color: highlighted
@@ -282,7 +380,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
   }
 
   /// 학생 화면: 원본 한국어 라벨 바로 아래에 영어 라벨 (반투명, 출력되지 않음)
-  Widget _englishLabel(TemplateField f, Rect label, double width) {
+  Widget _englishLabel(TemplateField f, Rect label) {
     return Positioned(
       left: label.left - 6,
       top: label.bottom,
@@ -302,20 +400,26 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     final rows = <Widget>[];
     for (final key in template.extraKeys) {
       final field = widget.form?.fields[key];
-      if (field == null || field.isEmpty) continue;
-      final tag = field.stale
+      final text = _display(key);
+      if (text.isEmpty) continue;
+      final tag = field?.stale == true
           ? ' · ${strings.formStale}'
-          : field.checking
+          : _checking(key)
               ? ' · ${strings.formChecking}'
-              : field.source == 'profile'
+              : field?.source == 'profile'
                   ? ' · 👤 ${strings.formFromProfile}'
                   : '';
+      final checking = _checking(key);
       rows.add(AnimatedContainer(
+        key: _boxKey(key),
         duration: const Duration(milliseconds: 400),
         color: _highlighted.contains(key) ? AppTheme.warning.withValues(alpha: 0.25) : Colors.transparent,
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text('${strings.formFieldLabel(key)}: ${field.value}$tag',
-            style: TextStyle(fontSize: 12, color: field.stale ? AppTheme.textSecondary : AppTheme.textPrimary)),
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+        child: CustomPaint(
+          painter: checking ? _DashedRectPainter(AppTheme.warning) : null,
+          child: Text('${strings.formFieldLabel(key)}: $text$tag',
+              style: TextStyle(fontSize: 12, color: field?.stale == true ? AppTheme.textSecondary : AppTheme.textPrimary)),
+        ),
       ));
     }
     return Padding(
@@ -347,6 +451,7 @@ class _DashedRectPainter extends CustomPainter {
     const dash = 4.0, gap = 3.0;
     void line(Offset a, Offset b) {
       final length = (b - a).distance;
+      if (length == 0) return;
       final dir = (b - a) / length;
       for (var d = 0.0; d < length; d += dash + gap) {
         canvas.drawLine(a + dir * d, a + dir * (d + dash).clamp(0, length), paint);

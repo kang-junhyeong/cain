@@ -113,12 +113,22 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
     if (result == 'home') Navigator.pop(context, 'home');
   }
 
+  /// [흐름:신청서작성 3] [흐름:신청서작성 4] 신청 사유 칸의 임시 값: 듣는 중·정리 중이면 받아쓰기 문장, 정리본이 나오면 한국어 정리본
+  /// [맞아요]로 저장(saveStudentAnswers)하기 전까지는 화면에만 보인다 (drafted 뒤에는 저장된 값)
+  Map<String, String> _liveReason(ApplicationViewModel vm) {
+    final state = vm.reviewState;
+    if (state == ReviewState.idle || state == ReviewState.drafted) return const {};
+    final draft = vm.draft;
+    if (draft != null && state != ReviewState.listening) return {'reason': draft.korean};
+    return vm.currentText.isEmpty ? const {} : {'reason': vm.currentText};
+  }
+
   String _date(DateTime d) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
   }
 
-  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > ListView[진행 단계 Container(Column: ListTile x3), 오류 Text, [원본 공지] 버튼, [다음: 정보 확인] 버튼, _buildReview(장면 06), FormLivePanel]
+  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar) > ListView[진행 단계 Container(Column: ListTile x3), 오류 Text, [원본 공지] 버튼, 원본 양식 오버레이(통화 화면과 같은 위젯), [다음: 정보 확인] 버튼, _buildReview(장면 06)]
   /// 상태별 표시: stepsDone으로 단계 아이콘(✅ 완료 / ⏳ 진행 / ⚪ 대기), allStepsDone && ReviewState.idle → [다음] 버튼, idle이 아니면 _buildReview
   @override
   Widget build(BuildContext context) {
@@ -174,6 +184,19 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
               icon: const Icon(Icons.open_in_new),
               label: Text(strings.openNotice),
             ),
+          const SizedBox(height: 8),
+          // [수업:8장 실시간통신] vm.form: watchForm 스트림 값. [원본 공지] 버튼 바로 아래에 양식을 바로 보여 준다
+          // [흐름:요구사항분석 5] CAIN_FORM=api면 통화 화면과 같은 원본 양식 오버레이, demo면 기존 패널
+          // [흐름:신청서작성 3] 신청 사유는 학생이 말하는 동안 받아쓰기 결과가 칸에 실시간으로 (점선 = 아직 저장 전)
+          if (kAiForm)
+            FormOverlayView(
+              form: vm.form,
+              strings: strings,
+              showEnglishLabels: true,
+              liveValues: _liveReason(vm),
+            )
+          else
+            FormLivePanel(form: vm.form, strings: strings),
           if (vm.allStepsDone && vm.reviewState == ReviewState.idle) ...[
             const SizedBox(height: 8),
             // [흐름:신청서작성 3] [다음: 정보 확인] → ApplicationViewModel.startReview() → _ask()(질문 음성) → _startListening()
@@ -186,13 +209,6 @@ class _FormWorkBodyState extends State<_FormWorkBody> {
             _buildReview(vm, strings),
           ],
 
-          const SizedBox(height: 16),
-          // [수업:8장 실시간통신] vm.form: watchForm 스트림 값을 공용 패널에 표시
-          // [흐름:요구사항분석 5] CAIN_FORM=api면 통화 화면과 같은 원본 양식 오버레이, demo면 기존 패널
-          if (kAiForm)
-            FormOverlayView(form: vm.form, strings: strings, showEnglishLabels: true)
-          else
-            FormLivePanel(form: vm.form, strings: strings),
         ],
       ),
     );

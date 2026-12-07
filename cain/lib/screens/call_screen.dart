@@ -1,8 +1,9 @@
 // ===== [구조] call_screen.dart =====
-// 역할: 학생·담당자 두 폰이 차례대로 말하고(음성 인식) AI 번역을 듣는 통역 통화 화면(장면 02~04). 학생에게는 신청서 실시간 패널도 보인다.
+// 역할: 학생·담당자 두 폰이 차례대로 말하고(음성 인식) AI 번역을 듣는 통역 통화 화면(장면 02~04).
+//       통합 화면: 대화(실시간 자막·최근 번역 말풍선)와 원본 양식 신청서(항상 펼침)를 양쪽 폰이 한 화면에서 동시에 본다.
 // 계층: View
 // 누가 나를 쓰나: ScholarshipInquiryScreen _InquiryBodyState._startCall()(role 'student'), StaffWaitingScreen _WaitingBody._accept()(role 'staff')
-// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), kStudentLang(영어 고정), FormLivePanel, CallSummaryScreen, CallMessage
+// 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), kStudentLang(영어 고정), FormOverlayView(CAIN_FORM=api)·FormLivePanel(demo), CallSummaryScreen, CallMessage
 // 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 8] [흐름:통화요약 1] [흐름:신청서작성 1]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
 import 'package:flutter/material.dart';
@@ -67,10 +68,9 @@ class _CallBody extends StatefulWidget {
 
 class _CallBodyState extends State<_CallBody> {
   // [상태관리] _vm: initState에서 read로 한 번 잡아 둔 ViewModel (addListener/removeListener용)
-  // _handledEnd: 종료 이동을 한 번만 하기 위한 플래그 / _panelOpen: setState로 바꾸는 패널 펼침 상태
+  // _handledEnd: 종료 이동을 한 번만 하기 위한 플래그 / _scroll: 대화 영역을 최신 말풍선·자막으로 내리는 스크롤
   late final CallViewModel _vm;
   bool _handledEnd = false;
-  bool _panelOpen = false;
   final _scroll = ScrollController();
   String _lastTranscript = '';
 
@@ -160,7 +160,7 @@ class _CallBodyState extends State<_CallBody> {
       case CallState.connecting:
         return strings.callConnecting;
       case CallState.listening:
-        return '🎤 ${strings.listeningNow}';
+        return '🎤 ${strings.talkSpeaking}';
       case CallState.translating:
         return '⏳ ${strings.translatingNow}';
       case CallState.waitingOther:
@@ -175,14 +175,16 @@ class _CallBodyState extends State<_CallBody> {
     }
   }
 
-  /// [수업:3장 레이아웃] 위젯 트리: Scaffold(AppBar: 언어쌍 + 통화 시간) > SafeArea > Column[
-  ///   상태 Container(상태 문구, 진행 바, 음소거·오류), Expanded(ListView: CallMessageBubble들 + 인식 중 문장),
-  ///   FormLivePanel(학생만), 하단 버튼(Row: 음소거·종료 / 종료 후: 요약 보기·나가기)]
-  /// CallState별: connecting·translating → 진행 바 / listening → 인식 중 문장 / connecting 외 → 통화 시간 / ended → 하단이 요약·나가기 버튼
+  /// [수업:3장 레이아웃] 통합 통화 화면 (학생·담당자 공용). 위젯 트리: Scaffold(AppBar: 언어쌍 + 통화 시간) > SafeArea > Column[
+  ///   1. _StatusBar: 통화 상태 문구 + '말하는 중/듣는 중' + 오류·알림 한 줄
+  ///   2. Expanded(flex 38) 대화 영역: 찾은 서류 카드(한 줄, 탭하면 펼침) + 최근 상대 번역 말풍선 1~2개 + 내 실시간 자막(▌)
+  ///   3. Expanded(flex 55) 신청서 영역: 원본 양식 오버레이(항상 펼침, 양쪽 폰. 학생은 영어 라벨)
+  ///   4. 하단: 음소거 · [말하기 시작]/[말 끝내기] · 종료 (종료 후: 요약 보기 / 나가기) ]
+  /// 버튼을 눌러야 양식이 보이는 구조는 없다: 대화와 신청서 작성이 한 화면에 동시에 보인다
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(context.watch<CallViewModel>().myLanguage);
-    // [상태관리] watch: 상태·메시지·통화 시간(Timer.periodic 1초)·신청서가 바뀔 때마다 재빌드
+    // [상태관리] watch: 상태·메시지·자막·통화 시간(Timer.periodic 1초)·신청서가 바뀔 때마다 재빌드
     final vm = context.watch<CallViewModel>();
     final ended = vm.state == CallState.ended;
 
@@ -203,194 +205,36 @@ class _CallBodyState extends State<_CallBody> {
       body: SafeArea(
         child: Column(
           children: [
-            // 상태 표시
-            Container(
-              width: double.infinity,
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-              child: Column(
-                children: [
-                  Text(_stateLabel(strings, vm),
-                      style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.primary)),
-                  if (vm.state == CallState.connecting ||
-                      vm.state == CallState.translating) ...[
-                    const SizedBox(height: 10),
-                    const LinearProgressIndicator(),
-                  ],
-                  if (vm.muted && !ended) ...[
-                    const SizedBox(height: 6),
-                    Text(strings.mutedNow,
-                        style: const TextStyle(color: AppTheme.warning)),
-                  ],
-                  if (vm.error != null) ...[
-                    const SizedBox(height: 6),
-                    Text(vm.error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  ],
-                  if (vm.canRetry)
-                    TextButton(onPressed: vm.retry, child: Text(strings.retry)),
-                  // [상태관리] 통역을 막지 않는 알림 한 줄: 받아쓰기 전환 · AI 분석 실패(규칙 대체) · 패널 저장 실패
-                  if (vm.notice != null && !ended) ...[
-                    const SizedBox(height: 4),
-                    Text(vm.notice!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppTheme.warning)),
-                  ],
-                  if (const bool.fromEnvironment('CAIN_DEMO'))
-                    Text(strings.demoCallWarning,
-                        style: const TextStyle(color: AppTheme.warning)),
-                ],
-              ),
-            ),
+            // 1. 상단 바: 통화 상태, 통화 시간(AppBar), 말하는 중/듣는 중
+            _StatusBar(vm: vm, strings: strings, label: _stateLabel(strings, vm)),
 
-            // [흐름:요구사항분석 5] 양쪽 폰: AI가 대화에서 찾은 서류 카드 (CAIN_FORM=api일 때만)
-            // [강의 밖] AnimatedSwitcher: 찾은 공지(noticeId)가 바뀌면 카드를 애니메이션으로 교체
-            if (vm.aiForm && vm.analysis?.notice != null)
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 400),
-                child: _FoundNoticeCard(
-                  key: ValueKey(vm.analysis!.noticeId),
-                  analysis: vm.analysis!,
-                  strings: strings,
-                  lang: vm.myLanguage,
-                ),
-              ),
-
-            // 메시지 목록: 화자 구분, 원문 + 번역 자막 (시나리오 03 앱 화면)
+            // 2. 대화 영역 (약 38%)
             Expanded(
-              child: ListView(
-                controller: _scroll,
-                padding: const EdgeInsets.all(16),
-                children: [
-                  if (vm.room?.status == 'talking')
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(vm.introText,
-                          style:
-                              const TextStyle(color: AppTheme.textSecondary)),
-                    ),
-                  // [수업:8장 실시간통신] vm.messages: watchMessages(snapshots)로 받은 발화 목록. 내 발화는 오른쪽 정렬
-                  for (final m in vm.messages)
-                    CallMessageBubble(
-                        message: m,
-                        isMine: m.speaker == vm.role,
-                        strings: strings),
-                  // 인식 중인 문장
-                  if (vm.currentText.isNotEmpty)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: AppTheme.primary),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                            '${strings.recognizedText}: ${vm.currentText}',
-                            style:
-                                const TextStyle(color: AppTheme.textSecondary)),
-                      ),
-                    ),
-                ],
+              flex: 38,
+              child: _ConversationArea(vm: vm, strings: strings, scroll: _scroll),
+            ),
+            const Divider(height: 1),
+
+            // 3. 신청서 영역 (약 55%): 원본 양식 오버레이를 항상 펼쳐 둔다 (양쪽 폰)
+            // [흐름:신청서작성 1] [수업:8장 실시간통신] vm.form: form/current 구독 값 → 칸이 채워질 때 타이핑 + 강조 + 자동 스크롤
+            Expanded(
+              flex: 55,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: vm.aiForm
+                    ? FormOverlayView(
+                        form: vm.form,
+                        strings: strings,
+                        showEnglishLabels: vm.role == 'student', // 학생: 한국어 라벨 아래 영어 / 담당자: 한국어만
+                      )
+                    // CAIN_FORM=demo: 키워드 규칙 패널 (항상 펼침)
+                    : FormLivePanel(form: vm.form, strings: strings),
               ),
             ),
 
-            // 장면 05: 신청서 실시간 패널 (학생만)
-            // [흐름:신청서작성 1] vm.form: watchForm 스트림 값 → FormLivePanel이 통화 중 채워지는 칸을 실시간 표시
-            if (!ended)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    // CAIN_STT=live: 듣는 중에는 언제든 [말 끝내기] (말한 문장은 이미 하나씩 전송 중)
-                    onPressed:
-                        vm.state == CallState.ready && vm.online && !vm.muted
-                            ? vm.startSpeaking
-                            : vm.state == CallState.listening &&
-                                    (vm.liveStt || vm.currentText.isNotEmpty)
-                                ? vm.finishSpeaking
-                                : null,
-                    icon: Icon(vm.state == CallState.listening
-                        ? (vm.liveStt ? Icons.stop_circle : Icons.send)
-                        : Icons.mic),
-                    label: Text(vm.state == CallState.listening
-                        ? (vm.liveStt ? strings.endTurn : strings.sendSpeech)
-                        : vm.scriptAuto
-                            ? strings.nextScriptLine // [시연 고정] CAIN_SCRIPT=auto
-                            : strings.startSpeaking),
-                  ),
-                ),
-              ),
-
-            // [흐름:요구사항분석 5] CAIN_FORM=api: 양쪽 폰이 원본 양식 오버레이를 실시간으로 본다 (학생만 영어 라벨)
-            if (vm.aiForm && !ended)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height *
-                          (_panelOpen ? 0.45 : 0.06)),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        // [상태관리] 탭 → setState로 접기·펼치기 (FormLivePanel 헤더와 같은 동작)
-                        InkWell(
-                          onTap: () => setState(() => _panelOpen = !_panelOpen),
-                          child: Row(children: [
-                            Expanded(
-                                child: Text(strings.formPanelTitle,
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700))),
-                            Icon(_panelOpen
-                                ? Icons.expand_more
-                                : Icons.expand_less),
-                          ]),
-                        ),
-                        if (_panelOpen)
-                          FormOverlayView(
-                            form: vm.form,
-                            strings: strings,
-                            showEnglishLabels: vm.role == 'student',
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-            if (vm.role == 'student' && !vm.aiForm)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.35),
-                  child: SingleChildScrollView(
-                    child: FormLivePanel(
-                      form: vm.form,
-                      strings: strings,
-                      expanded: _panelOpen,
-                      // [상태관리] 패널 헤더 탭 → setState로 접기·펼치기
-                      onHeaderTap: () =>
-                          setState(() => _panelOpen = !_panelOpen),
-                    ),
-                  ),
-                ),
-              ),
-
-            // 음소거·종료
+            // 4. 하단 버튼
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
               child: ended
                   ? SizedBox(
                       width: double.infinity,
@@ -406,31 +250,42 @@ class _CallBodyState extends State<_CallBody> {
                               child: Text(strings.leaveCall)),
                     )
                   : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        Column(
-                          children: [
-                            IconButton.filledTonal(
-                              iconSize: 32,
-                              // [상태관리] 음소거 토글 → CallViewModel.toggleMute()
-                              onPressed: vm.toggleMute,
-                              icon: Icon(vm.muted ? Icons.mic_off : Icons.mic),
-                            ),
-                            Text(strings.mute),
-                          ],
+                        // [상태관리] 음소거 토글 → CallViewModel.toggleMute()
+                        IconButton.filledTonal(
+                          tooltip: strings.mute,
+                          onPressed: vm.toggleMute,
+                          icon: Icon(vm.muted ? Icons.mic_off : Icons.mic),
                         ),
-                        Column(
-                          children: [
-                            IconButton.filled(
-                              iconSize: 32,
-                              style: IconButton.styleFrom(
-                                  backgroundColor: Colors.red),
-                              // [흐름:통역통화 8] [종료] → CallViewModel.end() → CallRepository.end(status 'ended'). 종료 처리 중에는 비활성화
-                              onPressed: vm.isEnding ? null : vm.end,
-                              icon: const Icon(Icons.call_end),
-                            ),
-                            Text(strings.endCall),
-                          ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                            // CAIN_STT=live: 듣는 중에는 언제든 [말 끝내기] (말한 문장은 이미 하나씩 전송 중)
+                            onPressed:
+                                vm.state == CallState.ready && vm.online && !vm.muted
+                                    ? vm.startSpeaking
+                                    : vm.state == CallState.listening &&
+                                            (vm.liveStt || vm.currentText.isNotEmpty)
+                                        ? vm.finishSpeaking
+                                        : null,
+                            icon: Icon(vm.state == CallState.listening
+                                ? (vm.liveStt ? Icons.stop_circle : Icons.send)
+                                : Icons.mic),
+                            label: Text(vm.state == CallState.listening
+                                ? (vm.liveStt ? strings.endTurn : strings.sendSpeech)
+                                : vm.scriptAuto
+                                    ? strings.nextScriptLine // [시연 고정] CAIN_SCRIPT=auto
+                                    : strings.startSpeaking),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // [흐름:통역통화 8] [종료] → CallViewModel.end() → CallRepository.end(status 'ended'). 종료 처리 중에는 비활성화
+                        IconButton.filled(
+                          tooltip: strings.endCall,
+                          style: IconButton.styleFrom(backgroundColor: Colors.red),
+                          onPressed: vm.isEnding ? null : vm.end,
+                          icon: const Icon(Icons.call_end),
                         ),
                       ],
                     ),
@@ -442,9 +297,145 @@ class _CallBodyState extends State<_CallBody> {
   }
 }
 
-/// [흐름:요구사항분석 5] '찾은 서류' 카드: 공지 제목(학생 영어 / 담당자 한국어), 마감, 필요 서류, 확신도
+/// 1. 상단 바: 상태 문구 + '말하는 중/듣는 중' 표시 + (진행 바, 음소거, 오류·[다시 시도], 알림 한 줄)
+class _StatusBar extends StatelessWidget {
+  final CallViewModel vm;
+  final AppStrings strings;
+  final String label;
+
+  const _StatusBar({required this.vm, required this.strings, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final ended = vm.state == CallState.ended;
+    final speaking = vm.state == CallState.listening;
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.primary)),
+              ),
+              if (!ended && vm.state != CallState.connecting)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (speaking ? Colors.red : AppTheme.primary).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                      speaking ? '🎤 ${strings.talkSpeaking}' : '🔊 ${strings.talkHearing}',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: speaking ? Colors.red : AppTheme.primary)),
+                ),
+            ],
+          ),
+          if (vm.state == CallState.connecting || vm.state == CallState.translating) ...[
+            const SizedBox(height: 6),
+            const LinearProgressIndicator(),
+          ],
+          if (vm.muted && !ended)
+            Text(strings.mutedNow, style: const TextStyle(color: AppTheme.warning)),
+          if (vm.error != null)
+            Text(vm.error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          if (vm.canRetry) TextButton(onPressed: vm.retry, child: Text(strings.retry)),
+          // [상태관리] 통역을 막지 않는 알림 한 줄: 받아쓰기 전환 · AI 분석 실패(규칙 대체) · 패널 저장 실패
+          if (vm.notice != null && !ended)
+            Text(vm.notice!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppTheme.warning)),
+          if (const bool.fromEnvironment('CAIN_DEMO'))
+            Text(strings.demoCallWarning, style: const TextStyle(color: AppTheme.warning)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 2. 대화 영역: 찾은 서류 카드(한 줄) → 최근 말풍선(상대 번역 1~2개 + 그 뒤 내 발화) → 내 실시간 자막(▌)
+/// [흐름:통역통화 5] 자막은 받아쓰기 중간 결과(interim)를 문장 끝을 기다리지 않고 바로 보여 준다 (실제로 말한 내용만)
+class _ConversationArea extends StatelessWidget {
+  final CallViewModel vm;
+  final AppStrings strings;
+  final ScrollController scroll;
+
+  const _ConversationArea({required this.vm, required this.strings, required this.scroll});
+
+  /// 최근 상대 발화 2개 + 그 뒤에 보낸 내 발화 (sequence 순)
+  List<CallMessage> _recent() {
+    final all = vm.messages;
+    final others = all.where((m) => m.speaker != vm.role).toList();
+    final shownOthers = others.length > 2 ? others.sublist(others.length - 2) : others;
+    final lastOtherSeq = others.isEmpty ? -1 : others.last.sequence;
+    final mine = all.where((m) => m.speaker == vm.role && m.sequence > lastOtherSeq).toList();
+    return [...shownOthers, ...mine]..sort((a, b) => a.sequence.compareTo(b.sequence));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final listening = vm.state == CallState.listening;
+    final recent = _recent();
+    return ListView(
+      controller: scroll,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      children: [
+        // [흐름:요구사항분석 5] 양쪽 폰: 찾은 서류 카드 (한 줄로 접힘, 누르면 펼침)
+        if (vm.aiForm && vm.analysis?.notice != null)
+          _FoundNoticeCard(
+            key: ValueKey(vm.analysis!.noticeId),
+            analysis: vm.analysis!,
+            strings: strings,
+            lang: vm.myLanguage,
+          ),
+        if (vm.room?.status == 'talking' && vm.messages.isEmpty && !listening)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(vm.introText,
+                style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+          ),
+        // [수업:8장 실시간통신] vm.messages: watchMessages(snapshots)로 받은 발화 목록. 내 발화는 오른쪽 정렬
+        for (final m in recent)
+          CallMessageBubble(message: m, isMine: m.speaker == vm.role, strings: strings),
+        // 내가 말하는 중인 문장: 중간 결과가 늘어나고 끝에 커서(▌)
+        if (listening || vm.currentText.isNotEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              key: const ValueKey('liveCaption'),
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: AppTheme.primary, width: 1.5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                vm.currentText.isEmpty ? '${strings.liveCaptionHint} ▌' : '${vm.currentText} ▌',
+                style: const TextStyle(fontSize: 17, color: AppTheme.textPrimary),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// [흐름:요구사항분석 5] '찾은 서류' 카드: 한 줄(🔎 제목 · 확신도)로 접혀 있고, 누르면 마감·필요 서류·확인할 것까지 펼친다
 /// 서류가 바뀌면(intentChanged) "다른 서류를 찾았어요" 안내. 자동 작성 양식이 없는 공지는 원문 확인 안내
-class _FoundNoticeCard extends StatelessWidget {
+class _FoundNoticeCard extends StatefulWidget {
   final AnalysisResult analysis;
   final AppStrings strings;
   final String lang;
@@ -453,56 +444,70 @@ class _FoundNoticeCard extends StatelessWidget {
       {super.key, required this.analysis, required this.strings, required this.lang});
 
   @override
+  State<_FoundNoticeCard> createState() => _FoundNoticeCardState();
+}
+
+class _FoundNoticeCardState extends State<_FoundNoticeCard> {
+  bool _open = false; // [상태관리] 탭 → setState로 펼치기·접기
+
+  @override
   Widget build(BuildContext context) {
+    final analysis = widget.analysis;
+    final strings = widget.strings;
     final notice = analysis.notice!;
     final deadline = notice.deadline?.toLocal();
     final percent = (analysis.confidence * 100).round();
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-            color: analysis.intentChanged ? AppTheme.warning : AppTheme.primary),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('🔎 ${analysis.intentChanged ? strings.foundDifferentNotice : strings.foundNotice}',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textSecondary)),
-              const Spacer(),
-              Text(strings.noticeConfidence(percent),
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: analysis.confidence >= AnalysisResult.confirmThreshold
-                          ? AppTheme.primary
-                          : AppTheme.warning)),
+    return InkWell(
+      onTap: () => setState(() => _open = !_open),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: analysis.intentChanged ? AppTheme.warning : AppTheme.primary),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '🔎 ${analysis.intentChanged ? strings.foundDifferentNotice : strings.foundNotice} · ${notice.titleFor(widget.lang)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text(strings.noticeConfidence(percent),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: analysis.confidence >= AnalysisResult.confirmThreshold
+                            ? AppTheme.primary
+                            : AppTheme.warning)),
+                Icon(_open ? Icons.expand_less : Icons.expand_more, size: 18),
+              ],
+            ),
+            if (_open) ...[
+              if (deadline != null)
+                Text(
+                    '${strings.noticeDeadline}: ${deadline.month}/${deadline.day} ${deadline.hour.toString().padLeft(2, '0')}:${deadline.minute.toString().padLeft(2, '0')}',
+                    style: const TextStyle(fontSize: 13)),
+              if (notice.documents.isNotEmpty)
+                Text('${strings.noticeDocuments}: ${notice.documents.join(', ')}',
+                    style: const TextStyle(fontSize: 13)),
+              if (notice.templateId == null)
+                Text(strings.noticeNoTemplate,
+                    style: const TextStyle(fontSize: 12, color: AppTheme.warning)),
+              if (widget.lang == 'ko' && analysis.followUpQuestion != null)
+                Text('${strings.followUpLabel}: ${analysis.followUpQuestion}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(notice.titleFor(lang),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          if (deadline != null)
-            Text(
-                '${strings.noticeDeadline}: ${deadline.month}/${deadline.day} ${deadline.hour.toString().padLeft(2, '0')}:${deadline.minute.toString().padLeft(2, '0')}',
-                style: const TextStyle(fontSize: 13)),
-          if (notice.documents.isNotEmpty)
-            Text('${strings.noticeDocuments}: ${notice.documents.join(', ')}',
-                style: const TextStyle(fontSize: 13)),
-          if (notice.templateId == null)
-            Text(strings.noticeNoTemplate,
-                style: const TextStyle(fontSize: 12, color: AppTheme.warning)),
-          if (lang == 'ko' && analysis.followUpQuestion != null)
-            Text('${strings.followUpLabel}: ${analysis.followUpQuestion}',
-                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-        ],
+          ],
+        ),
       ),
     );
   }

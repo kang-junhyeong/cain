@@ -131,7 +131,7 @@ class CallViewModel extends ChangeNotifier {
   StreamSubscription<CallRoom>? _callSub; // 통화방 문서
   StreamSubscription<List<CallMessage>>? _msgSub; // 발화 목록
 
-  // [흐름:신청서작성 1] 학생 폰만: 통화 중 실시간으로 채워지는 신청서 (FormLivePanel이 그린다)
+  // [흐름:신청서작성 1] 양쪽 폰: 통화 중 실시간으로 채워지는 신청서 (FormOverlayView가 그린다)
   ApplicationForm? _form;
   StreamSubscription<ApplicationForm>? _formSub;
   final Set<String> _formProcessed = {}; // 같은 메시지를 두 번 처리하지 않게
@@ -301,20 +301,18 @@ class CallViewModel extends ChangeNotifier {
           _onMessages,
           onError: (Object error) => _streamFailed(error),
         );
-    // [흐름:신청서작성 1] 학생 폰만 calls/{callId}/form/current 구독 → _form → FormLivePanel
-    // (CAIN_FORM=api면 담당자 폰도 구독해 같은 원본 양식 오버레이를 본다)
-    if (role == 'student' || _aiForm) {
-      _formSub = _formRepo.watchForm(callId).listen(
-        (form) {
-          if (_disposed) return;
-          _form = form;
-          _formNotice = null;
-          notifyListeners();
-        },
-        // 패널 실패는 통역 흐름을 막지 않는다. 대신 화면에 한 줄 표시 (notice)
-        onError: (Object _) => _setFormNotice(_strings.formSyncFailed),
-      );
-    }
+    // [흐름:신청서작성 1] 양쪽 폰(학생·담당자) 모두 calls/{callId}/form/current 구독 → _form → 통합 화면의 신청서 영역
+    // 한 폰이 채운 칸(말하는 도중의 미리 보기 포함)이 상대 폰에도 같은 방식으로 나타난다
+    _formSub = _formRepo.watchForm(callId).listen(
+      (form) {
+        if (_disposed) return;
+        _form = form;
+        _formNotice = null;
+        notifyListeners();
+      },
+      // 패널 실패는 통역 흐름을 막지 않는다. 대신 화면에 한 줄 표시 (notice)
+      onError: (Object _) => _setFormNotice(_strings.formSyncFailed),
+    );
     // [흐름:요구사항분석 5] [통신] 양쪽 폰: calls/{callId}/analysis/current 구독 → _analysis → '찾은 서류' 카드
     if (_aiForm) {
       _analysisSub = _formRepo.watchAnalysis(callId).listen(
