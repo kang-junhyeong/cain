@@ -99,7 +99,11 @@ class ApplicationForm {
   final String status; // 'filling' | 'drafted' | 'ready'
   final String? noticeId; // [흐름:요구사항분석 5] AI가 찾은 공지 id (CAIN_FORM=api일 때만 저장)
 
-  const ApplicationForm({required this.fields, required this.status, this.noticeId});
+  // [흐름:요구사항분석 5] 찾은 서류 카드·원본 양식을 보여 줄지 (양쪽 폰 동시). 통화 시작 때 false, 서류를 찾으면 true (다시 false가 되지 않는다)
+  // 문서에 값이 없으면(이전 통화 문서) 처음부터 보여 준다
+  final bool revealed;
+
+  const ApplicationForm({required this.fields, required this.status, this.noticeId, this.revealed = true});
 
   /// [통신] [수업:2장 Dart] [흐름:신청서작성 1] [흐름:신청서작성 2] [흐름:신청서작성 6]
   /// 이전 단계: CloudCallService.formSnapshots/getForm → DemoFormRepository.watchForm()/updateFromMessage()/buildFile() → 다음 단계: FormLivePanel·ApplicationViewModel 표시 / FormFillService.fillBytes()
@@ -111,6 +115,7 @@ class ApplicationForm {
       fields: raw.map((key, value) => MapEntry(key, FormFieldValue.fromJson(value as Map<String, dynamic>))),
       status: json['status'] as String? ?? 'filling',
       noticeId: json['noticeId'] as String?,
+      revealed: json['revealed'] as bool? ?? true,
     );
   }
 }

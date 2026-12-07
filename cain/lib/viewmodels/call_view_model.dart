@@ -44,6 +44,7 @@ import '../repositories/voice_repository.dart';
 import '../services/ai_text_service.dart';
 import '../services/speech_service.dart';
 import 'playback_queue.dart';
+import 'segment_guard.dart';
 
 /// [상태관리] 통화 화면이 보는 상태 하나. 화면(call_screen.dart)은 이 값만 보고 문구(_stateLabel)와 버튼을 고른다.
 /// [수업:2장 Dart] enum: 정해진 값 중 하나만 가질 수 있는 타입
@@ -184,6 +185,8 @@ class CallViewModel extends ChangeNotifier {
   bool _turnEndPending = false; // 차례를 끝내려는데 전송 실패한 문장이 남음 → [다시 시도] 뒤 끝낸다
   bool _handingOff = false; // 차례 넘김 재확인 중
   bool _draining = false; // _drainQueue() 실행 중
+  // [흐름:통역통화 6] 확정 문장 거름망: 상대 폰 재생 소리(에코)·같은 문장 반복을 버린다 (segment_guard.dart)
+  final SegmentGuard _guard = SegmentGuard();
 
   // ===== [상태관리] getter: 화면은 이것만 읽는다 (private 상태는 바꿀 수 없음) =====
   CallState get state => _state;
@@ -197,6 +200,9 @@ class CallViewModel extends ChangeNotifier {
   bool get isEnding => _isEnding;
   ApplicationForm? get form => _form;
   AnalysisResult? get analysis => _analysis;
+  // [흐름:요구사항분석 5] 찾은 서류 카드·원본 양식을 보여 줄지: form/current의 revealed (양쪽 폰이 같은 값을 구독)
+  // 신청서를 아직 못 받았으면 숨긴다. CAIN_FORM=demo(키워드 규칙 패널)는 처음부터 보여 준다
+  bool get formRevealed => !_aiForm || (_form?.revealed ?? false);
   bool get liveStt => _stt != null;
   bool get aiForm => _aiForm;
   String get myLanguage => _myLang;
@@ -590,6 +596,7 @@ class CallViewModel extends ChangeNotifier {
       _lastSentId = null;
       _segQueue.clear();
       _turnEndPending = false;
+      _guard.start(_myLang);
       await _sttSub?.cancel();
       final done = _sttDone = Completer<void>();
       _sttSub = _stt!.start(lang: _myLang).listen(_onLiveEvent, onDone: () {
@@ -748,6 +755,8 @@ class CallViewModel extends ChangeNotifier {
     switch (e.type) {
       case SttEventType.interim:
         if (_state != CallState.listening || e.text.isEmpty) return;
+        // 상대 폰 재생 소리(에코)의 자막은 보이지도, 3초 침묵 타이머를 다시 걸지도 않는다 (segment_guard.dart)
+        if (_guard.isEcho(e.text)) return;
         // [흐름:통역통화 5] 중간 결과는 문장 끝을 기다리지 않고 바로 자막으로 (실제 받아쓰기 그대로, 대본으로 바꾸지 않는다)
         _currentText = e.text;
         _error = null;
@@ -756,9 +765,15 @@ class CallViewModel extends ChangeNotifier {
         _preview(e.text); // [흐름:요구사항분석 0] 중간 결과로 칸 미리 보기
         if (!_endingTurn) _resetTimer(_turnSilence, _endLiveTurn);
       case SttEventType.segment:
+        // [흐름:통역통화 6] 번역·전송은 확정 문장에서만, 한 문장은 한 번만: 에코·같은 문장 반복은 버리고, 누적 문장은 새 부분만
+        final text = _guard.accept(e.text);
+        if (text == null) {
+          debugPrint('[통역] 확정 문장 무시(에코·중복): ${e.text}');
+          return;
+        }
         _currentText = '';
-        _preview(e.text); // 중간 결과 없이 바로 확정 문장이 온 경우에도 분석 전에 미리 보기
-        _enqueueSegment(e.text);
+        _preview(text); // 중간 결과 없이 바로 확정 문장이 온 경우에도 분석 전에 미리 보기
+        _enqueueSegment(text);
         if (!_endingTurn && _state == CallState.listening) {
           _resetTimer(_turnSilence, _endLiveTurn);
         }
@@ -801,6 +816,7 @@ class CallViewModel extends ChangeNotifier {
           seg.translated = null;
           throw const FormatException('Translation returned no text');
         }
+        _guard.addEcho(seg.translated!); // 상대 폰이 이 번역문을 소리 내어 읽는다 → 내 마이크로 다시 들어와도 버린다
         if (_disposed || _state == CallState.ended || _isEnding) return;
         final id = '${turnId}_${seg.index}';
         await _callRepo.sendSegment(callId,

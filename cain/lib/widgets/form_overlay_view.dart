@@ -42,6 +42,9 @@ class FormOverlayView extends StatefulWidget {
   final bool showEnglishLabels; // 학생 화면만 true
   final Map<String, String> liveValues; // 저장 전 임시 값 (점선). 예: {'reason': 받아쓰기 중간 결과}
   final Duration typingInterval; // 한 글자가 나타나는 간격 (Duration.zero면 바로 전체)
+  // [흐름:요구사항분석 5] 통화 중 서류를 찾아 양식이 처음 나타날 때 true: 이미 있는 값(인적사항 6칸 → 그 사이 대화로 나온 칸)을
+  // 칸 순서대로 한 칸씩 타이핑한다. false(기본)면 처음 받은 값은 바로 보여 준다 (신청서 작성 화면은 이미 공개된 상태로 시작)
+  final bool typeInitialValues;
 
   const FormOverlayView({
     super.key,
@@ -50,6 +53,7 @@ class FormOverlayView extends StatefulWidget {
     required this.showEnglishLabels,
     this.liveValues = const {},
     this.typingInterval = const Duration(milliseconds: 35),
+    this.typeInitialValues = false,
   });
 
   @override
@@ -74,9 +78,23 @@ class _FormOverlayViewState extends State<FormOverlayView> {
 
   GlobalKey _boxKey(String key) => _boxKeys.putIfAbsent(key, () => GlobalKey());
 
+  // 처음 값 타이핑 중: 여러 칸을 동시에 치지 않고 칸 순서대로 하나씩 (다 치면 false → 이후 새 값은 원래대로)
+  bool _sequential = false;
+
   @override
   void initState() {
     super.initState();
+    if (widget.typeInitialValues && widget.typingInterval > Duration.zero) {
+      var total = 0;
+      for (final key in kFormFieldKeys) {
+        final value = _valueIn(widget, key);
+        if (value.isEmpty) continue;
+        _shown[key] = 0; // 아직 한 글자도 안 보임
+        total += value.length;
+        _highlight(key, total); // 앞 칸을 다 친 뒤 이 칸을 다 칠 때까지 + 2초 강조
+      }
+      _sequential = _shown.isNotEmpty;
+    }
     _load();
   }
 
@@ -98,6 +116,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
       setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _loading = false);
+      if (mounted && _shown.isNotEmpty) _startTyping(); // 처음 값 타이핑은 양식이 그려진 뒤 시작
     }
   }
 
@@ -154,7 +173,11 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     _typer = Timer.periodic(widget.typingInterval, (t) {
       if (!mounted) return;
       setState(() {
-        for (final key in _shown.keys.toList()) {
+        // 처음 값 타이핑(_sequential)이면 칸 순서상 맨 앞 칸 하나만, 아니면 남은 칸 모두 한 글자씩
+        final keys = _sequential
+            ? [kFormFieldKeys.firstWhere(_shown.containsKey)]
+            : _shown.keys.toList();
+        for (final key in keys) {
           final full = _valueIn(widget, key).length;
           final next = _shown[key]! + 1;
           if (next >= full) {
@@ -165,6 +188,7 @@ class _FormOverlayViewState extends State<FormOverlayView> {
         }
       });
       if (_shown.isEmpty) {
+        _sequential = false;
         t.cancel();
         _typer = null;
       }

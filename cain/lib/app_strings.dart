@@ -293,6 +293,11 @@ class AppStrings {
         ko: '📝 장학금 신청서 작성 중 (AI 작업)',
         en: '📝 Filling in the application (AI at work)',
       );
+  // [흐름:요구사항분석 5] 통화 시작 ~ 서류를 찾기 전: 신청서 영역에 이 한 줄만 (찾은 서류 카드·양식은 숨김)
+  String get findingDocuments => _t(
+        ko: '대화를 듣고 필요한 서류를 찾는 중…',
+        en: 'Listening to find the documents you need…',
+      );
   String get formSourceProfile => _t(ko: '프로필', en: 'Profile');
   String get formSourceCall => _t(ko: '통화', en: 'Call');
   String get formSourceStudent => _t(ko: '학생 입력', en: 'Your input');

@@ -70,7 +70,8 @@ class DemoFormRepository implements FormRepository {
     }
     // 10장 30쪽: doc('current').set()
     // [통신] [비동기] form/current 문서 set (status 'filling')
-    await _service.setForm(callId, {'fields': fields, 'status': 'filling'});
+    // revealed false: 통화 화면은 서류를 찾을 때까지 양식을 숨긴다 (ApiFormRepository.mergeAnalysis가 true로 바꾼다)
+    await _service.setForm(callId, {'fields': fields, 'status': 'filling', 'revealed': false});
   }
 
   /// Demo 키워드 표(DemoAnalysisRepository.keywordFields): 정보를 말한 사람의 발화로만 채운다

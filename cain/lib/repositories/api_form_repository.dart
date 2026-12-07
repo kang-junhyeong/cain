@@ -178,6 +178,10 @@ class ApiFormRepository extends DemoFormRepository {
   static Map<String, dynamic> mergeAnalysis(ApplicationForm? current, AnalysisResult result,
       {required int elapsed, Set<String> analyzedMessageIds = const {}}) {
     final updates = <String, dynamic>{};
+    // 공개) 서류를 찾았으면(공지 + 확신도 0.7 이상) revealed true → 양쪽 폰이 같은 snapshot으로 카드·양식을 동시에 보여 준다
+    if (current != null && !current.revealed && result.revealsForm) {
+      updates['revealed'] = true;
+    }
     if (result.noticeId != null && result.noticeId != current?.noticeId) {
       updates['noticeId'] = result.noticeId;
     }

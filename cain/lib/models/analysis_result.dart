@@ -78,6 +78,10 @@ class AnalysisResult {
   /// 확신도 0.7 이상이면 확정, 미만이면 '확인 중'
   static const confirmThreshold = 0.7;
 
+  /// [흐름:요구사항분석 5] 서류를 찾았다고 볼 수 있는가: 공지가 있고 확신도 0.7 이상 → 찾은 서류 카드·원본 양식 공개
+  /// (대본 B: revealsForm 대사가 확정된 뒤에만 공지가 생긴다 / AI A: Gemini 결과)
+  bool get revealsForm => noticeId != null && confidence >= confirmThreshold;
+
   // 2주차 factory fromJson: analysis/current 문서 → 객체 (fields는 키 → Map)
   factory AnalysisResult.fromJson(Map<String, dynamic> json) {
     final rawFields = json['fields'] as Map<String, dynamic>? ?? {};

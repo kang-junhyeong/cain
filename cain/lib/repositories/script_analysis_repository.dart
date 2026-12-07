@@ -69,18 +69,24 @@ class ScriptAnalysisRepository implements ConversationAnalysisRepository {
       });
     }
     // 3) 대본 순서대로 매칭된 대사의 칸 값
+    // [흐름:시연대본 4] 카드(서류 찾음)는 revealsForm 대사(학생 1번)가 확정된 뒤에만. 그 대사를 건너뛰고 뒤 대사를 말했으면 그때
+    final revealAt = script.lines.indexWhere((l) => l.revealsForm); // 없으면 -1: 첫 대사부터
     ScriptLine? last;
-    for (final line in script.lines) {
+    var found = false;
+    for (var i = 0; i < script.lines.length; i++) {
+      final line = script.lines[i];
       final evidence = matched[line.id];
       if (evidence == null) continue;
       last = line;
+      if (i >= revealAt) found = true;
       line.fields.forEach((key, value) {
         fields[key] = AnalyzedField(value: value, confidence: 0.95, evidenceMessageId: evidence);
       });
     }
-    if (last == null && fields.isEmpty) {
-      return const AnalysisResult(
-          intent: '', noticeId: null, confidence: 0, candidates: [], fields: {}, intentChanged: false, source: 'script');
+    if (!found) {
+      // 아직 서류를 찾지 못함: 카드 없음(noticeId null) → 양식도 숨김. 그 사이 나온 칸 값은 저장해 두었다가 공개 때 보여 준다
+      return AnalysisResult(
+          intent: '', noticeId: null, confidence: 0, candidates: const [], fields: fields, intentChanged: false, source: 'script');
     }
     final card = script.card;
     final confidence = last?.cardConfidence ?? 0.6;

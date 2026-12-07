@@ -6,6 +6,7 @@
 // 내가 쓰는 것: CallViewModel·CallState, CallRepository·TranslationRepository·VoiceRepository·FormRepository(read로 주입), kStudentLang(영어 고정), FormOverlayView(CAIN_FORM=api)·FormLivePanel(demo), CallSummaryScreen, CallMessage
 // 관련 흐름: [흐름:통역통화 3] [흐름:통역통화 8] [흐름:통화요약 1] [흐름:신청서작성 1]
 // 수업 개념: [수업:2장 Dart] [수업:3장 레이아웃] [수업:4장 상태관리] [수업:7장 Provider MVVM] [수업:8장 실시간통신]
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_strings.dart';
@@ -217,16 +218,13 @@ class _CallBodyState extends State<_CallBody> {
 
             // 3. 신청서 영역 (약 55%): 원본 양식 오버레이를 항상 펼쳐 둔다 (양쪽 폰)
             // [흐름:신청서작성 1] [수업:8장 실시간통신] vm.form: form/current 구독 값 → 칸이 채워질 때 타이핑 + 강조 + 자동 스크롤
+            // [흐름:요구사항분석 5] 서류를 찾기 전(revealed false)에는 '서류를 찾는 중…' 한 줄만, 찾으면 카드 → 양식 순서로 나타난다
             Expanded(
               flex: 55,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 child: vm.aiForm
-                    ? FormOverlayView(
-                        form: vm.form,
-                        strings: strings,
-                        showEnglishLabels: vm.role == 'student', // 학생: 한국어 라벨 아래 영어 / 담당자: 한국어만
-                      )
+                    ? _FormArea(vm: vm, strings: strings, loaded: vm.form != null, revealed: vm.formRevealed)
                     // CAIN_FORM=demo: 키워드 규칙 패널 (항상 펼침)
                     : FormLivePanel(form: vm.form, strings: strings),
               ),
@@ -293,6 +291,92 @@ class _CallBodyState extends State<_CallBody> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 3. 신청서 영역 (CAIN_FORM=api): 서류를 찾기 전에는 '대화를 듣고 필요한 서류를 찾는 중…'(작은 진행 표시)만.
+/// revealed가 false → true로 바뀌면 찾은 서류 카드가 먼저 나타나고(대화 영역), 잠시 뒤 원본 양식이 부드럽게 나타나며
+/// 인적사항 6칸 → 그 사이 대화로 나온 칸 순서로 한 칸씩 타이핑된다 (FormOverlayView.typeInitialValues)
+/// 화면을 열 때 이미 공개된 상태면 기다리지 않고 바로 보여 준다
+class _FormArea extends StatefulWidget {
+  final CallViewModel vm;
+  final AppStrings strings;
+  final bool loaded; // 신청서(form/current)를 한 번이라도 받았는지
+  final bool revealed;
+
+  const _FormArea({required this.vm, required this.strings, required this.loaded, required this.revealed});
+
+  @override
+  State<_FormArea> createState() => _FormAreaState();
+}
+
+class _FormAreaState extends State<_FormArea> {
+  static const _afterCard = Duration(milliseconds: 600); // 카드가 나타난 뒤 양식이 나타나기까지
+  late bool _show = widget.revealed; // [상태관리] 양식을 그리는지
+  bool _typeIn = false; // 이번에 공개되어 처음 값부터 타이핑할지
+  Timer? _timer;
+
+  /// [수업:4장 상태관리] didUpdateWidget: revealed가 false → true로 바뀐 순간 한 번만 Timer로 양식을 보여 준다
+  /// 처음 받은 신청서가 이미 공개 상태면(다시 연 통화·이전 문서) 기다리거나 타이핑하지 않고 바로 보여 준다
+  @override
+  void didUpdateWidget(covariant _FormArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_show || !widget.revealed || oldWidget.revealed) return;
+    if (!oldWidget.loaded) {
+      _show = true; // 바로 아래 build에서 그린다
+      return;
+    }
+    _timer?.cancel();
+    _timer = Timer(_afterCard, () {
+      if (!mounted) return;
+      setState(() {
+        _show = true;
+        _typeIn = true;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = widget.strings;
+    // [강의 밖] AnimatedSwitcher + FadeTransition·SizeTransition: '찾는 중' 한 줄 → 양식으로 부드럽게 바뀐다
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 600),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SizeTransition(sizeFactor: animation, alignment: Alignment.topCenter, child: child),
+      ),
+      child: _show
+          ? FormOverlayView(
+              key: const ValueKey('formOverlay'),
+              form: widget.vm.form,
+              strings: strings,
+              showEnglishLabels: widget.vm.role == 'student', // 학생: 한국어 라벨 아래 영어 / 담당자: 한국어만
+              typeInitialValues: _typeIn,
+            )
+          : Padding(
+              key: const ValueKey('findingDocuments'),
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(
+                      width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(strings.findingDocuments,
+                        style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary)),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -392,14 +476,19 @@ class _ConversationArea extends StatelessWidget {
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       children: [
-        // [흐름:요구사항분석 5] 양쪽 폰: 찾은 서류 카드 (한 줄로 접힘, 누르면 펼침)
-        if (vm.aiForm && vm.analysis?.notice != null)
-          _FoundNoticeCard(
-            key: ValueKey(vm.analysis!.noticeId),
-            analysis: vm.analysis!,
-            strings: strings,
-            lang: vm.myLanguage,
-          ),
+        // [흐름:요구사항분석 5] 양쪽 폰: 찾은 서류 카드 (한 줄로 접힘, 누르면 펼침). 서류를 찾은 뒤(revealed)에만 부드럽게 나타난다
+        // [강의 밖] AnimatedSwitcher: 자식이 바뀌면 페이드로 바꿔 그린다
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          child: vm.aiForm && vm.formRevealed && vm.analysis?.notice != null
+              ? _FoundNoticeCard(
+                  key: ValueKey(vm.analysis!.noticeId),
+                  analysis: vm.analysis!,
+                  strings: strings,
+                  lang: vm.myLanguage,
+                )
+              : const SizedBox.shrink(),
+        ),
         if (vm.room?.status == 'talking' && vm.messages.isEmpty && !listening)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
