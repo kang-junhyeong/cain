@@ -35,7 +35,8 @@ flutter run --dart-define-from-file=env.json                              # 학�
 flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담당자 폰 (한국어)
 ```
 
-비밀 파일(`env.json`, `lib/config/firebase_config.dart`) 준비와 Demo 모드는 [앱 README](cain/README.md)를 본다.
+비밀 파일(`env.json`, `lib/config/firebase_config.dart`) 준비, 실행 스위치 표(`CAIN_STT`·`CAIN_FORM`·`CAIN_NOTICE`·`CAIN_SCRIPT`), Demo 모드는 [앱 README](cain/README.md)를 본다.
+시연 영상 촬영(모드 A 실제 기능 / B `CAIN_SCRIPT=true` 대본 / C `CAIN_SCRIPT=auto` 자동)은 [`기획/촬영_준비물.md`](기획/촬영_준비물.md)를 본다.
 
 ## 기술 구성
 
@@ -48,7 +49,8 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 ## 현재 구현 범위
 
 - 통역·요약·사유 정리·음성은 실제 Gemini API를 쓴다. `CAIN_DEMO=true`로 실행하면 정해진 응답으로 바뀐다.
-- 신청서 칸 채우기는 담당자 발화의 키워드 규칙, 양식 찾기 3단계는 정해진 진행이다(시연용 Demo).
+- 신청서 칸 채우기는 기본(`CAIN_FORM=api`)이 Gemini 대화 분석이고, AI가 실패하면 키워드 규칙으로 대신 채운다(화면에 한 줄 표시). 대본 모드(`CAIN_SCRIPT=true`·`auto`)에서는 대본에 적힌 값이다(AI 아님).
+- 양식 찾기 3단계는 정해진 진행이다(시연용 Demo).
 - 장학금·담당 부서·신청서 양식은 시연용 데이터다.
 - 홈 화면의 서비스 카드·검색·설정 탭은 모양만 남았고, 장학금 문의 카드만 동작한다.
 - 실제 운영 전에는 담당자 자격 검증과 Firestore 접근 권한 제한이 필요하다.

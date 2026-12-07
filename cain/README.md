@@ -41,7 +41,8 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 ```
 
 - 학생 폰은 앱을 열면 바로 홈(영어), 담당자 폰은 바로 학생지원팀 통화 대기 화면(한국어)이 나온다.
-- 리허설은 두 폰 모두 `--dart-define=CAIN_NOTICE=demo`를 붙인다. 크롤러가 모은 실제 공지에는 `templateId`(좌표가 등록된 양식)가 없어서, 원본 양식 오버레이가 나오는 공지는 `assets/data/notices_demo.json`의 시연용 공지뿐이다.
+- `CAIN_NOTICE`는 기본값이 `demo`라서 리허설에 따로 붙이지 않는다. 크롤러가 모은 실제 공지에는 `templateId`(좌표가 등록된 양식)가 없어서, 원본 양식 오버레이가 나오는 공지는 `assets/data/notices_demo.json`의 시연용 공지뿐이다.
+- 시연 영상 촬영은 모드 A(기본) / B(`CAIN_SCRIPT=true`) / C(`CAIN_SCRIPT=auto`) 중에서 고른다. 두 폰은 같은 모드로 실행한다. 모드별 명령·촬영 순서: `기획/촬영_준비물.md`
 
 #### 실행 스위치 (`app_strings.dart`, 모두 `String.fromEnvironment`)
 
@@ -51,9 +52,13 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 | `CAIN_DEMO` | `false` | `true`: 번역·음성·대화 분석을 Demo로 | `bool.fromEnvironment` (`main.dart`) |
 | `CAIN_STT` | `live`: Gemini Live 연속 받아쓰기, 문장 단위 전송 | `device`: 폰 음성 인식(speech_to_text), 5초 침묵 전송 | `kSttMode` → `kLiveStt` |
 | `CAIN_FORM` | `api`: AI 대화 분석 + 병합 + '찾은 서류' 카드 + 원본 양식 오버레이 | `demo`: 키워드 규칙 + 기존 `FormLivePanel` | `kFormMode` → `kAiForm` |
-| `CAIN_NOTICE` | `firestore`: 크롤러가 채운 `notices` 컬렉션 | `demo`: `assets/data/notices_demo.json` 3건 | `kNoticeMode` |
+| `CAIN_NOTICE` | `demo`: `assets/data/notices_demo.json` 3건 **[시연 고정]** (Firestore 규칙 미배포·빈 컬렉션이면 읽기 실패) | `firestore`: 크롤러가 채운 `notices` 컬렉션 (읽기가 실패해도 분석은 빈 목록으로 계속) | `kNoticeMode` |
+| `CAIN_SCRIPT` | `off`: 실제 기능 | `true`: 받아쓰기는 실제, 대본 문장이면 번역·음성 파일·칸·카드·요약·사유를 대본 값으로 / `auto`: 마이크 없이 대본을 자막처럼 진행 **[시연 고정]** (`assets/demo/script.json`) | `kScriptMode` → `kScriptOn`, `kScriptAuto` |
+| `CAIN_SCRIPT_INTERVAL` | `3`: `auto`에서 내 차례가 오고 3초 뒤 자동 진행 | `0`: [다음 대사] 버튼만 / 다른 숫자(초) | `kScriptInterval` (`int.fromEnvironment`) |
+
+- `CAIN_NOTICE` 기본값은 `firestore`에서 `demo`로 바뀌었다(`fix/demo-video`). 두 번째 열은 "이전 동작"이 아니라 다른 값이다.
 - 학생 프로필(이름·학번 등)은 `lib/repositories/profile_repository.dart`의 `kDemoStudent`에 고정돼 있다.
-- 두 폰 시연 순서와 점검 항목: `cain/docs/two_phone_demo.md`, 촬영 순서: `기획/시연_체크리스트.md`
+- 두 폰 시연 순서와 점검 항목: `cain/docs/two_phone_demo.md`, 촬영 순서: `기획/시연_체크리스트.md`, 촬영 준비물(모드별 명령·순서표·녹화): `기획/촬영_준비물.md`, 장면별 기대·실제 비교: `기획/시연_검증_결과.md`
 
 ### 3. Demo / Api 모드
 
@@ -129,6 +134,7 @@ flutter run --dart-define-from-file=env.json --dart-define=CAIN_ROLE=staff # 담
 | `[흐름:통화요약 N]` | 통화 종료 → AI 5항목 요약 (1~5) | `screens/call_summary_screen.dart`, `repositories/api_translation_repository.dart` | `_CallSummaryScreenState._load()`, `TranslationRepository.summarize()`, `CallSummary.fromJson` |
 | `[흐름:요구사항분석 N]` | 통화 중 AI가 대화에서 공지·서류·칸 값을 찾아 신청서에 병합 → 양쪽 폰 '찾은 서류' 카드·원본 양식 오버레이 (1~5) | `viewmodels/call_view_model.dart`, `repositories/api_form_repository.dart`, `repositories/api_analysis_repository.dart`, `repositories/notice_repository.dart`, `widgets/form_overlay_view.dart` | `_scheduleAnalysis()`, `analyzeConversation()`, `rankNotices()`, `analyze()`, `mergeAnalysis()`, `watchAnalysis()` |
 | `[흐름:공지수집 N]` | 학교 장학공지 수집(앱 밖) → Firestore `notices` → 앱이 읽기 (앱 코드에는 3단계만 태그) | `tools/notice_crawler/crawler.py`, `services/notice_service.dart`, `repositories/firestore_notice_repository.dart` | `NoticeService.recent()`, `FirestoreNoticeRepository.latest()` |
+| `[흐름:시연대본 N]` | [시연 고정] 시연 영상용 대본 모드: 대본 읽기 → 대본 번역 → 음성 파일 → 칸·카드 → 자동 진행 (1~5) | `main.dart`, `models/demo_script.dart`, `repositories/script_*.dart`, `services/asset_audio_service.dart`, `viewmodels/call_view_model.dart`, `viewmodels/application_view_model.dart` | `LocalScriptRepository.load()`, `matchScript()`, `ScriptTranslationRepository.translate()`, `ScriptVoiceRepository.speak()`, `ScriptAnalysisRepository.analyze()`, `ScriptSttRepository.start()` |
 | `[흐름:신청서작성 N]` | 통화 중 칸 채움 → 신청 사유 → PDF 생성·수정·공유 (1~8) | `widgets/form_live_panel.dart`, `screens/form_work_screen.dart`, `screens/form_review_screen.dart`, `screens/form_edit_screen.dart`, `viewmodels/application_view_model.dart`, `repositories/demo_form_repository.dart`, `services/form_fill_service.dart` | `updateFromMessage()`, `startReview()`, `_polish()`, `confirm()`, `buildFile()`, `_edit()` |
 | `[수업:2장 Dart]` | Dart 문법 | `models/*.dart` | `factory ...fromJson`, `required this.x`, `get` |
 | `[수업:3장 레이아웃]` | 위젯 트리 | `screens/*.dart`, `widgets/*.dart`의 `build()` | `Scaffold`, `Column`, `ListView`, `Card` |
@@ -184,8 +190,10 @@ cain/
 ├── assets/data/*.json         services(홈 카드), contacts(담당 부서), scholarships(장학금),
 │                              notices_demo(시연용 공지 3건), glossary(용어 사전 45개)
 ├── assets/forms/              원본 신청서 PDF + form_map.json(칸 좌표·라벨 대응표)
-├── test/                      통역 통화·문장 전송·번역 검사·분석 병합·오버레이·공지 테스트
+├── assets/demo/               [시연 고정] script.json(시연 대본) + audio/*.wav(대본 번역 음성 16개)
+├── test/                      통역 통화·문장 전송·번역 검사·분석 병합·오버레이·공지·대본 모드·두 폰 흐름 테스트
 ├── tool/live_stt_check.dart   Gemini Live 받아쓰기 연결 점검 (dart run)
+├── tool/make_script_audio.dart 대본 음성을 Gemini TTS로 미리 생성 (한 번만 실행)
 └── lib/
     ├── main.dart              앱 시작, Repository 선택, MultiProvider, CainApp, _StartScreen
     ├── app_theme.dart         색·테마
@@ -207,9 +215,9 @@ cain/
 |---|---|---|---|
 | `lib/` | 앱 진입점 | `main.dart` | Firebase 초기화, Demo/Api 구현 선택, `MultiProvider` 등록, `_StartScreen` 첫 화면 분기 |
 | `lib/` | 공통 | `app_strings.dart`, `app_theme.dart` | 문구(`AppStrings(locale)`), 역할·언어 상수, 색 |
-| `models/` | Model | `localized_text.dart`, `service.dart`, `contact.dart`, `user_profile.dart`, `scholarship.dart`, `call_room.dart`, `call_message.dart`, `call_summary.dart`, `application_form.dart`(`ApplicationForm`, `FormFieldValue`, `FormStep`, `ReasonDraft`), `notice.dart`, `analysis_result.dart`(`AnalysisResult`, `AnalyzedField`, `AnalysisCandidate`), `glossary_term.dart`, `form_template.dart`(`FormTemplate`, `TemplateField`), `stt_event.dart`(`SttEvent`, `SttEventType`) | 필드 + 생성자 + `factory fromJson` (Firestore 저장 모델은 `toJson`) |
-| `services/` | Service | `ai_text_service.dart`, `voice_service.dart`, `gemini_models.dart`, `gemini_response.dart`, `speech_service.dart`, `live_stt_service.dart`, `cloud_call_service.dart`, `notice_service.dart`, `form_fill_service.dart` | Gemini HTTP·Live WebSocket, Firebase, 음성 인식, PDF |
-| `repositories/` | Repository | 계약: `translation_repository.dart`, `voice_repository.dart`, `call_repository.dart`, `form_repository.dart`, `scholarship_repository.dart`, `service_repository.dart`, `notice_repository.dart`(+ `rankNotices()`), `glossary_repository.dart`, `conversation_analysis_repository.dart`, `stt_repository.dart` / 구현: `api_translation_repository.dart`, `demo_translation_repository.dart`, `api_voice_repository.dart`, `demo_voice_repository.dart`, `firebase_call_repository.dart`, `demo_form_repository.dart`, `api_form_repository.dart`, `api_analysis_repository.dart`, `demo_analysis_repository.dart`, `demo_notice_repository.dart`, `firestore_notice_repository.dart`, `api_stt_repository.dart`(`LiveSttRepository`), `demo_scholarship_repository.dart`, `local_service_repository.dart` (`LocalGlossaryRepository`는 `glossary_repository.dart` 안) / 도우미: `segment_splitter.dart` / 단일 클래스: `profile_repository.dart`, `contact_repository.dart` | Service 결과(Map)를 Model로 바꾸고, Demo/Api 구현을 교체할 수 있게 한다 |
+| `models/` | Model | `localized_text.dart`, `service.dart`, `contact.dart`, `user_profile.dart`, `scholarship.dart`, `call_room.dart`, `call_message.dart`, `call_summary.dart`, `application_form.dart`(`ApplicationForm`, `FormFieldValue`, `FormStep`, `ReasonDraft`), `notice.dart`, `analysis_result.dart`(`AnalysisResult`, `AnalyzedField`, `AnalysisCandidate`), `glossary_term.dart`, `form_template.dart`(`FormTemplate`, `TemplateField`), `stt_event.dart`(`SttEvent`, `SttEventType`), `demo_script.dart`(`DemoScript`, `ScriptLine`, `ScriptPrompt`, `ScriptReason`) | 필드 + 생성자 + `factory fromJson` (Firestore 저장 모델은 `toJson`) |
+| `services/` | Service | `ai_text_service.dart`, `voice_service.dart`, `gemini_models.dart`, `gemini_response.dart`, `speech_service.dart`, `live_stt_service.dart`, `cloud_call_service.dart`, `notice_service.dart`, `form_fill_service.dart`, `asset_audio_service.dart` | Gemini HTTP·Live WebSocket, Firebase, 음성 인식, PDF, 대본 음성 파일 재생 |
+| `repositories/` | Repository | 계약: `translation_repository.dart`, `voice_repository.dart`, `call_repository.dart`, `form_repository.dart`, `scholarship_repository.dart`, `service_repository.dart`, `notice_repository.dart`(+ `rankNotices()`), `glossary_repository.dart`, `conversation_analysis_repository.dart`, `stt_repository.dart` / 구현: `api_translation_repository.dart`, `demo_translation_repository.dart`, `api_voice_repository.dart`, `demo_voice_repository.dart`, `firebase_call_repository.dart`, `demo_form_repository.dart`, `api_form_repository.dart`, `api_analysis_repository.dart`, `demo_analysis_repository.dart`, `demo_notice_repository.dart`, `firestore_notice_repository.dart`, `api_stt_repository.dart`(`LiveSttRepository`), `device_stt_repository.dart`, `fallback_stt_repository.dart`, `demo_scholarship_repository.dart`, `local_service_repository.dart` (`LocalGlossaryRepository`는 `glossary_repository.dart` 안) / [시연 고정] 대본 구현: `script_repository.dart`(`ScriptRepository`, `LocalScriptRepository`, `matchScript()`), `script_translation_repository.dart`, `script_voice_repository.dart`, `script_analysis_repository.dart`, `script_stt_repository.dart` / 도우미: `segment_splitter.dart` / 단일 클래스: `profile_repository.dart`, `contact_repository.dart` | Service 결과(Map)를 Model로 바꾸고, Demo/Api 구현을 교체할 수 있게 한다 |
 | `viewmodels/` | ViewModel | `profile_view_model.dart`, `home_view_model.dart`, `scholarship_inquiry_view_model.dart`, `staff_waiting_view_model.dart`, `call_view_model.dart`, `application_view_model.dart` / 도우미: `playback_queue.dart`(ChangeNotifier 아님) | `extends ChangeNotifier`. private 상태 + getter, `notifyListeners()`, `_disposed` |
 | `screens/` | View | 아래 5절 화면 표 | 화면과 그 화면 전용 private 위젯 |
 | `widgets/` | 공용 위젯 | `form_live_panel.dart`(통화·신청서 화면, `CAIN_FORM=demo`), `form_overlay_view.dart`(통화·신청서 화면, `CAIN_FORM=api`), `service_card.dart`(홈 탭·검색 탭) | 여러 화면이 함께 쓰는 위젯 |
@@ -244,9 +252,10 @@ flowchart TD
 | `CallRepository` | 항상 (Demo 없음) | `FirebaseCallRepository(CloudCallService)` |
 | `FormRepository` | `kAiForm`(`CAIN_FORM` ≠ `demo`, 기본) / `CAIN_FORM=demo` | `ApiFormRepository(service, fill, analysis, notices, glossary)` (`DemoFormRepository`를 `extends`, 칸 채우기만 AI 분석 + 병합으로 바꿈) / `DemoFormRepository(CloudCallService, FormFillService)` |
 | `ConversationAnalysisRepository` | `CAIN_DEMO` false(기본) / true | `ApiAnalysisRepository(AiTextService)` / `DemoAnalysisRepository` (`ApiFormRepository`에만 넘김) |
-| `NoticeRepository` | `kNoticeMode`: `firestore`(기본) / `demo` | `FirestoreNoticeRepository(NoticeService)` / `DemoNoticeRepository` (`assets/data/notices_demo.json`) |
+| `NoticeRepository` | `kNoticeMode`: `demo`(기본) / `firestore` | `DemoNoticeRepository` (`assets/data/notices_demo.json`) / `FirestoreNoticeRepository(NoticeService)` |
 | `GlossaryRepository` | 항상 | `LocalGlossaryRepository` (`assets/data/glossary.json`) |
-| `SttRepository` | 항상 만들어 등록. `CallScreen`이 `kLiveStt`일 때만 `CallViewModel(stt:)`에 넘긴다 | `LiveSttRepository(LiveSttService, glossary)` / `device`면 `stt: null` → 기존 `SpeechService` 경로 |
+| `SttRepository` | 항상 만들어 등록. `CallScreen`이 `kLiveStt` 또는 `kScriptAuto`일 때만 `CallViewModel(stt:)`에 넘긴다 | `FallbackSttRepository(primary: LiveSttRepository, fallback: DeviceSttRepository)` (Live 첫 연결이 실패하면 바로 폰 음성 인식, 화면 한 줄) / `device`면 `stt: null` → 기존 `SpeechService` 경로 / `CAIN_SCRIPT=auto`면 `ScriptSttRepository` |
+| 대본 모드 (`CAIN_SCRIPT=true`·`auto`) **[시연 고정]** | `kScriptOn` | 위 구현을 감싸 같은 계약으로 교체: `ScriptTranslationRepository(fallback: 실제 번역)`, `ScriptVoiceRepository(files: AssetAudioService, fallback: 실제 음성)`, `ScriptAnalysisRepository`(AI 아님). `auto`는 실제 번역·음성 자리에 Demo를 넣어 네트워크 없이 돈다 |
 | `ScholarshipRepository` | 항상 | `DemoScholarshipRepository` (`assets/data/scholarships.json`) |
 | `ServiceRepository` | 항상 | `LocalServiceRepository` (`assets/data/services.json`, 홈 카드) |
 
@@ -349,11 +358,26 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 |---|---|---|---|
 | 1 | `.github/workflows/notice-crawler.yml`, `tools/notice_crawler/crawler.py` | cron `'10 21 * * *'`(KST 06:10) + `workflow_dispatch` | GitHub Actions가 매일 크롤러 실행. 학교 홈페이지 장학공지(`board_id=15`) 목록 N쪽(기본 2) → 상세 글 (요청 사이 1.5초 대기) |
 | 2 | `tools/notice_crawler/parser.py`, `gemini.py`, `crawler.py` | 날짜·서류 추출, Firestore upsert | 정규식으로 마감·서류 추출(필요하면 Gemini 요약, `--no-ai`로 끔) → `expiresAt`(마감 + 7일, 마감 없으면 게시일 + 60일) → 서비스 계정으로 `notices/{koreatech_글번호}` `merge` 저장 → 마감 지난 글·게시판에서 사라진 글 삭제 |
-| 3 | `services/notice_service.dart`, `repositories/firestore_notice_repository.dart`, `main.dart` | `NoticeService.recent()` → `FirestoreNoticeRepository.latest()` | `CAIN_NOTICE=firestore`(기본): `collectedAt` 내림차순 50건 `get()` → `expiresAt`·마감이 지난 공지 제외 → 10분 캐시(통화 중 1.5초마다 분석해도 Firestore는 10분에 한 번) → `rankNotices()`의 입력 |
+| 3 | `services/notice_service.dart`, `repositories/firestore_notice_repository.dart`, `main.dart` | `NoticeService.recent()` → `FirestoreNoticeRepository.latest()` | `CAIN_NOTICE=firestore`(기본은 `demo`): `collectedAt` 내림차순 50건 `get()` → `expiresAt`·마감이 지난 공지 제외 → 10분 캐시(통화 중 1.5초마다 분석해도 Firestore는 10분에 한 번) → `rankNotices()`의 입력 |
 
 - 1·2단계는 Python이라 `[흐름:공지수집 1]`, `[흐름:공지수집 2]` 태그가 없다. `crawler.py` 첫머리 docstring의 "흐름:" 줄을 본다.
 - 공지는 통화 중 '찾은 서류' 카드에만 쓴다. 장학금 문의 화면은 바뀌지 않았다(공지 목록 없음).
-- 수집한 공지에는 `templateId`가 없어 원본 양식 오버레이가 나오지 않는다 → 리허설은 `CAIN_NOTICE=demo`.
+- 수집한 공지에는 `templateId`가 없어 원본 양식 오버레이가 나오지 않는다 → 기본값을 `CAIN_NOTICE=demo`로 바꿨다. `firestore`에서 읽기가 실패해도 분석은 빈 공지 목록으로 계속한다.
+
+#### 4-8. 시연대본 `[흐름:시연대본 N]` [시연 고정] (`CAIN_SCRIPT=true`·`auto`, 기본 `off`)
+
+시연 영상을 "어떤 상황에서도 같은 결과"로 찍기 위한 모드다. 계약(abstract Repository)은 그대로 두고 `main()`에서 Script 구현으로 바꿔 끼운다. 기본값 `off`에서는 이 코드가 쓰이지 않는다.
+
+| 단계 | 파일 | 함수 | 하는 일 |
+|---|---|---|---|
+| 1 | `main.dart`, `repositories/script_repository.dart`, `models/demo_script.dart` | `LocalScriptRepository.load()` → `DemoScript.fromJson` | `assets/demo/script.json`(대사 9개·안내·요약·사유·카드)을 한 번 읽어 캐시. `kScriptOn`이면 아래 구현을 등록 |
+| 2 | `repositories/script_translation_repository.dart`, `script_repository.dart` | `translate()` → `matchScript()` | 낱말 겹침(Dice, 한국어는 음절 2개씩)이 `matchThreshold`(0.6) 이상이면 대본 번역문, 아니면 실제 번역(`fallback`). 문장이 나뉘어 와도 문장별로 맞춘다. 요약·사유도 대본 값 |
+| 3 | `repositories/script_voice_repository.dart`, `services/asset_audio_service.dart` | `speak()` → `AssetAudioService.play()` | 대본 문장이면 `assets/demo/audio/*.wav` 재생 → 파일이 없거나 실패하면 실제 TTS → 그것도 실패하면 소리 없이 기다림(통화가 멈추지 않게) |
+| 4 | `repositories/script_analysis_repository.dart` | `analyze()` | **AI 아님.** 대화에 나온 대본 대사 순서대로 칸 값·'찾은 서류' 카드·확신도를 채움 |
+| 5 | `repositories/script_stt_repository.dart`, `viewmodels/call_view_model.dart`, `viewmodels/application_view_model.dart` | `ScriptSttRepository.start()`, `scriptAuto`·`autoAdvance`, `scriptEnd` | `auto`만: 마이크 대신 내 대사를 낱말 단위 자막으로 흘림. 내 차례 `CAIN_SCRIPT_INTERVAL`초 뒤 자동 진행(버튼 문구 [다음 대사]), 내 대사가 끝나면 통화 종료. 신청 사유도 같은 방식 |
+
+- 시험: `test/script_mode_test.dart`(대본 맞추기·음성 대체 순서·결정성), `test/demo_flow_test.dart`(메모리 두 폰으로 장면 01~07, A 실패 주입·B 두 번 비교·C 자동 진행)
+- 대본 음성은 `tool/make_script_audio.dart`가 Gemini TTS로 미리 만들었다(16개, 호출 23회, 약 $0.02).
 
 #### 4-4. 통화요약 `[흐름:통화요약 N]`
 
@@ -591,7 +615,7 @@ AI는 Gemini 하나를 세 경로(텍스트 HTTP, 음성 HTTP, 받아쓰기 Live
 
 - 홈 화면의 서비스 카드·AI 질문 카드·검색 결과·설정 탭 언어 목록은 **[시연 고정]** 모양만 남았고 누르면 아무 동작도 하지 않는다. 동작하는 것은 장학금 문의 카드와 검색 입력(목록 필터)뿐이다.
 - `AppStrings`는 한국어·영어 두 언어다. 학생 화면은 `kStudentLang`('en'), 담당자 화면은 'ko'로 고정이다.
-- 테스트: `flutter test` → 67개 통과, 1개 건너뜀 (실제 Gemini를 부르는 `live_translation_test.dart`는 키가 없으면 건너뜀). 새로 더한 테스트: `analysis_merge_test.dart`(병합 규칙), `form_overlay_test.dart`(좌표 변환), `segment_splitter_test.dart`(8초 강제 분할), `call_segment_test.dart`(문장 단위 전송·재생·차례 넘김), `firestore_notice_test.dart`(공지 변환·만료). 공지 수집기는 `tools/notice_crawler/tests/test_parser.py` 25개(Python)
+- 테스트: `flutter test` → **101개 통과, 1개 건너뜀** (`fix/demo-video` `7c8d317`, 2026-12-07. 실제 Gemini를 부르는 `live_translation_test.dart`는 키가 없으면 건너뜀). 시연 안정화로 더한 테스트: `demo_fallback_test.dart`(AI 실패 시 키워드 규칙·Live 실패 시 전환·공지 실패 시 분석 계속), `script_mode_test.dart`(대본 모드), `demo_flow_test.dart`(두 폰 장면 01~07). 그 전에 더한 테스트: `analysis_merge_test.dart`(병합 규칙), `form_overlay_test.dart`(좌표 변환), `segment_splitter_test.dart`(8초 강제 분할), `call_segment_test.dart`(문장 단위 전송·재생·차례 넘김), `firestore_notice_test.dart`(공지 변환·만료). 공지 수집기는 `tools/notice_crawler/tests/test_parser.py` 25개(Python)
 - 장학금 문의 화면은 바뀌지 않았다(공지 목록 없음). 수집한 공지는 통화 중 '찾은 서류' 카드에만 쓰인다.
 
 ### 10. 실제 구현 vs 시연용 목업 [시연 고정]
@@ -610,7 +634,8 @@ AI는 Gemini 하나를 세 경로(텍스트 HTTP, 음성 HTTP, 받아쓰기 Live
 | | 원본 양식 1쪽 이미지 위 실시간 오버레이 | `FormOverlayView`, `FormFillService.renderFirstPage()` |
 | | 학교 장학공지 매일 수집 → Firestore `notices` → 앱 읽기(10분 캐시) | `tools/notice_crawler`, `FirestoreNoticeRepository` |
 | **코드 안의 목업** | 신청서 칸 채우기(`CAIN_FORM=demo`, 또는 `CAIN_DEMO=true`의 분석): **AI 아님.** 말한 사람의 발화에서 키워드가 들리면 **정해진 문자열**을 넣는다 (예: 담당자 "12월"/"마감" → `12/11 17:00`, 학생 "second-year" → `2학년`) | `DemoFormRepository.updateFromMessage()`, `DemoAnalysisRepository.keywordFields()` |
-| | 시연용 공지 3건(`CAIN_NOTICE=demo`, 리허설에서 사용). 오버레이 양식(`templateId`)이 있는 공지는 이 중 1건뿐 | `DemoNoticeRepository` (`assets/data/notices_demo.json`) |
+| | 시연 대본 모드(`CAIN_SCRIPT=true`·`auto`): 대본 문장이면 번역문·음성·칸·카드·요약·사유가 **정해진 값**. 기본 `off`에서는 쓰이지 않는다 | `Script*Repository`, `assets/demo/script.json` |
+| | 시연용 공지 3건(`CAIN_NOTICE=demo`, 기본값). 오버레이 양식(`templateId`)이 있는 공지는 이 중 1건뿐 | `DemoNoticeRepository` (`assets/data/notices_demo.json`) |
 | | 양식 찾기 3단계: 웹에 접속하지 않고 1.5초마다 체크만 켠다. PDF는 앱 assets 파일 | `DemoFormRepository.findForm()` (`async*`/`yield`) |
 | | 장학금 찾기: 링크가 틀려도 데모 장학금 1건 | `DemoScholarshipRepository.findByUrl()` |
 | | 프로필·역할·언어 고정 (가입 화면 없음) | `kDemoStudent`·`kDemoStaff`, `kAppRole`, `kStudentLang` |
