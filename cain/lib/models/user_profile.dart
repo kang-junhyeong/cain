@@ -17,7 +17,7 @@ class UserProfile {
   final String email;
 
   // 학생만
-  // [시험:Q26] 인적사항 6칸(name·studentId·department·grade·phone·email)의 값이 이 필드에서 온다 (시연용 kDemoStudent)
+  // [시험:Q26] 인적사항 6칸 중 studentId·department·grade(학생만). name·phone·email은 위 공통 필드. 시연 값은 kDemoStudent
   final String? studentId;
   final String? department;
   final String? grade;

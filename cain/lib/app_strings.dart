@@ -48,6 +48,7 @@ const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: '
 /// [시험:Q04][시험:Q47] CAIN_SCRIPT 스위치: 시연 대본 모드 (off 기본 / true = B모드 / auto)
 const String kScriptMode = String.fromEnvironment('CAIN_SCRIPT', defaultValue: 'off');
 /// auto 모드에서 내 차례가 온 뒤 다음 대사를 자동 진행할 초 (int.fromEnvironment, 기본 3)
+/// [시험:Q04] CAIN_SCRIPT_INTERVAL → kScriptInterval (int.fromEnvironment, 기본 3)
 const int kScriptInterval = int.fromEnvironment('CAIN_SCRIPT_INTERVAL', defaultValue: 3);
 /// 신청서 칸 채우기를 AI 분석(ApiFormRepository)으로 할지 (CAIN_FORM이 demo가 아니면 true)
 const bool kAiForm = kFormMode != 'demo';
@@ -61,6 +62,7 @@ const bool kScriptAuto = kScriptMode == 'auto';
 /// [강의 밖] [자체 테스트 전용] CAIN_MIC=file: 실제 마이크 대신 assets/selftest/voice/의 대사 원문 음성(16kHz PCM)을
 /// 실시간 속도로 Live 받아쓰기에 흘려 넣는다 (services/file_mic_service.dart). 나머지 경로(받아쓰기 → 대본 매칭 → 번역 → 전송
 /// → 상대 재생 → 칸 채우기)는 그대로. 기본값 mic(끔): 촬영·발표 빌드에는 영향 없음. integration_test/로 두 폰을 자동 조작할 때만 켠다
+/// [시험:Q04] 자체 테스트 전용 CAIN_MIC → kFileMic (String.fromEnvironment, 'file'이면 true)
 const bool kFileMic = String.fromEnvironment('CAIN_MIC', defaultValue: 'mic') == 'file';
 
 /// [자체 테스트 전용] 횟수 집계용 로그 한 줄 ([DIAG] …). CAIN_MIC=file일 때만 찍는다 (촬영 빌드는 찍지 않음)

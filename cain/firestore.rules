@@ -1,4 +1,13 @@
-// 기획서 1-5 보안 규칙 (10장 4단원) — Phase 0에서 참여자 검사 추가
+// ===== [구조] firestore.rules =====
+// 역할: Firestore 보안 규칙. 로그인(익명)한 사용자만, 그리고 통화방 참여자(학생·담당자)만 그 방 데이터를 읽고 쓰게 막는다
+//       기획서 1-5 보안 규칙 (10장 4단원) — Phase 0에서 참여자 검사 추가
+// 계층: 서버 설정 (Firebase CLI로 배포. 앱에 묶여 들어가지 않는다)
+// 누가 나를 쓰나: Firestore 서버가 앱의 모든 읽기·쓰기 요청마다 검사한다 (CloudCallService·NoticeService가 보내는 요청)
+// 내가 쓰는 것: request.auth.uid(익명 로그인 uid), calls 문서의 status·studentUid·staffUid 필드
+// 관련 흐름: [흐름:앱시작 4] (익명 로그인) [흐름:장학금문의 4] (통화방 만들기) [흐름:통역통화 1] (대기 목록 읽기) [흐름:통역통화 2] (받기)
+//            [흐름:통역통화 5] [흐름:통역통화 6] [흐름:통역통화 7] (messages 하위 문서) [흐름:요구사항분석 4] (form·analysis) [흐름:공지수집 3] (notices 읽기)
+// 수업 개념: [수업:10장 Firebase] (10장 4단원 보안 규칙)
+//
 // 배포(리허설 직전, 팀 확인 후): cain 폴더에서
 //   firebase deploy --only firestore:rules --project <프로젝트 ID>
 //   (firebase.json에 "firestore": { "rules": "firestore.rules" } 항목이 있어야 한다)
@@ -13,21 +22,27 @@
 // - notices, formTemplates: 로그인한 사용자는 읽기만. 쓰기는 서비스 계정(공지 수집기, 규칙을 거치지 않음)만
 rules_version = '2';
 service cloud.firestore {
+  // 이 프로젝트 데이터베이스의 모든 문서 (아래 규칙 전체를 감싸는 바깥 틀)
   match /databases/{db}/documents {
+    // 로그인했는가 (앱은 시작할 때 익명 로그인한다: ProfileRepository.ensureSignedIn)
     function signedIn() {
       return request.auth != null;
     }
 
+    // room(통화방 데이터)의 학생 또는 담당자 본인인가 (staffUid가 아직 없으면 학생만 참여자)
     function isParticipant(room) {
       return signedIn() &&
         (room.studentUid == request.auth.uid ||
          room.get('staffUid', null) == request.auth.uid);
     }
 
+    // 통화방 calls/{callId}: 읽기(대기 중 요청 또는 참여자), 만들기(학생 본인), 갱신(참여자 또는 받기), 삭제 금지
     match /calls/{callId} {
+      // 읽기: 아직 아무도 안 받은 'calling' 방은 로그인한 누구나(담당자 대기 목록), 받은 뒤에는 참여자만
       allow read: if signedIn() &&
         (resource.data.status == 'calling' || isParticipant(resource.data));
 
+      // 만들기: 본인 uid를 studentUid로, status 'calling', staffUid 없음 (CloudCallService.addCall)
       allow create: if signedIn() &&
         request.resource.data.studentUid == request.auth.uid &&
         request.resource.data.status == 'calling' &&
@@ -46,19 +61,23 @@ service cloud.firestore {
          request.resource.data.status == 'talking' &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'staffUid']));
 
+      // 삭제: 아무도 못 한다
       allow delete: if false;
 
+      // 하위 문서 전부(messages, form/current, analysis/current): 부모 통화방의 참여자만 읽고 쓴다
       match /{sub=**} {
         allow read, write: if
           isParticipant(get(/databases/$(db)/documents/calls/$(callId)).data);
       }
     }
 
+    // 장학 공지 notices/{noticeId}: 로그인한 사용자는 읽기만 (쓰기는 공지 수집기 서비스 계정, 규칙을 거치지 않음)
     match /notices/{noticeId} {
       allow read: if signedIn();
       allow write: if false;
     }
 
+    // 양식 템플릿 formTemplates/{templateId}: 읽기만 (지금 앱 코드는 읽지 않는다 — 양식은 assets/forms/에서 읽는다)
     match /formTemplates/{templateId} {
       allow read: if signedIn();
       allow write: if false;

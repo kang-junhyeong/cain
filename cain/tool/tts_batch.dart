@@ -1,7 +1,14 @@
-// [강의 밖] [시연 고정] 음성 파일 만들기 도구 공용 (make_script_audio.dart·make_selftest_voice.dart가 쓴다. 앱에는 들어가지 않는다)
-// 무료 TTS 한도(모델마다 하루 10회)를 아끼려고 같은 언어 문장 여러 개를 한 번에 읽힌 뒤, 가장 긴 무음 구간에서 잘라 문장별 파일로 나눈다.
-// 잘린 조각은 Gemini 텍스트 모델(geminiTextModel)에 받아쓰기를 시켜 원문과 낱말 겹침 0.9 이상인지 확인한다 (틀리면 저장하지 않는다).
-// 키는 호출하는 쪽이 env.json에서 읽어 넘기고, 여기서는 출력하지 않는다.
+// ===== [구조] tts_batch.dart =====
+// 역할: [강의 밖] [시연 고정] 음성 파일 만들기 도구 공용 (앱에는 들어가지 않는다)
+//       무료 TTS 한도(모델마다 하루 10회)를 아끼려고 같은 언어 문장 여러 개를 한 번에 읽힌 뒤,
+//       텍스트 모델이 알려 준 줄 시작 시각 근처의 가장 긴 무음 구간에서 잘라 문장별 조각으로 나눈다.
+//       잘린 조각은 Gemini 텍스트 모델(geminiTextModel)에 받아쓰기를 시켜 원문과 낱말 겹침 0.9 이상인지 확인한다 (틀리면 저장하지 않는다).
+//       키는 호출하는 쪽이 env.json에서 읽어 넘기고, 여기서는 출력하지 않는다.
+// 계층: 개발 도구 공용 라이브러리
+// 누가 나를 쓰나: tool/make_script_audio.dart, tool/make_selftest_voice.dart (dart run으로 실행)
+// 내가 쓰는 것: 호출하는 쪽이 넘긴 TTS model, geminiTextModel (lib/services/gemini_models.dart), http, dart:typed_data(ByteData)
+// 관련 흐름: [흐름:시연대본 3] (만든 음성을 ScriptVoiceRepository가 재생)
+// 수업 개념: [강의 밖] (PCM·WAV 바이트 처리, 레코드 반환 타입)
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -10,8 +17,10 @@ import 'dart:typed_data';
 import 'package:cain/services/gemini_models.dart';
 import 'package:http/http.dart' as http;
 
+// Gemini REST 주소 (앱 AiTextService·VoiceService와 같음)
 const _base = 'https://generativelanguage.googleapis.com/v1beta';
 
+/// TTS 묶음 읽기 + 조각 자르기 + 받아쓰기 확인. 요청 수·글자 수·음성 길이를 세어 비용 추정에 쓴다
 class TtsBatch {
   final String key;
   final String model;
@@ -79,7 +88,7 @@ class TtsBatch {
     return list;
   }
 
-  /// 텍스트 모델에 음성 1개 + 질문. 503·429는 기다렸다 3번까지
+  /// 텍스트 모델에 음성 1개 + 질문. 200이 아니면 5·10·15초 기다리며 3번까지
   Future<String?> _askAudio(String question, Uint8List pcm, int rate, {bool json = false}) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       checkRequests++;
@@ -109,6 +118,7 @@ class TtsBatch {
     return null;
   }
 
+  /// TTS 호출 → (PCM16, 샘플레이트). 2번까지 시도(429는 30초씩 기다림), 하루 한도 초과면 바로 null
   Future<(Uint8List, int)?> _tts(String text, String voice) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       requests++;
@@ -276,6 +286,7 @@ List<Uint8List>? splitAtGaps(Uint8List pcm, int rate, int parts) {
   return splitAtTimes(pcm, rate, [for (final c in cuts) c / 50]);
 }
 
+/// 앞뒤 무음을 잘라 내되 0.15초씩은 남긴다 (전부 무음이면 그대로)
 Uint8List trimSilence(Uint8List pcm, int rate) {
   final lv = _levels(pcm, rate);
   final first = lv.indexWhere((v) => v >= _quiet);
@@ -288,6 +299,7 @@ Uint8List trimSilence(Uint8List pcm, int rate) {
   return Uint8List.fromList(pcm.sublist(start * 2, end * 2));
 }
 
+/// PCM16 mono 선형 보간 리샘플링 (예: TTS 24kHz → 가상 마이크 16kHz)
 Uint8List resample(Uint8List pcm, int from, int to) {
   if (from == to) return pcm;
   final src = ByteData.sublistView(pcm);
@@ -305,6 +317,7 @@ Uint8List resample(Uint8List pcm, int from, int to) {
   return out.buffer.asUint8List();
 }
 
+/// PCM16 mono 앞에 44바이트 WAV 머리말(RIFF·fmt·data)을 붙인다
 Uint8List pcmToWav(Uint8List pcm, int sampleRate) {
   final h = ByteData(44);
   void ascii(int o, String s) {

@@ -1,3 +1,11 @@
+# ===== [구조] pubspec.yaml =====
+# 역할: 앱 이름·버전, 쓰는 패키지(dependencies) 목록, 앱에 묶어 넣을 에셋(assets) 목록을 적는 프로젝트 설정 파일
+# 계층: 프로젝트 설정 (Dart 코드 아님)
+# 누가 나를 쓰나: flutter pub get(패키지 내려받기), flutter run·flutter build apk(에셋 묶기), flutter test·flutter analyze
+# 내가 쓰는 것: pub.dev 패키지, assets/ 폴더의 JSON·대본·음성·양식·폰트 파일
+# 관련 흐름: [흐름:앱시작 1] (firebase_core·provider) — 패키지마다 쓰는 곳은 그 위 한 줄 주석에 적었다
+# 수업 개념: [수업:6장 비동기HTTP] (http) [수업:7장 Provider MVVM] (provider) [수업:9장 장치연결] (speech_to_text)
+#            [수업:10장 Firebase] (firebase_core·firebase_auth·cloud_firestore). 그 밖의 패키지는 [강의 밖]
 name: cain
 description: AI 다국어 캠퍼스 생활 안내 앱 — 한국기술교육대학교
 
@@ -9,17 +17,25 @@ environment:
   sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
+  # Flutter SDK 자체 (위젯·Material)
   flutter:
     sdk: flutter
+  # [수업:7장 Provider MVVM] MultiProvider·Provider<T>.value(Repository 공유), ChangeNotifierProvider(ViewModel), context.watch/read
   provider: ^6.1.2
+  # 외부 링크 열기(launchUrl) — 장학금 공지·양식 원문 링크 (scholarship_inquiry·form_work·form_review 화면)
   url_launcher: ^6.3.0
+  # [수업:6장 비동기HTTP] Gemini REST 요청 (AiTextService.ask, VoiceService.speak)
   http: ^1.2.0
 
+  # [수업:9장 장치연결] 폰 음성 인식 (SpeechService) — CAIN_STT=device 경로, Live 첫 연결 실패 때 대체(FallbackSttRepository)
   speech_to_text: ^7.5.0
   # [강의 밖] AI 음성(Gemini PCM을 WAV로 감싼 bytes) 재생과 재생 완료 감지 (수업은 STT만 다룸)
   audioplayers: ^6.8.1
+  # [수업:10장 Firebase] Firebase.initializeApp (main)
   firebase_core: ^5.2.0
+  # [수업:10장 Firebase] 익명 로그인 signInAnonymously (CloudCallService ← ProfileRepository.ensureSignedIn)
   firebase_auth: ^7.1.0
+  # [수업:10장 Firebase] 두 폰 공유 상태 calls/{id}·messages·form·analysis 저장·snapshots 구독·트랜잭션 (CloudCallService), 공지 읽기(NoticeService)
   cloud_firestore: ^7.2.0
   # [강의 밖] 원본 신청서 PDF의 칸 좌표에 값 그리기 — Syncfusion Community License 필요
   syncfusion_flutter_pdf: ^35.2.15
@@ -29,20 +45,27 @@ dependencies:
   share_plus: ^13.3.1
   # [강의 밖] 결과 파일을 저장할 앱 문서 폴더 경로
   path_provider: ^2.1.6
+  # [강의 밖] (CLAUDE.md 패키지 허용 목록 밖) 원본 양식 PDF 1쪽을 이미지로 렌더링 — FormFillService.renderFirstPage → 통화 화면 양식 오버레이
   pdfx: ^2.11.1
+  # [강의 밖] (CLAUDE.md 패키지 허용 목록 밖) 마이크 PCM16 16kHz 스트림 — LiveSttService(Gemini Live 실시간 받아쓰기)
   record: ^7.2.0
 
 dev_dependencies:
+  # 단위·위젯 테스트 (test/ 폴더, flutter test)
   flutter_test:
     sdk: flutter
+  # flutter analyze 권장 규칙 묶음 (analysis_options.yaml)
   flutter_lints: ^3.0.0
   integration_test: # [강의 밖] [자체 테스트 전용] 실제 폰 두 대 자동 조작 (integration_test/)
     sdk: flutter
 
+# Flutter 빌드 설정: Material 아이콘, 앱에 묶어 넣을 에셋
 flutter:
   uses-material-design: true
 
+  # rootBundle로 읽는 파일 (여기 적은 경로만 앱에 들어간다)
   assets:
+    # 홈 카드(LocalServiceRepository)·담당 부서(ContactRepository)·장학금(DemoScholarshipRepository) 시연 데이터
     - assets/data/services.json
     - assets/data/contacts.json
     - assets/data/scholarships.json

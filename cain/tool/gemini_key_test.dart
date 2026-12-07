@@ -1,17 +1,26 @@
-// [강의 밖] Gemini 키·모델 단독 점검 스크립트 (앱 밖에서 실행)
-// 실행 (cain 폴더에서): dart run tool/gemini_key_test.dart
-// 앱(ai_text_service.dart, voice_service.dart)과 같은 URL·헤더·body로
-// 텍스트 모델과 TTS 모델을 실제로 각각 호출한다. 키는 출력하지 않는다.
+// ===== [구조] gemini_key_test.dart =====
+// 역할: [강의 밖] Gemini 키·모델 단독 점검 스크립트 (앱 밖에서 실행)
+//       앱(ai_text_service.dart, voice_service.dart)과 같은 URL·헤더·body로
+//       텍스트 모델과 TTS 모델을 실제로 각각 호출한다. 키는 출력하지 않는다.
+// 계층: 개발 도구 (앱에 들어가지 않는다. 이름은 _test지만 test/ 폴더 밖이라 flutter test 대상이 아니다)
+// 누가 나를 쓰나: 개발자 — cain 폴더에서 dart run tool/gemini_key_test.dart
+// 내가 쓰는 것: geminiTextModel·geminiTtsModel (lib/services/gemini_models.dart), geminiText·geminiAudio (lib/services/gemini_response.dart),
+//              http(get·post), env.json의 GEMINI_API_KEY (또는 --define)
+// 관련 흐름: 없음 (앱 실행 전 키·모델 점검. 앱에서 같은 호출은 AiTextService.ask·VoiceService.speak)
+// 수업 개념: [강의 밖] (dart:io 스크립트). 요청 모양은 [수업:6장 비동기HTTP] [수업:11장 AI활용]과 같다
 import 'dart:convert';
 import 'dart:io';
 import 'package:cain/services/gemini_models.dart';
 import 'package:cain/services/gemini_response.dart';
 import 'package:http/http.dart' as http;
 
+// 키: main에서 --define 또는 env.json으로 채운다 (출력하지 않는다)
 String apiKey = '';
 const _base = 'https://generativelanguage.googleapis.com/v1beta';
+// 요청 헤더: 전역 final은 처음 쓸 때 만들어지므로, main에서 apiKey를 채운 뒤 쓰면 키가 들어간다
 final _headers = {'x-goog-api-key': apiKey, 'Content-Type': 'application/json'};
 
+/// 키 읽기 → 모델 목록 → [1] 텍스트 호출 → [2] TTS 세 문장 호출 → 결과 출력 (하나라도 실패면 exitCode 1)
 Future<void> main() async {
   // [강의 밖] 터미널의 오래된 환경변수를 피하고 스크립트 기준 env.json을 읽는다.
   const definedKey = String.fromEnvironment('GEMINI_API_KEY');
@@ -82,7 +91,8 @@ Future<void> main() async {
         },
       },
     });
-    // voice_service.dart와 같은 경로: candidates[0].content.parts[0].inlineData (없으면 음성 없음)
+    // voice_service.dart와 같은 함수 geminiAudio: parts에서 inlineData(mimeType audio/…)를 찾는다
+    // inline이 null = HTTP 호출 실패(res == null). 응답에 음성 조각이 없으면 geminiAudio가 FormatException을 던진다
     final inline = res == null
         ? null
         : geminiAudio(http.Response.bytes(utf8.encode(jsonEncode(res)), 200));

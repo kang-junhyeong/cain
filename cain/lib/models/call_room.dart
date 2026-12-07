@@ -19,7 +19,7 @@ class CallRoom {
   final String staffLang; // 'ko'
   // [시험:Q10] 담당자가 받으면 CallRepository.accept 트랜잭션이 'talking'으로 바꾼다
   final String status; // 'calling' | 'talking' | 'ended'
-  // [시험:Q21][시험:Q46] 차례: 듣는 폰이 마지막 문장 재생 후 ackSegment 트랜잭션에서만 바뀐다
+  // [시험:Q21][시험:Q46] 차례: 듣는 폰이 마지막 문장 재생 후 재생 확인 트랜잭션(live: ackSegment / device: acknowledgeTurn)에서만 바뀐다
   final String turn; // 'student' | 'staff' ★ 차례의 유일한 기준
   final DateTime? createdAt; // serverTimestamp는 내 폰 첫 snapshot에서 null
   final bool studentReady;

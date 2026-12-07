@@ -73,7 +73,7 @@ class ScriptAnalysisRepository implements ConversationAnalysisRepository {
     }
     // 3) 대본 순서대로 매칭된 대사의 칸 값
     // [흐름:시연대본 4] 카드(서류 찾음)는 revealsForm 대사(학생 1번)가 확정된 뒤에만. 그 대사를 건너뛰고 뒤 대사를 말했으면 그때
-    // [시험:Q27] 대본의 revealsForm 대사(l1_student_apply) 위치. 매칭되면 noticeId·confidence(cardConfidence 0.82 이상)가 생겨 AnalysisResult.revealsForm이 true
+    // [시험:Q27] revealsForm 대사(l1_student_apply) 위치. 이 대사나 그 뒤 대사가 매칭되면 noticeId + confidence(마지막 대사의 cardConfidence, 1번은 0.82)가 생겨 AnalysisResult.revealsForm(0.7 이상)이 true
     final revealAt = script.lines.indexWhere((l) => l.revealsForm); // 없으면 -1: 첫 대사부터
     ScriptLine? last;
     var found = false;

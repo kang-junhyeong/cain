@@ -351,7 +351,7 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 | 4 | `repositories/api_form_repository.dart`, `services/cloud_call_service.dart` | `setAnalysis()`, `mergeAnalysis()` → `updateForm()` | 고른 공지가 직전과 다르면 `intentChanged`로 보정 → `analysis/current`에 `set()` → 병합 규칙으로 바꿀 칸만 `form/current` update: ① 학생이 고친 칸(`source 'student'`)·프로필 칸은 덮어쓰지 않음 ② 의도가 바뀌면 `noticeId` 교체, 이번에 다시 안 나온 통화 칸은 지우지 않고 `stale` ③ 같은 서류에서 확신도가 더 낮은 새 값은 무시(미리 보기 값은 예외) ④ 근거 발화(`evidenceMessageId`)가 없는 값은 쓰지 않음 ⑤ 미리 보기 값은 그 차례의 발화가 분석에 들어왔는데 결과에 없으면 지움(말하지 않은 값이 남지 않게) |
 | 5 | `viewmodels/call_view_model.dart`, `screens/call_screen.dart`, `widgets/form_overlay_view.dart`, `screens/form_work_screen.dart` | `watchAnalysis()` listen → `_FoundNoticeCard`, `FormOverlayView` | **양쪽 폰**이 `analysis/current`를 구독 → '찾은 서류' 카드(공지 제목: 학생 영어 / 담당자 한국어, 마감, 서류, 확신도, 서류가 바뀌면 "다른 서류" 안내). 원본 양식 1쪽 이미지(`loadPageImage` → `FormFillService.renderFirstPage`: rootBundle bytes → pdfx `openData`, 한 번만 렌더링) 위에 `Positioned`로 값을 겹쳐 보여 줌(학생만 영어 라벨, 통합 통화 화면에 항상 펼침). 새 값은 한 글자씩 타이핑(35ms) + 2초 강조 + 자동 스크롤, 확신도 0.7 미만은 '확인 중'(점선), 프로필 칸은 '프로필에서 가져옴'. 이미지를 못 열면 칸 목록 카드 |
 
-화살표 요약: (학생 폰) 발화 → `_updateForm()` → `_scheduleAnalysis()`(1.5초) → `analyzeConversation()` → `latest()` → `rankNotices()` → `analyze()`(Gemini JSON) → `setAnalysis()` → `mergeAnalysis()` → `updateForm()` → (양쪽 폰) `watchAnalysis()`/`watchForm()` snapshots → `_FoundNoticeCard`, `FormOverlayView`
+화살표 요약: (학생 폰) 발화 → `_updateForm()` → `_runAnalysis()`(디바운스 없이 바로) → `analyzeConversation()` → `latest()` → `rankNotices()` → `analyze()`(Gemini JSON) → `setAnalysis()` → `mergeAnalysis()` → `updateForm()` → (양쪽 폰) `watchAnalysis()`/`watchForm()` snapshots → `_FoundNoticeCard`, `FormOverlayView`
 
 #### 4-7. 공지수집 `[흐름:공지수집 N]` (앱 밖 + 앱)
 
@@ -359,7 +359,7 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 |---|---|---|---|
 | 1 | `.github/workflows/notice-crawler.yml`, `tools/notice_crawler/crawler.py` | cron `'10 21 * * *'`(KST 06:10) + `workflow_dispatch` | GitHub Actions가 매일 크롤러 실행. 학교 홈페이지 장학공지(`board_id=15`) 목록 N쪽(기본 2) → 상세 글 (요청 사이 1.5초 대기) |
 | 2 | `tools/notice_crawler/parser.py`, `gemini.py`, `crawler.py` | 날짜·서류 추출, Firestore upsert | 정규식으로 마감·서류 추출(필요하면 Gemini 요약, `--no-ai`로 끔) → `expiresAt`(마감 + 7일, 마감 없으면 게시일 + 60일) → 서비스 계정으로 `notices/{koreatech_글번호}` `merge` 저장 → 마감 지난 글·게시판에서 사라진 글 삭제 |
-| 3 | `services/notice_service.dart`, `repositories/firestore_notice_repository.dart`, `main.dart` | `NoticeService.recent()` → `FirestoreNoticeRepository.latest()` | `CAIN_NOTICE=firestore`(기본은 `demo`): `collectedAt` 내림차순 50건 `get()` → `expiresAt`·마감이 지난 공지 제외 → 10분 캐시(통화 중 1.5초마다 분석해도 Firestore는 10분에 한 번) → `rankNotices()`의 입력 |
+| 3 | `services/notice_service.dart`, `repositories/firestore_notice_repository.dart`, `main.dart` | `NoticeService.recent()` → `FirestoreNoticeRepository.latest()` | `CAIN_NOTICE=firestore`(기본은 `demo`): `collectedAt` 내림차순 50건 `get()` → `expiresAt`·마감이 지난 공지 제외 → 10분 캐시(통화 중 확정 문장마다 분석해도 Firestore는 10분에 한 번) → `rankNotices()`의 입력 |
 
 - 1·2단계는 Python이라 `[흐름:공지수집 1]`, `[흐름:공지수집 2]` 태그가 없다. `crawler.py` 첫머리 docstring의 "흐름:" 줄을 본다.
 - 공지는 통화 중 '찾은 서류' 카드에만 쓴다. 장학금 문의 화면은 바뀌지 않았다(공지 목록 없음).
@@ -596,7 +596,7 @@ AI는 Gemini 하나를 세 경로(텍스트 HTTP, 음성 HTTP, 받아쓰기 Live
 
 **한 줄 결론**: 통화 중 AI가 대화에서 요구사항을 찾아 칸을 채우고, 통화 후 신청 사유를 말로 받아 AI로 정리한 뒤, 원본 PDF 양식에 채워 수정·공유한다.
 
-**본문**: 통화 시작 때 `initFromProfile()`이 프로필 6칸을 채운다. 기본(`CAIN_FORM=api`)에서는 통화 중 학생 폰의 `_updateForm()`이 발화마다 `_scheduleAnalysis()`로 1.5초 디바운스 분석을 예약하고, `ApiFormRepository.analyzeConversation()`이 공지 후보(`rankNotices`) + Gemini 분석 → `analysis/current` 저장 → `mergeAnalysis()` 병합으로 `form/current`를 갱신한다(`[흐름:요구사항분석 1~5]`). 양쪽 폰은 '찾은 서류' 카드와 원본 양식 이미지 위 오버레이(`FormOverlayView`)로 실시간으로 본다. `CAIN_FORM=demo`면 `updateFromMessage()`가 키워드(재학증명서, 12월, 이메일 등)로 칸을 채우고 `FormLivePanel`이 `watchForm` 스트림으로 새 칸을 강조한다. 요약 후 `FormWorkScreen`에서 `ApplicationViewModel.start()`가 양식 찾기 3단계를 보여 주고, `startReview()`가 질문 음성 → 듣기 → `_polish()`(AI 정리 + 역번역)를 진행한다. 다른 빈 칸은 `Form` + `validator`로 받고 `_formKey.currentState!.validate()` 뒤 `confirm()`이 `saveStudentAnswers()`로 저장한다. `FormReviewScreen._load()`는 `buildFile()`로 원본 PDF에 값을 채워 미리보기하고, 수정은 `push<Map<String, String>>` / `pop` 왕복, 공유는 `SharePlus`로 한다.
+**본문**: 통화 시작 때 `initFromProfile()`이 프로필 6칸을 채운다. 기본(`CAIN_FORM=api`)에서는 통화 중 학생 폰의 `_updateForm()`이 확정 문장마다 `_runAnalysis()`로 디바운스 없이 바로 분석하고, `ApiFormRepository.analyzeConversation()`이 공지 후보(`rankNotices`) + Gemini 분석 → `analysis/current` 저장 → `mergeAnalysis()` 병합으로 `form/current`를 갱신한다(`[흐름:요구사항분석 1~5]`). 양쪽 폰은 '찾은 서류' 카드와 원본 양식 이미지 위 오버레이(`FormOverlayView`)로 실시간으로 본다. `CAIN_FORM=demo`면 `updateFromMessage()`가 키워드(재학증명서, 12월, 이메일 등)로 칸을 채우고 `FormLivePanel`이 `watchForm` 스트림으로 새 칸을 강조한다. 요약 후 `FormWorkScreen`에서 `ApplicationViewModel.start()`가 양식 찾기 3단계를 보여 주고, `startReview()`가 질문 음성 → 듣기 → `_polish()`(AI 정리 + 역번역)를 진행한다. 다른 빈 칸은 `Form` + `validator`로 받고 `_formKey.currentState!.validate()` 뒤 `confirm()`이 `saveStudentAnswers()`로 저장한다. `FormReviewScreen._load()`는 `buildFile()`로 원본 PDF에 값을 채워 미리보기하고, 수정은 `push<Map<String, String>>` / `pop` 왕복, 공유는 `SharePlus`로 한다.
 
 #### Q10. 앱이 시작되어 첫 화면이 결정되는 과정을 설명하시오
 

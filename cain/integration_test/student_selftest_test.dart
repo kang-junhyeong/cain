@@ -1,7 +1,16 @@
-// [강의 밖] [자체 테스트 전용] 학생 폰 자동 시연 (R5CT221071T). 빌드 옵션: CAIN_SCRIPT=true CAIN_MIC=file (역할 기본 학생)
-// 홈 → 장학금 문의 → 통화 요청 → 차례마다 [말하기 시작](가상 마이크가 대사 원문 음성을 흘려 넣음) → (7번 뒤 자동 종료) 요약
-// → 신청서 → 사유 → PDF 미리보기 → 내용 수정(연락처) → 다시 생성 → 다운로드(공유 창)
-// 담당자 폰과의 순서는 Firestore 상태(turn·revealed)가 화면에 반영되는 것(버튼 켜짐·양식 등장)을 기다려 맞춘다
+// ===== [구조] student_selftest_test.dart =====
+// 역할: [강의 밖] [자체 테스트 전용] 학생 폰 자동 시연 (R5CT221071T). 빌드 옵션: CAIN_SCRIPT=true CAIN_MIC=file (역할 기본 학생)
+//       확인하는 것: 홈 → 장학금 문의 → 통화 요청 → 차례마다 [말하기 시작](가상 마이크가 대사 원문 음성을 흘려 넣음)
+//       → '확인 중'·찾은 서류 카드·양식 등장 → (7번 뒤 자동 종료) 요약 → 신청서 → 사유 → PDF 미리보기
+//       → 내용 수정(연락처) → 다시 생성 → 다운로드(공유 창)가 끝까지 이어지고, 캡처마다 오류 문구가 없는지
+//       담당자 폰과의 순서는 Firestore 상태(turn·revealed)가 화면에 반영되는 것(버튼 켜짐·양식 등장)을 기다려 맞춘다
+// 계층: 통합 테스트 (integration_test, 실제 폰 + 실제 Firebase)
+// 누가 나를 쓰나: tool/selftest/run_selftest.sh → flutter build apk --debug -t integration_test/student_selftest_test.dart (실제 폰에 설치·실행)
+// 내가 쓰는 것: app.main (lib/main.dart), CallScreen(callId), FormOverlayView, FirebaseFirestore(calls/{id}/form/current 읽기),
+//              selftest_common.dart (mark·shot·waitUntil·tapButton 등)
+// 관련 흐름: [흐름:장학금문의 N] [흐름:통역통화 N] [흐름:요구사항분석 N] [흐름:통화요약 N] [흐름:신청서작성 N] [흐름:시연대본 N]
+// 관련 시험 문제: [시험:Q09] [시험:Q11] [시험:Q27] [시험:Q30] [시험:Q46] [시험:Q47]
+// 수업 개념: [강의 밖] (integration_test, 테스트에서 Firestore 직접 읽기)
 import 'dart:convert';
 import 'package:cain/main.dart' as app;
 import 'package:cain/screens/call_screen.dart';
@@ -14,10 +23,12 @@ import 'selftest_common.dart';
 
 const _lines = 4; // 학생 통화 대사 수 (script.json 1·3·5·7번)
 
+/// 학생 폰 시연 전체를 testWidgets 하나로 실행한다 (fullyLive: 가짜 시간이 아니라 실제 시간으로 그린다)
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
+  // 확인: 홈부터 PDF 공유 창까지 학생 쪽 시연 순서가 끝까지 진행되는지 (각 단계는 버튼 켜짐·문구 등장으로 판단)
   testWidgets('학생 폰 시연 전체', (tester) async {
     mark('START student');
     app.main();
@@ -35,11 +46,13 @@ void main() {
     await shot(tester, 'student_02_inquiry');
     await tapButton(tester, 'Start interpreted call');
 
+    // 통화 화면이 뜨면 CallScreen 생성자로 받은 callId를 꺼내 Firestore 신청서 문서를 직접 읽을 준비
     await waitUntil(tester, () => find.byType(CallScreen).evaluate().isNotEmpty, label: 'call screen');
     final callId = tester.widget<CallScreen>(find.byType(CallScreen)).callId;
     mark('CALL $callId');
     final formRef =
         FirebaseFirestore.instance.collection('calls').doc(callId).collection('form').doc('current');
+    // form/current의 revealed와 주요 칸 값을 logcat에 찍는다 (칸이 제대로 채워졌는지 PC에서 확인)
     Future<void> dumpForm(String when) async {
       try {
         final d = (await formRef.get()).data() ?? const {};
@@ -52,10 +65,12 @@ void main() {
       }
     }
 
+    // 통화 시작: 서류를 찾는 중이라는 안내가 보이면 첫 캡처
     await waitUntil(tester, () => visible('Listening to find the documents you need…'), label: 'finding');
     await shot(tester, 'student_03_call_start');
     await dumpForm('call_start');
 
+    // 학생 대사 4개: [Start speaking]이 켜지면(내 차례) 누르고, [Done speaking]이 사라지면(차례 끝) 다음 대사
     for (var n = 1; n <= _lines; n++) {
       final ok = await waitUntil(tester, () => buttonEnabled('Start speaking'),
           label: 'student ready $n', timeout: const Duration(seconds: 150));
@@ -99,6 +114,7 @@ void main() {
     await shot(tester, 'student_20_summary');
     await tapButton(tester, 'Write the application');
 
+    // 신청서 작성: 양식 찾기 3단계 → [Next] → 신청 사유 말하기(가상 마이크) → 정리된 사유 [That's right]
     await Future<void>.delayed(const Duration(seconds: 3));
     await shot(tester, 'student_21_formwork');
     await waitButtonScrolling(tester, 'Next: Review information', timeout: const Duration(seconds: 60));
@@ -112,6 +128,7 @@ void main() {
     await shot(tester, 'student_23_reason_draft');
     await tapButton(tester, "That's right");
 
+    // PDF 미리보기: [Edit content]가 켜지면 PDF 생성이 끝난 것
     await waitUntil(tester, () => visible('Review application') && buttonEnabled('Edit content'),
         label: 'pdf review', timeout: const Duration(seconds: 60));
     await Future<void>.delayed(const Duration(seconds: 4)); // PDF 그리기

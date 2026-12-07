@@ -1,8 +1,20 @@
+// ===== [구조] demo_flow_test.dart =====
+// 역할: 시연 장면 01~07(장학금 문의 → 담당자 받기 → 통역 통화 7줄 → 요약 → 양식 찾기·신청 사유 → PDF 채우기)을
+//       실행 모드 A·B·C별로 끝까지 돌려, 결과가 대본(assets/demo/script.json)과 맞는지 확인한다.
 // [시연 고정] 장면 01~07 전체 흐름을 메모리에서 두 폰(학생·담당자 ViewModel 2개)으로 돌리는 시험.
 //   A: 실제 기능 경로 + 실패 주입 (Live 첫 연결 실패, 공지 permission-denied, AI 분석 429)
 //   B: CAIN_SCRIPT=true — 받아쓰기는 사람 말(받아쓰기 차이·문장 나눔 포함), 번역·음성·칸·카드는 대본. 두 번 돌려 결과 비교
 //   C: CAIN_SCRIPT=auto — 마이크 없이 ScriptSttRepository + 자동 진행 간격
 // 실제 Firebase·Gemini·마이크·스피커는 쓰지 않는다. Firestore 트랜잭션 규칙은 MemCalls가 cloud_call_service.dart와 같게 흉내 낸다.
+// 계층: 테스트 (통합 흐름 테스트, ViewModel 여러 개를 함께 돌린다)
+// 누가 나를 쓰나: flutter test test/demo_flow_test.dart (모드별 결과를 print로 남긴다)
+// 내가 쓰는 것: ScholarshipInquiryViewModel(lookup·startCall), StaffWaitingViewModel(start·accept), CallViewModel, ApplicationViewModel(start·startReview),
+//               ScriptTranslationRepository·ScriptAnalysisRepository·ScriptSttRepository·ScriptVoiceRepository, FallbackSttRepository,
+//               FormFillService.fillBytes, splitSentences, test/support/mem_cloud.dart(MemCloud·MemFormRepository 등)
+// 관련 흐름: [흐름:장학금문의 3] [흐름:장학금문의 4] [흐름:통역통화 1]~[흐름:통역통화 8] [흐름:요구사항분석 1]~[흐름:요구사항분석 5]
+//            [흐름:통화요약 2] [흐름:신청서작성 2]~[흐름:신청서작성 6] [흐름:시연대본 1]~[흐름:시연대본 5]
+// 관련 시험 문제: [시험:Q06] (main.dart와 같은 조합으로 구현 교체) [시험:Q27] (1번 대사로 서류 공개) [시험:Q29] [시험:Q34] (fillBytes) [시험:Q47] (B모드 대본)
+// 수업 개념: [수업:7장 Provider MVVM] (Repository 교체) [수업:8장 실시간통신] [시연 고정] [강의 밖] (flutter_test)
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -41,6 +53,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/mem_cloud.dart';
 
 // ───────── 가짜 Firestore 통화방 (cloud_call_service.dart 트랜잭션 규칙과 같게) ─────────
+/// 메모리 통화방: createCall·accept·sendSegment·finishTurn·ackSegment를 트랜잭션 규칙대로 처리하고 log에 남긴다 (device 경로 함수는 안 씀)
 class MemCalls implements CallRepository {
   final _rooms = StreamController<CallRoom>.broadcast();
   final _messages = StreamController<List<CallMessage>>.broadcast();
@@ -53,6 +66,7 @@ class MemCalls implements CallRepository {
   bool studentReady = false, staffReady = false, speakerDone = false;
   String? pendingMessageId, activeTurnId, turnLastMessageId;
 
+  /// 지금 통화방 상태를 CallRoom 하나로 만든다 (calling이면 staffUid 없음)
   CallRoom get room => CallRoom(
         id: 'call1',
         studentUid: 'stu',
@@ -132,6 +146,7 @@ class MemCalls implements CallRepository {
   @override
   Future<List<CallMessage>> getMessages(String callId) async => List.of(history);
 
+  /// 같은 messageId는 무시, 내 차례 + 같은 차례 id(또는 새 차례)일 때만 저장
   @override
   Future<void> sendSegment(String callId,
       {required String messageId,
@@ -160,6 +175,7 @@ class MemCalls implements CallRepository {
     _emit();
   }
 
+  /// 마지막 문장 id만 표시 (turn은 바꾸지 않음)
   @override
   Future<void> finishTurn(String callId,
       {required String turnId, required String lastMessageId, required String role}) async {
@@ -169,6 +185,7 @@ class MemCalls implements CallRepository {
     _emit();
   }
 
+  /// 문장을 played로, 그것이 마지막 문장이고 speakerDone이면 turn을 넘긴다 (log에 'turn→역할')
   @override
   Future<void> ackSegment(String callId, String messageId, String role) async {
     final i = history.indexWhere((m) => m.id == messageId);
@@ -194,6 +211,7 @@ class MemCalls implements CallRepository {
     _emit();
   }
 
+  /// CAIN_STT=device 경로 함수: 이 시험은 live 경로만 쓰므로 불리면 실패
   @override
   Future<void> acknowledge(String callId, String messageId, String role) => throw UnimplementedError('device 모드');
   @override
@@ -208,7 +226,7 @@ class MemCalls implements CallRepository {
 }
 
 // ───────── 사람이 말하는 것을 흉내 내는 받아쓰기 ─────────
-/// 차례마다 다음 문장을 내보낸다. splitSentences면 Live처럼 문장마다 확정, noisy면 받아쓰기 차이(소문자·문장부호 없음)
+/// 차례마다 다음 문장을 내보낸다. bySentence면 splitSentences로 나눠 Live처럼 문장마다 확정, noisy면 받아쓰기 차이(소문자·문장부호 없음)
 class HumanStt implements SttRepository {
   final List<String> say;
   final bool bySentence;
@@ -282,6 +300,7 @@ class MockApiTranslation implements TranslationRepository {
       ReasonDraft(korean: '[ko] $text', backTranslation: text);
 }
 
+/// 실제 TTS 자리 기록용 가짜 음성 (A모드 음성, B·C모드에서 대본 음성 파일이 없을 때의 fallback)
 class RecordVoice implements VoiceRepository {
   final spoken = <String>[];
   @override
@@ -301,6 +320,7 @@ class DiskFiles extends Fake implements AssetAudioService {
   Future<void> stop() async {}
 }
 
+/// 폰 음성 인식 자리 (live 경로라 준비·정지만)
 class IdleSpeech extends Fake implements SpeechService {
   @override
   Future<bool> prepare() async => true;
@@ -308,6 +328,7 @@ class IdleSpeech extends Fake implements SpeechService {
   Future<void> stop() async {}
 }
 
+/// assets/demo/script.json을 rootBundle 대신 파일에서 바로 읽는 대본 저장소
 class FileScriptRepository implements ScriptRepository {
   DemoScript? _cache;
   @override
@@ -316,6 +337,7 @@ class FileScriptRepository implements ScriptRepository {
 }
 
 // ───────── 장면별 결과 기록 ─────────
+/// 대사 하나가 끝난 뒤의 결과: 받은 번역문, 신청서 통화 칸, 찾은 서류 카드·확신도
 class LineResult {
   final String id;
   final String heard; // 받은 폰 말풍선(번역문). 문장이 나뉘면 ' / '로 잇는다
@@ -327,6 +349,7 @@ class LineResult {
   String toString() => '$id | $heard | $fields | $card ${cardConfidence ?? ''}';
 }
 
+/// 모드 한 번 실행 결과: 장면별 한 줄, 대사별 결과, 요약, 신청 사유, 화면 알림, 재생한 음성 파일
 class FlowResult {
   final scenes = <String, String>{}; // 장면 → 실제 결과 한 줄
   final lines = <LineResult>[];
@@ -337,15 +360,19 @@ class FlowResult {
   final staffAudio = <String>[];
 }
 
+/// 실행 모드: a = 실제 기능 경로 + 실패 주입, b = CAIN_SCRIPT=true, c = CAIN_SCRIPT=auto
 enum Mode { a, b, c }
 
+// 시험 목록: 모드 A·B·C testWidgets 3개
 void main() {
+  // 대본(script.json)은 setUpAll에서 한 번 읽어 s에 둔다
   final script = FileScriptRepository();
   late DemoScript s;
   setUpAll(() async => s = await script.load());
   // rootBundle 문자열 캐시는 앞 시험의 가짜 시간 영역에서 만든 Future를 들고 있어 다음 시험이 멈출 수 있다 → 시험마다 비운다
   tearDown(() => rootBundle.clear());
 
+  // 조건(done)이 참이 될 때까지 가짜 시간을 step씩 흘린다. 끝내 거짓이면 what()의 상태를 담아 실패
   Future<void> pumpUntil(WidgetTester tester, bool Function() done,
       {Duration step = const Duration(milliseconds: 250), int max = 400, String Function()? what}) async {
     for (var i = 0; i < max && !done(); i++) {
@@ -354,6 +381,7 @@ void main() {
     expect(done(), isTrue, reason: '기다린 조건이 끝내 참이 되지 않음 ${what?.call() ?? ''}');
   }
 
+  // 모드 하나로 장면 01~07을 끝까지 돌리고 결과를 FlowResult로 모은다
   Future<FlowResult> runFlow(WidgetTester tester, Mode mode) async {
     final r = FlowResult();
     final cloud = MemCloud();
@@ -445,6 +473,7 @@ void main() {
           what: () => '${line.id}: 학생 ${student.state.name} 오류=${student.error} 알림=${student.notice} / '
               '담당자 ${staff.state.name} 오류=${staff.error} / 발화 ${calls.history.length}개 '
               '${calls.history.map((m) => '${m.speaker}:${m.delivery}')} turn=${calls.turn} done=${calls.speakerDone} log=${calls.log}');
+      // 참고: 지금 lib의 분석은 디바운스 없이 확정 문장마다 바로 돈다(call_view_model.dart). 2초는 분석·저장이 끝날 여유다
       await tester.pump(const Duration(seconds: 2)); // 분석 디바운스(1.5초) + 저장
       final heard = calls.history.skip(before).map((m) => m.translated).join(' / ');
       final form = cloud.currentForm!;
@@ -516,6 +545,7 @@ void main() {
     return r;
   }
 
+  // 대사 i번까지 대본에 적힌 칸 값을 모두 합친 것 (그 시점 신청서에 있어야 할 통화 칸)
   Map<String, String> expectedFieldsAfter(int i) {
     final out = <String, String>{};
     for (final l in s.lines.take(i + 1)) {
@@ -524,6 +554,7 @@ void main() {
     return out;
   }
 
+  // A: Live 실패 → 폰 음성 인식 전환 알림, 공지·AI 실패 → 키워드 규칙 알림(학생 영어·담당자 한국어), 통화 칸 3개, PDF 칸 안 넘침
   testWidgets('A: 실패 주입(Live 실패·공지 실패·AI 429)에도 장면 01~07이 끝까지 가고 패널이 채워진다', (tester) async {
     final r = await runFlow(tester, Mode.a);
     expect(r.lines.length, 7);
@@ -540,6 +571,7 @@ void main() {
     expect(r.scenes['07'], contains('넘친 칸 []'));
   });
 
+  // B: 받아쓰기가 소문자·문장부호 없음·문장 나눔이어도 번역문·칸·카드·확신도·요약·사유·음성 파일이 대본과 같고 두 번 돌려도 같다
   testWidgets('B: 대본 모드 — 받아쓰기 차이·문장 나눔이 있어도 번역문·칸·카드가 대본과 같고, 두 번 돌려도 같다', (tester) async {
     final first = await runFlow(tester, Mode.b);
     final second = await runFlow(tester, Mode.b);
@@ -563,6 +595,7 @@ void main() {
     expect(first.staffAudio.first, 'demo/audio/intro_ko.wav');
   });
 
+  // C: 마이크 없이 자동 진행(kScriptInterval 3초), 대사 1개 = 문장 1개, 받는 폰은 대본 음성 파일을 순서대로 재생
   testWidgets('C: 자동 진행 — 마이크 없이 대본대로 진행하고 담당자 대사가 끝나면 통화가 저절로 끝난다', (tester) async {
     final r = await runFlow(tester, Mode.c);
     for (final (i, line) in s.lines.indexed) {

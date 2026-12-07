@@ -1,9 +1,18 @@
-// [강의 밖] 명시적으로 env.json을 주입한 경우에만 실제 번역 API를 점검한다.
+// ===== [구조] live_translation_test.dart =====
+// 역할: 실제 Gemini 번역 API 점검 (선택 실행). env.json으로 키를 넣은 경우에만 돌고, 키가 없으면 skip 된다.
+//       한국어 고정 문장을 en·zh·bn으로 번역해 한글이 남지 않고 대상 언어 글자가 나오는지 확인한다.
+// 계층: 테스트 (실제 API를 부르는 점검용)
+// 누가 이 파일을 쓰나: flutter test --dart-define-from-file=env.json test/live_translation_test.dart (키 없이 flutter test만 하면 skip)
+// 이 파일이 쓰는 것: ApiTranslationRepository.translate (lib/repositories/api_translation_repository.dart), AiTextService·apiKey (lib/services/ai_text_service.dart)
+// 관련 흐름: [흐름:통역통화 6]
+// 관련 시험 문제: [시험:Q37] (Gemini 텍스트 호출, API 키 String.fromEnvironment)
+// 수업 개념: [수업:5장 생성형AI] [수업:6장 비동기HTTP] [강의 밖] (실제 API 점검 테스트)
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cain/services/ai_text_service.dart';
 import 'package:cain/repositories/api_translation_repository.dart';
 
 void main() {
+  // 실제 API로 한국어 문장이 각 학생 언어(en·zh·bn)로 번역되는지 (apiKey가 비면 skip, 제한 시간 3분)
   test('live Korean reply translates to each supported student language',
       () async {
     final repository = ApiTranslationRepository(AiTextService());

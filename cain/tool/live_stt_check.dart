@@ -1,14 +1,20 @@
-// [강의 밖] Gemini Live 받아쓰기 모델 연결 점검 스크립트 (앱 밖에서 실행, 앱 코드는 바꾸지 않음)
-// 실행 (cain 폴더에서):
+// ===== [구조] live_stt_check.dart =====
+// 역할: [강의 밖] Gemini Live 받아쓰기 모델 연결 점검 스크립트 (앱 밖에서 실행, 앱 코드는 바꾸지 않음)
+//       하는 일:
+//       1) models 목록에서 받아쓰기 모델이 보이는지, bidiGenerateContent를 지원하는지 확인
+//       2) TTS 모델로 시험 문장 음성(PCM 24kHz)을 만들고 16kHz로 바꾼다 (마이크 대신 쓸 시험 음성)
+//       3) Live WebSocket에 연결 → setup → 100ms 단위로 오디오 전송 → 1.5초 무음 → audioStreamEnd
+//       4) interimInputTranscription(자막) / inputTranscription(확정 문장) 수신을 출력
+//       키는 env.json(또는 --define=GEMINI_API_KEY)에서 읽고 절대 출력하지 않는다. 오류 문구 속 키도 가린다.
+// 계층: 개발 도구 (앱에 들어가지 않는다)
+// 누가 나를 쓰나: 개발자 — cain 폴더에서
 //   dart run tool/live_stt_check.dart            ← 전체 setup (languageCodes + customVocabulary + mode)
 //   dart run tool/live_stt_check.dart --minimal  ← 받아쓰기 옵션 없이 연결만 (필드 오류인지 가려낼 때)
 //   dart run tool/live_stt_check.dart --ko       ← 담당자 폰과 같은 ko-KR + 한국어 용어로 점검
-// 하는 일:
-//   1) models 목록에서 받아쓰기 모델이 보이는지, bidiGenerateContent를 지원하는지 확인
-//   2) TTS 모델로 영어 문장 음성(PCM 24kHz)을 만들고 16kHz로 바꾼다 (마이크 대신 쓸 시험 음성)
-//   3) Live WebSocket에 연결 → setup → 100ms 단위로 오디오 전송 → audioStreamEnd
-//   4) interimInputTranscription(자막) / inputTranscription(확정 문장) 수신을 출력
-// 키는 env.json(또는 --define=GEMINI_API_KEY)에서 읽고 절대 출력하지 않는다. 오류 문구 속 키도 가린다.
+// 내가 쓰는 것: geminiLiveSttModel·geminiTtsModel (lib/services/gemini_models.dart), http, dart:io WebSocket
+//              (앱에서 같은 일을 하는 곳: LiveSttService — lib/services/live_stt_service.dart)
+// 관련 흐름: [흐름:통역통화 5] (실시간 받아쓰기 연결 점검)
+// 수업 개념: [강의 밖] (WebSocket·Completer·PCM 리샘플링)
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,15 +28,18 @@ const liveModel = geminiLiveSttModel;
 const _base = 'https://generativelanguage.googleapis.com/v1beta';
 const _wsUrl = 'wss://generativelanguage.googleapis.com/ws/'
     'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+// 시험 음성 문장·받아쓰기 언어·용어 (--ko면 main에서 한국어로 바꾼다)
 var _sentence =
     'Hello, I would like to apply for the campus scholarship. What documents do I need?';
 var _lang = 'en-US'; // --ko: 담당자 폰과 같은 ko-KR로 점검
 var _vocab = ['KOREATECH', '교내장학금', 'scholarship'];
 
+// 키, 그리고 출력·오류 문구 속 키를 [REDACTED]로 가리는 함수
 String apiKey = '';
 String _redact(Object? s) =>
     apiKey.isEmpty ? '$s' : '$s'.replaceAll(apiKey, '[REDACTED]');
 
+/// [1] 모델 목록 확인 → [2] TTS로 시험 음성 → [3~4] Live 연결·받아쓰기. 받아쓰기가 실패하면 exitCode 1
 Future<void> main(List<String> args) async {
   final minimal = args.contains('--minimal');
   if (args.contains('--ko')) {
@@ -62,6 +71,7 @@ Future<void> main(List<String> args) async {
   if (!ok) exitCode = 1;
 }
 
+/// --define 또는 env.json에서 키를 읽는다. 없으면 false
 Future<bool> _loadKey() async {
   const definedKey = String.fromEnvironment('GEMINI_API_KEY');
   if (definedKey.isNotEmpty) {
@@ -87,6 +97,7 @@ Future<bool> _loadKey() async {
   return true;
 }
 
+/// models 목록에 liveModel이 있는지 (bidiGenerateContent 지원 모델도 전부 출력)
 Future<bool> _checkModelListed() async {
   stdout.writeln('\n[1] 모델 목록에서 $liveModel 찾기');
   final res = await http.get(Uri.parse('$_base/models?pageSize=1000'),
@@ -172,6 +183,7 @@ Uint8List _resample(Uint8List pcm, int from, int to) {
   return out.buffer.asUint8List();
 }
 
+/// Live WebSocket 연결 → setup → 오디오 전송 → 결과 대기. 자막이나 확정 문장이 하나라도 오면 true
 Future<bool> _runLive(Uint8List pcm, {required bool minimal}) async {
   WebSocket ws;
   try {
@@ -233,7 +245,7 @@ Future<bool> _runLive(Uint8List pcm, {required bool minimal}) async {
     stdout.writeln('  수신 오류: ${_redact(e)}');
   });
 
-  // setup (지시서 §4 Phase 1-2 값)
+  // setup (지시서 §4 Phase 1-2 값): 앱 LiveSttService와 같은 필드 (model, responseModalities TEXT, inputAudioTranscription)
   final setup = <String, dynamic>{
     'model': 'models/$liveModel',
     'generationConfig': {

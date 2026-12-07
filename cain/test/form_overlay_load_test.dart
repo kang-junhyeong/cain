@@ -1,6 +1,16 @@
+// ===== [구조] form_overlay_load_test.dart =====
+// 역할: 통화 화면 원본 양식 오버레이의 이미지 준비를 확인한다. 양식 파일명·대응표 source, 1쪽 렌더링을 한 번만 하는 캐시,
+//       실패하면 캐시하지 않고 다시 시도, 렌더링 실패 화면은 오류 문장 대신 칸 목록 카드.
 // [흐름:요구사항분석 5] 원본 양식 오버레이 로딩 시험 (12/07 폰 오류: pdfx openAsset "File not found")
 // - 원본 PDF는 rootBundle bytes로 읽어 렌더러(openData)에 넘긴다 (에셋 경로를 렌더러에 넘기지 않는다)
 // - 렌더링은 한 번만 (캐시), 실패하면 화면에 오류 문장 대신 칸 목록 카드
+// 계층: 테스트 (Repository 테스트 + 위젯 테스트)
+// 누가 나를 쓰나: flutter test test/form_overlay_load_test.dart
+// 내가 쓰는 것: DemoFormRepository.loadPageImage, FormFillService(renderer 주입), FormOverlayView(widgets/form_overlay_view.dart),
+//               AppStrings.overlayImageFailed, Provider<FormRepository>.value, test/support/mem_cloud.dart(MemCloud)
+// 관련 흐름: [흐름:요구사항분석 5]
+// 관련 시험 문제: [시험:Q27] (서류가 공개되면 _FormArea가 FormOverlayView를 그린다)
+// 수업 개념: [수업:7장 Provider MVVM] (Provider.value로 Repository 공유) [수업:6장 비동기HTTP] (Future·실패 처리) [강의 밖] (flutter_test, pdfx 렌더러 자리)
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -19,14 +29,18 @@ import 'support/mem_cloud.dart';
 final _png = Uint8List.fromList(base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
 
+// 시험용 신청서: 프로필에서 가져온 이름·학번 2칸
 const _form = ApplicationForm(status: 'filling', fields: {
   'name': FormFieldValue(label: '이름', value: 'Minh Tran', source: 'profile'),
   'studentId': FormFieldValue(label: '학번', value: '2026000001', source: 'profile'),
 });
 
+// 시험 목록: 파일명 1개, 렌더링 캐시 2개, 실패 화면 1개
 void main() {
+  // rootBundle로 assets를 읽으려면 테스트 바인딩이 먼저 필요하다
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // form_map.json의 source가 영문 파일명 PDF를 가리키고 그 파일이 있다 (출력 파일명은 한국어 그대로)
   test('원본 양식 파일명은 영문이고, 대응표 source와 같다', () {
     final map = jsonDecode(File('assets/forms/form_map.json').readAsStringSync()) as Map<String, dynamic>;
     expect(map['source'], 'assets/forms/scholarship_form.pdf');
@@ -34,6 +48,7 @@ void main() {
     expect(map['outputPrefix'], '교내장학금신청서'); // 출력 파일명은 그대로
   });
 
+  // 동시에 2번 + 나중에 1번 불러도 렌더러는 1번, 넘긴 바이트는 %PDF로 시작 (rootBundle bytes → openData)
   test('오버레이 이미지: rootBundle bytes(%PDF)를 openData 렌더러에 넘기고, 렌더링은 한 번만', () async {
     final received = <Uint8List>[];
     final fill = FormFillService(renderer: (bytes) async {
@@ -48,6 +63,7 @@ void main() {
     expect(ascii.decode(received.single.sublist(0, 4)), '%PDF');
   });
 
+  // 첫 렌더링이 실패하면 캐시하지 않아 두 번째 호출에서 다시 렌더링해 성공한다
   test('렌더링이 실패하면 캐시하지 않고 다음 호출에서 다시 시도한다', () async {
     var calls = 0;
     final fill = FormFillService(renderer: (bytes) async {
@@ -61,6 +77,7 @@ void main() {
     expect(calls, 2);
   });
 
+  // 렌더링 예외가 나도 화면에는 칸 목록 카드(formFieldListCard)와 한 줄 안내만, 예외 문장은 보이지 않는다
   testWidgets('렌더링 실패: 오류 문장 없이 칸 목록 카드 + 한 줄 안내', (tester) async {
     final repo = DemoFormRepository(
       service: MemCloud(),
