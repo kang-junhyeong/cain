@@ -48,6 +48,8 @@ class AnalyzedField {
 
 /// [AI] 분석 결과: intent(요구사항 한 줄), noticeId(찾은 공지), confidence(0~1), candidates, fields(칸 키 → 값),
 /// intentChanged(처음 판단이 바뀜), followUpQuestion(더 물어볼 것), notice(양쪽 카드에 보여 줄 공지 내용)
+/// source: 'ai'(Gemini) | 'rule'(AI 실패 → 키워드 규칙 대체) | 'script'(CAIN_SCRIPT 대본)
+/// fallbackReason: source 'rule'일 때 AI 실패 이유 (noKey·invalidKey·blocked·quota·model·timeout·format·error)
 class AnalysisResult {
   final String intent;
   final String? noticeId;
@@ -57,6 +59,8 @@ class AnalysisResult {
   final bool intentChanged;
   final String? followUpQuestion;
   final Notice? notice;
+  final String source;
+  final String? fallbackReason;
 
   const AnalysisResult({
     required this.intent,
@@ -67,6 +71,8 @@ class AnalysisResult {
     required this.intentChanged,
     this.followUpQuestion,
     this.notice,
+    this.source = 'ai',
+    this.fallbackReason,
   });
 
   /// 확신도 0.7 이상이면 확정, 미만이면 '확인 중'
@@ -87,6 +93,8 @@ class AnalysisResult {
       intentChanged: json['intentChanged'] as bool? ?? false,
       followUpQuestion: json['followUpQuestion'] as String?,
       notice: rawNotice == null ? null : Notice.fromJson(rawNotice),
+      source: json['source'] as String? ?? 'ai',
+      fallbackReason: json['fallbackReason'] as String?,
     );
   }
 
@@ -101,11 +109,15 @@ class AnalysisResult {
       'intentChanged': intentChanged,
       'followUpQuestion': followUpQuestion,
       if (notice != null) 'notice': notice!.toJson(),
+      'source': source,
+      if (fallbackReason != null) 'fallbackReason': fallbackReason,
     };
   }
 
   /// 저장 직전에 공지 내용과 의도 변경 여부를 붙인 새 결과 (나머지 값은 그대로)
-  AnalysisResult withNotice(Notice? notice, {required bool intentChanged}) {
+  /// source·fallbackReason을 넘기면 바꾸고, 안 넘기면 그대로 둔다
+  AnalysisResult withNotice(Notice? notice,
+      {required bool intentChanged, String? source, String? fallbackReason}) {
     return AnalysisResult(
       intent: intent,
       noticeId: noticeId,
@@ -115,6 +127,8 @@ class AnalysisResult {
       intentChanged: intentChanged,
       followUpQuestion: followUpQuestion,
       notice: notice,
+      source: source ?? this.source,
+      fallbackReason: fallbackReason ?? this.fallbackReason,
     );
   }
 }

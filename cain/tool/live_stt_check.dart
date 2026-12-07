@@ -2,6 +2,7 @@
 // 실행 (cain 폴더에서):
 //   dart run tool/live_stt_check.dart            ← 전체 setup (languageCodes + customVocabulary + mode)
 //   dart run tool/live_stt_check.dart --minimal  ← 받아쓰기 옵션 없이 연결만 (필드 오류인지 가려낼 때)
+//   dart run tool/live_stt_check.dart --ko       ← 담당자 폰과 같은 ko-KR + 한국어 용어로 점검
 // 하는 일:
 //   1) models 목록에서 받아쓰기 모델이 보이는지, bidiGenerateContent를 지원하는지 확인
 //   2) TTS 모델로 영어 문장 음성(PCM 24kHz)을 만들고 16kHz로 바꾼다 (마이크 대신 쓸 시험 음성)
@@ -21,8 +22,10 @@ const liveModel = geminiLiveSttModel;
 const _base = 'https://generativelanguage.googleapis.com/v1beta';
 const _wsUrl = 'wss://generativelanguage.googleapis.com/ws/'
     'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-const _sentence =
+var _sentence =
     'Hello, I would like to apply for the campus scholarship. What documents do I need?';
+var _lang = 'en-US'; // --ko: 담당자 폰과 같은 ko-KR로 점검
+var _vocab = ['KOREATECH', '교내장학금', 'scholarship'];
 
 String apiKey = '';
 String _redact(Object? s) =>
@@ -30,6 +33,11 @@ String _redact(Object? s) =>
 
 Future<void> main(List<String> args) async {
   final minimal = args.contains('--minimal');
+  if (args.contains('--ko')) {
+    _sentence = '신청서와 재학증명서, 성적증명서가 필요합니다. 마감은 12월 11일 오후 5시입니다.';
+    _lang = 'ko-KR';
+    _vocab = ['재학증명서', '성적증명서', '교내장학금'];
+  }
   if (!await _loadKey()) return;
 
   // 1) 모델 목록
@@ -234,8 +242,8 @@ Future<bool> _runLive(Uint8List pcm, {required bool minimal}) async {
     'inputAudioTranscription': minimal
         ? <String, dynamic>{}
         : {
-            'languageCodes': ['en-US'],
-            'customVocabulary': ['KOREATECH', '교내장학금', 'scholarship'],
+            'languageCodes': [_lang],
+            'customVocabulary': _vocab,
             'mode': 'SMART',
           },
   };

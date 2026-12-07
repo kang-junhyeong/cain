@@ -229,6 +229,15 @@ class _CallBodyState extends State<_CallBody> {
                   ],
                   if (vm.canRetry)
                     TextButton(onPressed: vm.retry, child: Text(strings.retry)),
+                  // [상태관리] 통역을 막지 않는 알림 한 줄: 받아쓰기 전환 · AI 분석 실패(규칙 대체) · 패널 저장 실패
+                  if (vm.notice != null && !ended) ...[
+                    const SizedBox(height: 4),
+                    Text(vm.notice!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppTheme.warning)),
+                  ],
                   if (const bool.fromEnvironment('CAIN_DEMO'))
                     Text(strings.demoCallWarning,
                         style: const TextStyle(color: AppTheme.warning)),

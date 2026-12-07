@@ -33,6 +33,9 @@ import 'repositories/demo_translation_repository.dart';
 import 'repositories/firebase_call_repository.dart';
 import 'repositories/form_repository.dart';
 import 'repositories/demo_voice_repository.dart';
+import 'repositories/device_stt_repository.dart';
+import 'repositories/fallback_stt_repository.dart';
+import 'services/speech_service.dart';
 import 'repositories/glossary_repository.dart';
 import 'repositories/notice_repository.dart';
 import 'repositories/local_service_repository.dart';
@@ -82,10 +85,11 @@ Future<void> main() async {
   // [흐름:요구사항분석 1] 신청서 칸 채우기: CAIN_FORM=api(기본) → AI 대화 분석 + 병합(ApiFormRepository)
   //   CAIN_FORM=demo → 이전과 같은 키워드 규칙(DemoFormRepository)
   // 분석 자체는 CAIN_DEMO=true면 키워드 Demo(DemoAnalysisRepository), 아니면 Gemini(ApiAnalysisRepository)
-  // [흐름:공지수집 3] 공지: CAIN_NOTICE=firestore(기본) → 크롤러가 채운 Firestore notices, demo → assets/data/notices_demo.json 3건
-  final NoticeRepository noticeRepository = kNoticeMode == 'demo'
-      ? DemoNoticeRepository()
-      : FirestoreNoticeRepository(NoticeService());
+  // [흐름:공지수집 3] 공지: CAIN_NOTICE=demo(기본) → assets/data/notices_demo.json 3건, firestore → 크롤러가 채운 Firestore notices
+  // [시연 고정] 기본값 demo: Firestore notices는 규칙 미배포면 permission-denied (읽기 실패해도 분석은 빈 목록으로 계속)
+  final NoticeRepository noticeRepository = kNoticeMode == 'firestore'
+      ? FirestoreNoticeRepository(NoticeService())
+      : DemoNoticeRepository();
   final GlossaryRepository glossaryRepository = LocalGlossaryRepository();
   final ConversationAnalysisRepository analysisRepository = demoMode
       ? const DemoAnalysisRepository()
@@ -100,9 +104,12 @@ Future<void> main() async {
       : DemoFormRepository(service: cloudCallService, fill: FormFillService());
 
   // [흐름:통역통화 5] 받아쓰기: CAIN_STT=live(기본) → Gemini Live 연속 스트림(LiveSttRepository)
+  //   Live 첫 연결이 실패하면 FallbackSttRepository가 바로 폰 음성 인식(DeviceSttRepository)으로 바꾼다 (화면 한 줄 표시)
   //   CAIN_STT=device → CallScreen이 이 Repository를 넘기지 않아 CallViewModel이 기존 SpeechService를 그대로 쓴다
-  final SttRepository sttRepository =
-      LiveSttRepository(service: LiveSttService(), glossary: glossaryRepository);
+  final SttRepository sttRepository = FallbackSttRepository(
+    primary: LiveSttRepository(service: LiveSttService(), glossary: glossaryRepository),
+    fallback: DeviceSttRepository(SpeechService()),
+  );
   final TranslationRepository translationRepository = demoMode
       ? const DemoTranslationRepository()
       : ApiTranslationRepository(AiTextService());

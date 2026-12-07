@@ -31,12 +31,20 @@ const String kAppLang = kAppRole == 'staff' ? 'ko' : kStudentLang;
 /// 새 기능 스위치 (실행 옵션 --dart-define). 기본값은 새 방식이고, 끄면 이전 동작과 같다.
 /// - CAIN_FORM=api|demo: 신청서 칸 채우기. api = AI 대화 분석 + 병합 + '찾은 서류' 카드 + 원본 양식 오버레이 / demo = 키워드 규칙 + 기존 패널
 /// - CAIN_STT=live|device: 받아쓰기. live = Gemini Live 연속 스트림(문장 단위 전송) / device = 폰 음성 인식(speech_to_text, 5초 침묵 전송)
-/// - CAIN_NOTICE=firestore|demo: 공지 목록. firestore = 수집기가 채운 notices 컬렉션 / demo = assets/data/notices_demo.json
+/// - CAIN_NOTICE=demo|firestore: 공지 목록. demo(기본) = assets/data/notices_demo.json 3건 / firestore = 수집기가 채운 notices 컬렉션
+///   [시연 고정] 기본값을 demo로 둔다: Firestore notices는 규칙 미배포·빈 컬렉션이면 읽기가 실패한다
+/// - CAIN_SCRIPT=off|true|auto: [시연 고정] 시연 영상용 대본 모드 (assets/demo/script.json)
+///   off(기본) = 실제 기능 / true = 받아쓰기는 실제, 대본 문장이면 번역·음성·칸·카드를 대본 값으로 / auto = 마이크 없이 대본을 자막처럼 진행
+/// - CAIN_SCRIPT_INTERVAL=초: auto에서 내 차례가 오면 이 시간 뒤 다음 대사를 자동 진행 (0이면 [다음 대사] 버튼만)
 const String kFormMode = String.fromEnvironment('CAIN_FORM', defaultValue: 'api');
 const String kSttMode = String.fromEnvironment('CAIN_STT', defaultValue: 'live');
-const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: 'firestore');
+const String kNoticeMode = String.fromEnvironment('CAIN_NOTICE', defaultValue: 'demo');
+const String kScriptMode = String.fromEnvironment('CAIN_SCRIPT', defaultValue: 'off');
+const int kScriptInterval = int.fromEnvironment('CAIN_SCRIPT_INTERVAL', defaultValue: 3);
 const bool kAiForm = kFormMode != 'demo';
 const bool kLiveStt = kSttMode != 'device';
+const bool kScriptOn = kScriptMode == 'true' || kScriptMode == 'auto';
+const bool kScriptAuto = kScriptMode == 'auto';
 
 /// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
 /// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
@@ -456,6 +464,38 @@ class AppStrings {
       );
 
   // [수업:2장 Dart] 명명된 매개변수(required) + 조건 연산자: 한국어면 ko, 그 밖에는 en
+  // [흐름:요구사항분석 3] AI 분석 실패 → 키워드 규칙 대체 (통화 화면 한 줄, 양쪽 폰)
+  String analysisRuleFallback(String? reason) {
+    final why = switch (reason) {
+      'noKey' || 'invalidKey' || 'blocked' => _t(ko: 'API 키 오류', en: 'API key error'),
+      'quota' => _t(ko: '사용량 초과(429)', en: 'quota exceeded (429)'),
+      'timeout' => _t(ko: '시간 초과', en: 'timed out'),
+      'format' => _t(ko: '응답 형식 오류', en: 'bad response format'),
+      'model' => _t(ko: '모델 이름 오류', en: 'model not found'),
+      _ => _t(ko: '오류', en: 'error'),
+    };
+    return _t(
+        ko: 'AI 분석 실패($why) → 키워드 규칙으로 채움',
+        en: 'AI analysis failed ($why) → filled by keyword rules');
+  }
+
+  String get analysisFailed => _t(
+      ko: '신청서 분석을 저장하지 못했어요 (통역은 계속됩니다)',
+      en: 'Could not save the form analysis (interpretation continues)');
+  String get formSyncFailed => _t(
+      ko: '신청서 패널을 불러오지 못했어요 (통역은 계속됩니다)',
+      en: 'Could not load the form panel (interpretation continues)');
+  // [흐름:통역통화 5] Live 받아쓰기 → 폰 음성 인식 자동 전환 / 재연결 중
+  String get sttSwitchedToDevice => _t(
+      ko: '실시간 받아쓰기 연결 실패 → 기본 음성 인식으로 전환',
+      en: 'Live transcription failed → switched to basic speech recognition');
+  String get sttReconnecting => _t(
+      ko: '실시간 받아쓰기 다시 연결 중…', en: 'Reconnecting live transcription…');
+  String get formSourceRule => _t(ko: '통화(규칙)', en: 'Call (rules)');
+  // [시연 고정] CAIN_SCRIPT=auto: [말하기 시작] 대신 [다음 대사]
+  String get nextScriptLine => _t(ko: '다음 대사', en: 'Next line');
+  String get scriptModeBadge => _t(ko: '시나리오 모드', en: 'Scenario mode');
+
   String _t({required String ko, required String en}) =>
       locale == 'ko' ? ko : en;
 }

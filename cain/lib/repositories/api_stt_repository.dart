@@ -56,6 +56,7 @@ class LiveSttRepository implements SttRepository {
             final text = splitter.onFinal(e.text);
             if (text != null) out.add(SttEvent.segment(text));
           case SttEventType.error:
+          case SttEventType.notice:
             out.add(e);
         }
       });

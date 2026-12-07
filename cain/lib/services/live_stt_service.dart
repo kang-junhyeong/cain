@@ -41,6 +41,7 @@ class LiveSttService {
   Timer? _aliveLog;
   bool _running = false;
   bool _connecting = false;
+  bool _everReady = false; // 이번 start() 뒤 세션이 한 번이라도 준비됐는지
   int _retry = 0;
   int _sentChunks = 0;
   String _languageCode = 'en-US';
@@ -56,6 +57,7 @@ class LiveSttService {
     _out = StreamController<SttEvent>();
     _running = true;
     _retry = 0;
+    _everReady = false;
     _sentChunks = 0;
     _pending.clear();
     _chunk.clear();
@@ -152,12 +154,19 @@ class LiveSttService {
       }
       _pending.clear();
       if (old != null) old.finish(); // 이전 세션: 받은 오디오의 마지막 확정까지 받고 닫힌다
+      _everReady = true;
       _rolloverTimer?.cancel();
       _rolloverTimer = Timer(_rollover, _rotate);
       debugPrint('[LiveSTT] session ready t=${_clock.elapsed.inSeconds}s');
     } catch (e) {
       debugPrint('[LiveSTT] connect failed: ${'$e'.replaceAll(apiKey, '[KEY]')}');
-      _scheduleReconnect();
+      // [시연 고정] 이번 받아쓰기에서 한 번도 연결되지 않았으면 재시도(최대 15초)를 기다리지 않고 바로 error
+      //   → FallbackSttRepository가 폰 음성 인식으로 전환하고 화면에 한 줄 표시한다
+      if (!_everReady) {
+        _emitError('Live transcription first connection failed');
+      } else {
+        _scheduleReconnect();
+      }
     } finally {
       _connecting = false;
     }
@@ -178,6 +187,7 @@ class LiveSttService {
     _active = null;
     if (!_running) return;
     debugPrint('[LiveSTT] closed code=$code reason=$reason → reconnect');
+    _out?.add(const SttEvent.notice('reconnecting')); // 화면 한 줄: 재연결 중
     _scheduleReconnect();
   }
 

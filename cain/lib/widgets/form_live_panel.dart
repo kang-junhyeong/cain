@@ -84,6 +84,8 @@ class _FormLivePanelState extends State<FormLivePanel> {
         return '👤 ${strings.formSourceProfile}';
       case 'call':
         return '💬 ${strings.formSourceCall} ${_mmss(field.filledAt ?? 0)}';
+      case 'rule': // AI 분석 실패 → 키워드 규칙으로 채운 칸
+        return '💬 ${strings.formSourceRule} ${_mmss(field.filledAt ?? 0)}';
       case 'student':
         return '✍️ ${strings.formSourceStudent}';
       default:

@@ -138,6 +138,11 @@ class CallViewModel extends ChangeNotifier {
   bool _analysisRunning = false; // 분석 중에 새 발화가 오면 끝난 뒤 한 번 더
   bool _analysisAgain = false;
 
+  // [상태관리] 통역을 막지 않는 상태 알림 (화면 상태 칸에 한 줄). _error와 달리 [다시 시도]가 없다
+  String? _sttNotice; // 받아쓰기: 폰 음성 인식으로 전환 / 재연결 중
+  String? _analysisError; // 분석 저장 실패
+  String? _formNotice; // 신청서·분석 구독 또는 칸 갱신 실패
+
   bool _messagesReady = false; // 발화 목록을 한 번이라도 받았는지 (받기 전에는 차례 판단 안 함)
   bool _introAudioDone = false; // 안내 음성 자체는 끝남 ([다시 시도] 때 안내를 다시 틀지 않게)
   bool _retrying = false; // retry() 실행 중
@@ -192,6 +197,23 @@ class CallViewModel extends ChangeNotifier {
   // 두 폰 모두 안내를 마치고 markReady 했는지 (studentReady && staffReady)
   bool get bothReady => _room?.bothReady == true;
   bool get canRetry => _retryAction != null && !_retrying && !_isEnding;
+
+  /// [상태관리] 화면 한 줄 알림: 받아쓰기 전환 · AI 분석 실패(키워드 규칙 대체, 양쪽 폰) · 분석/패널 저장 실패. 없으면 null
+  String? get notice {
+    final parts = [
+      if (_sttNotice != null) _sttNotice!,
+      if (_analysis?.source == 'rule') _strings.analysisRuleFallback(_analysis!.fallbackReason),
+      if (_analysisError != null) _analysisError!,
+      if (_formNotice != null) _formNotice!,
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  void _setFormNotice(String message) {
+    if (_disposed) return;
+    _formNotice = message;
+    notifyListeners();
+  }
   // 말풍선 문구: 내 말은 원문, 상대 말은 번역문 (보는 사람 언어 한 줄만)
   String textFor(CallMessage message) => message.textFor(role);
 
@@ -279,9 +301,11 @@ class CallViewModel extends ChangeNotifier {
         (form) {
           if (_disposed) return;
           _form = form;
+          _formNotice = null;
           notifyListeners();
         },
-        onError: (Object _) {}, // 패널 실패는 통역 흐름을 막지 않는다
+        // 패널 실패는 통역 흐름을 막지 않는다. 대신 화면에 한 줄 표시 (notice)
+        onError: (Object _) => _setFormNotice(_strings.formSyncFailed),
       );
     }
     // [흐름:요구사항분석 5] [통신] 양쪽 폰: calls/{callId}/analysis/current 구독 → _analysis → '찾은 서류' 카드
@@ -292,7 +316,8 @@ class CallViewModel extends ChangeNotifier {
           _analysis = result;
           notifyListeners();
         },
-        onError: (Object _) {}, // 카드 실패는 통역 흐름을 막지 않는다
+        // 카드 실패는 통역 흐름을 막지 않는다. 대신 화면에 한 줄 표시 (notice)
+        onError: (Object _) => _setFormNotice(_strings.formSyncFailed),
       );
     }
   }
@@ -697,6 +722,7 @@ class CallViewModel extends ChangeNotifier {
         if (_state != CallState.listening || e.text.isEmpty) return;
         _currentText = e.text;
         _error = null;
+        if (_sttNotice == _strings.sttReconnecting) _sttNotice = null; // 다시 연결됨
         notifyListeners();
         if (!_endingTurn) _resetTimer(_turnSilence, _endLiveTurn);
       case SttEventType.segment:
@@ -710,6 +736,10 @@ class CallViewModel extends ChangeNotifier {
         if (_state != CallState.listening) return;
         _error = _strings.speechUnavailable;
         _endLiveTurn();
+      case SttEventType.notice:
+        // [흐름:통역통화 5] Live 실패 → 폰 음성 인식 자동 전환 / 재연결 중: 화면 한 줄 (차례는 그대로 이어진다)
+        _sttNotice = e.text == 'switched' ? _strings.sttSwitchedToDevice : _strings.sttReconnecting;
+        notifyListeners();
     }
   }
 
@@ -850,7 +880,9 @@ class CallViewModel extends ChangeNotifier {
         translated: translated,
         elapsed: _seconds,
       );
-    } catch (_) {} // 패널 갱신 실패는 통역을 막지 않는다
+    } catch (_) {
+      _setFormNotice(_strings.formSyncFailed); // 패널 갱신 실패는 통역을 막지 않고, 한 줄로 알린다
+    }
   }
 
   /// [흐름:요구사항분석 1] [비동기] [수업:8장 실시간통신] 디바운스 타이머: 이전 타이머 cancel → 1.5초 뒤 _runAnalysis
@@ -860,7 +892,9 @@ class CallViewModel extends ChangeNotifier {
   }
 
   /// [흐름:요구사항분석 1] [AI] [비동기] FormRepository.analyzeConversation(대화 전체, 통화 경과 초)
-  /// 분석은 뒤에서 돈다: 실패해도 통역·녹음을 막지 않고 로그만 남긴다. 분석 중 새 발화가 오면 끝난 뒤 한 번 더
+  /// 분석은 뒤에서 돈다: 실패해도 통역·녹음을 막지 않는다. 분석 중 새 발화가 오면 끝난 뒤 한 번 더
+  /// AI 실패는 Repository가 키워드 규칙으로 대신 채우고(source 'rule') 이유를 analysis/current에 저장한다 → notice 한 줄
+  /// 여기 catch에 오는 것은 저장(Firestore)까지 실패한 경우 → 화면에 한 줄 표시
   Future<void> _runAnalysis() async {
     if (_disposed) return;
     if (_analysisRunning) {
@@ -871,9 +905,12 @@ class CallViewModel extends ChangeNotifier {
     try {
       await _formRepo.analyzeConversation(callId,
           messages: List.of(_messages), elapsed: _seconds);
+      _analysisError = null;
     } catch (error) {
       debugPrint('[분석] 실패: $error');
+      _analysisError = _strings.analysisFailed;
     } finally {
+      if (!_disposed) notifyListeners();
       _analysisRunning = false;
       if (_analysisAgain && !_disposed) {
         _analysisAgain = false;

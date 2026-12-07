@@ -10,6 +10,7 @@ enum SttEventType {
   interim, // 말하는 중 자막 (계속 바뀜)
   segment, // 확정 문장 (쉼마다 1개) → 번역·전송 단위
   error, // 연결 실패 (재연결도 실패)
+  notice, // 상태 알림 (text: 'switched' = 폰 음성 인식으로 전환, 'reconnecting' = 재연결 중). 화면 한 줄 표시용
 }
 
 /// [수업:2장 Dart] final 필드 + const 생성자
@@ -22,4 +23,5 @@ class SttEvent {
   const SttEvent.interim(this.text) : type = SttEventType.interim;
   const SttEvent.segment(this.text) : type = SttEventType.segment;
   const SttEvent.error(this.text) : type = SttEventType.error;
+  const SttEvent.notice(this.text) : type = SttEventType.notice;
 }

@@ -21,7 +21,7 @@ const kCallFieldKeys = ['grade', 'eligibility', 'documents', 'deadline', 'submit
 class FormFieldValue {
   final String label; // 원본 양식의 한국어 칸 이름 (P9에서 양식 채울 때 사용)
   final String value;
-  final String source; // 'profile' | 'call' | 'student' (빈 칸은 '')
+  final String source; // 'profile' | 'call' | 'rule'(AI 실패 → 키워드 규칙) | 'student' (빈 칸은 '')
   final String? messageId; // 통화에서 채운 경우 근거 발화
   final int? filledAt; // 통화에서 채운 경우 통화 시작 후 경과 초 (💬 통화 mm:ss)
   // [흐름:요구사항분석 5] AI 분석(CAIN_FORM=api)으로 채운 칸만 쓴다. Demo 칸은 null·false라 문서에 들어가지 않는다
@@ -42,6 +42,8 @@ class FormFieldValue {
   bool get isEmpty => value.isEmpty;
   // 학생이 직접 입력·수정한 칸 → AI가 덮어쓰지 않는다 (병합 규칙 1)
   bool get editedByUser => source == 'student';
+  // 통화에서 채운 칸: AI 분석('call')과 AI 실패 때의 키워드 규칙('rule')을 같은 것으로 본다 (덮어쓰기 규칙)
+  bool get fromCall => source == 'call' || source == 'rule';
   // AI 확신도가 기준 미만이면 '확인 중' (점선 표시)
   bool get checking => confidence != null && confidence! < 0.7;
 

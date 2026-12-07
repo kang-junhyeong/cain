@@ -8,11 +8,15 @@
 //   CloudCallService(getForm·updateForm·getAnalysis·setAnalysis), AnalysisResult, FormFieldValue
 // 관련 흐름: [흐름:요구사항분석 1] [흐름:요구사항분석 2] [흐름:요구사항분석 3] [흐름:요구사항분석 4] [흐름:요구사항분석 5]
 // 수업 개념: [수업:7장 Provider MVVM] [수업:10장 Firebase] [수업:5장 생성형AI]
+import 'dart:async';
 import '../models/analysis_result.dart';
 import '../models/application_form.dart';
 import '../models/call_message.dart';
+import '../models/glossary_term.dart';
 import '../models/notice.dart';
+import '../services/ai_text_service.dart';
 import 'conversation_analysis_repository.dart';
+import 'demo_analysis_repository.dart';
 import 'demo_form_repository.dart';
 import 'glossary_repository.dart';
 import 'notice_repository.dart';
@@ -53,23 +57,47 @@ class ApiFormRepository extends DemoFormRepository {
   Future<void> analyzeConversation(String callId,
       {required List<CallMessage> messages, required int elapsed}) async {
     if (messages.isEmpty) return;
-    final all = await _notices.latest();
+    // [흐름:요구사항분석 2] 공지·용어 사전 읽기가 실패해도(권한 없음·빈 컬렉션 등) 빈 목록으로 분석을 계속한다
+    List<Notice> all = const [];
+    try {
+      all = await _notices.latest();
+    } catch (_) {
+      all = const []; // 공지 없이도 칸 값은 대화에서 뽑을 수 있다
+    }
     final conversation = messages.map((m) => '${m.original}\n${m.translated}').join('\n');
     final candidates = rankNotices(all, conversation);
-    final glossary = await _glossary.load();
+    List<GlossaryTerm> glossary = const [];
+    try {
+      glossary = await _glossary.load();
+    } catch (_) {
+      glossary = const [];
+    }
     final formData = await service.getForm(callId);
     final form = formData == null ? null : ApplicationForm.fromJson(formData);
     final previous = await service.getAnalysis(callId);
     final previousId = previous?['noticeId'] as String?;
 
-    final result = await _analysis.analyze(
-      messages: messages,
-      candidates: candidates,
-      form: form,
-      glossary: glossary,
-      currentNoticeId: previousId,
-    );
-    Notice? notice;
+    // [흐름:요구사항분석 3] AI 분석. 실패하면(키 오류·429·시간 초과·JSON 오류) 키워드 규칙으로 대신 채운다 (source 'rule')
+    AnalysisResult result;
+    try {
+      result = await _analysis.analyze(
+        messages: messages,
+        candidates: candidates,
+        form: form,
+        glossary: glossary,
+        currentNoticeId: previousId,
+      );
+    } catch (error) {
+      result = await ruleFallback(
+        messages: messages,
+        candidates: candidates,
+        form: form,
+        currentNoticeId: previousId,
+        reason: failureKind(error),
+      );
+    }
+    // 공지 목록에서 찾지 못해도 분석이 공지 내용을 함께 준 경우(대본 모드)는 그 내용을 쓴다
+    Notice? notice = result.notice;
     for (final n in all) {
       if (n.id == result.noticeId) notice = n;
     }
@@ -81,6 +109,43 @@ class ApiFormRepository extends DemoFormRepository {
 
     final updates = mergeAnalysis(form, saved, elapsed: elapsed);
     if (updates.isNotEmpty) await service.updateForm(callId, updates);
+  }
+
+  /// [흐름:요구사항분석 3] AI 분석 실패 → DemoAnalysisRepository 키워드 규칙으로 같은 대화를 분석한다 (패널이 비지 않게)
+  /// 확신도는 0.75로 낮춰 둔다: 나중에 AI가 성공하면 0.75 이상인 AI 값이 규칙 값을 바꿀 수 있다 (병합 규칙 3)
+  static Future<AnalysisResult> ruleFallback({
+    required List<CallMessage> messages,
+    required List<Notice> candidates,
+    required ApplicationForm? form,
+    required String? currentNoticeId,
+    required String reason,
+  }) async {
+    final rule = await const DemoAnalysisRepository().analyze(
+      messages: messages,
+      candidates: candidates,
+      form: form,
+      glossary: const [],
+      currentNoticeId: currentNoticeId,
+    );
+    return AnalysisResult(
+      intent: rule.intent,
+      noticeId: rule.noticeId,
+      confidence: rule.confidence,
+      candidates: rule.candidates,
+      fields: rule.fields.map((key, f) => MapEntry(key,
+          AnalyzedField(value: f.value, confidence: 0.75, evidenceMessageId: f.evidenceMessageId))),
+      intentChanged: rule.intentChanged,
+      source: 'rule',
+      fallbackReason: reason,
+    );
+  }
+
+  /// [AI] 실패 종류 (화면 문구 선택용): TimeoutException → timeout, AiApiException → kind, FormatException → format
+  static String failureKind(Object error) {
+    if (error is TimeoutException) return 'timeout';
+    if (error is AiApiException) return error.kind;
+    if (error is FormatException) return 'format';
+    return 'error';
   }
 
   /// [흐름:요구사항분석 4] 병합 규칙 (순수 함수, 테스트 대상). 반환: form/current에 update할 'fields.키' Map
@@ -96,6 +161,8 @@ class ApiFormRepository extends DemoFormRepository {
       updates['noticeId'] = result.noticeId;
     }
     final filled = <String>{};
+    // AI 실패 대체(source 'rule')로 채운 칸은 'rule'로 저장한다. AI·대본은 'call'
+    final source = result.source == 'rule' ? 'rule' : 'call';
     result.fields.forEach((key, field) {
       if (!kCallFieldKeys.contains(key) || field.value.trim().isEmpty) return;
       final existing = current?.fields[key];
@@ -103,12 +170,13 @@ class ApiFormRepository extends DemoFormRepository {
         if (existing.editedByUser) return; // 규칙 1
         if (existing.source == 'profile' && existing.value.isNotEmpty) return; // 규칙 1 (프로필)
         final sameNotice = !result.intentChanged && !existing.stale;
-        if (existing.source == 'call' &&
+        // 'rule'도 통화에서 채운 값으로 본다 (fromCall)
+        if (existing.fromCall &&
             sameNotice &&
             (existing.confidence ?? 1.0) > field.confidence) {
           return; // 규칙 3
         }
-        if (existing.source == 'call' &&
+        if (existing.fromCall &&
             !existing.stale &&
             existing.value == field.value &&
             existing.confidence == field.confidence) {
@@ -119,7 +187,7 @@ class ApiFormRepository extends DemoFormRepository {
       updates['fields.$key'] = FormFieldValue(
         label: DemoFormRepository.fieldLabels[key] ?? key,
         value: field.value,
-        source: 'call',
+        source: source,
         messageId: field.evidenceMessageId,
         filledAt: elapsed,
         confidence: field.confidence,
@@ -128,11 +196,11 @@ class ApiFormRepository extends DemoFormRepository {
     });
     if (result.intentChanged && current != null) {
       current.fields.forEach((key, value) {
-        if (value.source == 'call' && !value.stale && !filled.contains(key) && value.value.isNotEmpty) {
+        if (value.fromCall && !value.stale && !filled.contains(key) && value.value.isNotEmpty) {
           updates['fields.$key'] = FormFieldValue(
             label: value.label,
             value: value.value,
-            source: 'call',
+            source: value.source,
             messageId: value.messageId,
             filledAt: value.filledAt,
             confidence: value.confidence,
