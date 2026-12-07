@@ -173,9 +173,16 @@ void main() {
       // 학생 발화로는 칸을 채우지 않는다 (학년 등 인적사항은 로그인 프로필 값)
       expect(DemoAnalysisRepository.keywordFields('student', "I'm a second-year student", null), isEmpty);
       expect(DemoAnalysisRepository.keywordFields('staff', '재학증명서와 성적증명서가 필요하고 영문도 됩니다. 마감은 12월 11일', null), {
-        'documents': '신청서, 재학증명서, 성적증명서 (영문 가능)',
+        'documents': '신청서, 재학증명서(영문 가능), 성적증명서',
         'deadline': '12/11 17:00',
       });
+      // 최종 대본 2·4·6번 담당자 대사 그대로
+      expect(DemoAnalysisRepository.keywordFields('staff', '네, 외국인 학부생이면 신청할 수 있습니다. 최종 선발은 서류 심사로 결정됩니다.', null),
+          {'eligibility': '외국인 학부생 신청 가능(서류 심사로 최종 선발)'});
+      expect(DemoAnalysisRepository.keywordFields('staff', '12월 11일 오후 5시까지 이메일로 제출하시면 됩니다.', null),
+          {'deadline': '12/11 17:00', 'submitMethod': '이메일'});
+      // 학생 질문(번역문에 '신청할 수 있나요')으로는 채우지 않는다
+      expect(DemoAnalysisRepository.keywordFields('student', '제가 신청할 수 있나요?', null), isEmpty);
       // 통화로 이미 채운 칸은 다시 채우지 않는다
       final form = ApplicationForm(status: 'filling', fields: {'deadline': field('12/11 17:00', 'call')});
       expect(DemoAnalysisRepository.keywordFields('staff', '마감', form), isEmpty);
@@ -193,6 +200,44 @@ void main() {
       );
       expect(r.noticeId, 'work');
       expect(r.intentChanged, isTrue);
+    });
+  });
+
+  // [흐름:요구사항분석 2] A모드: 대화에 장학금 이름이 나오면 이름이 맞는 공지를 우선 매칭해서 공개한다
+  group('공지 이름 우선 (noticeNamedIn·preferNamedNotice)', () {
+    const campus = Notice(
+        id: 'campus',
+        title: '2026 외국인 유학생 학업장려장학금',
+        titleEn: 'International Student Academic Encouragement Scholarship',
+        summary: '',
+        documents: [],
+        url: '',
+        contactId: '');
+    const excellence = Notice(
+        id: 'excellence',
+        title: '2027-1학기 성적우수장학금 (시연용)',
+        titleEn: '2027 Spring Academic Excellence Scholarship (Demo)',
+        summary: '',
+        documents: [],
+        url: '',
+        contactId: '');
+
+    test('영어·한국어 이름(연도·괄호·띄어쓰기 무시)이 나오면 그 공지, 비슷한 이름은 고르지 않는다', () {
+      expect(noticeNamedIn("Hi, I'd like to apply for the International Student Academic Encouragement Scholarship.",
+              [excellence, campus])?.id,
+          'campus');
+      expect(noticeNamedIn('외국인 유학생 학업 장려 장학금을 신청하고 싶어요', [excellence, campus])?.id, 'campus');
+      expect(noticeNamedIn('I want an academic scholarship', [excellence, campus]), isNull);
+    });
+
+    test('분석이 다른 공지를 고르거나 확신도가 낮으면 이름이 맞는 공지로, 확신도 0.9 (바로 공개)', () {
+      const weak = AnalysisResult(
+          intent: '', noticeId: 'excellence', confidence: 0.5, candidates: [], fields: {}, intentChanged: false);
+      final r = ApiFormRepository.preferNamedNotice(weak, campus);
+      expect(r.noticeId, 'campus');
+      expect(r.confidence, 0.9);
+      expect(r.revealsForm, isTrue);
+      expect(ApiFormRepository.preferNamedNotice(weak, null), same(weak)); // 이름이 안 나오면 그대로
     });
   });
 }

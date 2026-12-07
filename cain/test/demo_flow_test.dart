@@ -526,7 +526,7 @@ void main() {
 
   testWidgets('A: 실패 주입(Live 실패·공지 실패·AI 429)에도 장면 01~07이 끝까지 가고 패널이 채워진다', (tester) async {
     final r = await runFlow(tester, Mode.a);
-    expect(r.lines.length, 9);
+    expect(r.lines.length, 7);
     expect(r.notices.any((n) => n.contains(const AppStrings('en').sttSwitchedToDevice)), isTrue);
     expect(r.notices.any((n) => n.contains('keyword rules')), isTrue); // 학생 화면
     expect(r.notices.any((n) => n.startsWith('staff:') && n.contains('키워드 규칙')), isTrue); // 담당자 화면
@@ -535,7 +535,7 @@ void main() {
     expect(r.scenes['01'], contains('신청서 프로필 칸 6개'));
     expect(last['documents'], contains('재학증명서'));
     expect(last['deadline'], '12/11 17:00');
-    expect(last['submitMethod'], '공지에 적힌 이메일');
+    expect(last['submitMethod'], '이메일');
     expect(r.lines.first.heard, startsWith('[ko] ')); // 번역은 실제 API 자리
     expect(r.scenes['07'], contains('넘친 칸 []'));
   });

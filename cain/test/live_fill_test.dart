@@ -46,17 +46,17 @@ void main() {
 
   group('대본 부분 매칭 (matchPartialScript)', () {
     test('대사의 절반 미만은 고르지 않고, 절반 이상이면 그 대사', () {
-      expect(matchPartialScript(script, '해당 재학 구분은', speaker: 'staff'), isNull);
-      final unit = matchPartialScript(script, '해당 재학 구분은 신청 대상에 포함되지만 최종', speaker: 'staff');
-      expect(unit?.line.id, 's03_staff_eligibility');
+      expect(matchPartialScript(script, '네 외국인', speaker: 'staff'), isNull);
+      final unit = matchPartialScript(script, '네 외국인 학부생이면 신청할 수 있습니다 최종', speaker: 'staff');
+      expect(unit?.line.id, 'l2_staff_eligibility');
       // 다른 화자의 대사, 대본에 없는 말은 고르지 않는다
-      expect(matchPartialScript(script, '해당 재학 구분은 신청 대상에 포함되지만 최종', speaker: 'student'), isNull);
+      expect(matchPartialScript(script, '네 외국인 학부생이면 신청할 수 있습니다 최종', speaker: 'student'), isNull);
       expect(matchPartialScript(script, '오늘 점심 메뉴는 무엇인가요 학식은 맛있나요', speaker: 'staff'), isNull);
     });
 
     test('문장이 2개인 대사는 첫 문장만으로도 고른다 (Live가 문장을 나눠 보내는 경우)', () {
-      final unit = matchPartialScript(script, '신청서와 재학증명서, 성적증명서가 필요합니다', speaker: 'staff');
-      expect(unit?.line.id, 's04_staff_documents');
+      final unit = matchPartialScript(script, '신청서 외에 재학증명서와 성적증명서가 필요합니다', speaker: 'staff');
+      expect(unit?.line.id, 'l4_staff_documents');
     });
   });
 
@@ -121,21 +121,21 @@ void main() {
       await student.startSpeaking();
       await settle(tester);
       // 대본과 조금 다르게 말한다 (받아쓰기 차이)
-      studentStt.interim('I am a second year');
+      studentStt.interim('Hi I want to apply');
       await tester.pump();
-      expect(student.currentText, 'I am a second year'); // 문장 끝을 기다리지 않고 바로
-      const said = 'I am a second year international undergrad student. Can I apply for this scholarship?';
+      expect(student.currentText, 'Hi I want to apply'); // 문장 끝을 기다리지 않고 바로
+      const said = 'Hi, I want to apply for the International Student Academic Encouragement Scholarship. Can I?';
       studentStt.say(said);
       await settle(tester);
       unawaited(student.finishSpeaking());
       await settle(tester);
       // 내 화면: 실제로 말한 문장 (대본 문장으로 바뀌지 않음)
       final mine = student.messages.where((m) => m.speaker == 'student').map(student.textFor).join(' ');
-      expect(mine, contains('I am a second year international undergrad student.'));
-      expect(mine, isNot(contains("I'm a second-year")));
+      expect(mine, contains('Hi, I want to apply for the International Student Academic Encouragement Scholarship. Can I?'));
+      expect(mine, isNot(contains("I'd like to apply")));
       // 상대 화면: 실제 문장이 대사와 겹치므로 그 대사의 번역문
       final theirs = staff.messages.where((m) => m.speaker == 'student').map(staff.textFor).join(' ');
-      expect(theirs, contains('저는 2학년 외국인 학부생입니다.'));
+      expect(theirs, '안녕하세요, 외국인 유학생 학업장려장학금을 신청하고 싶어요. 제가 신청할 수 있나요?'); // 대사 전체 번역
       // 학생 대사로는 칸이 채워지지 않는다 (인적사항은 프로필)
       expect(callFields(cloud.currentForm), isEmpty);
       expect(cloud.currentForm!.fields['grade']?.source, 'profile');
@@ -147,7 +147,7 @@ void main() {
       // 학생 첫 대사 → 차례가 담당자에게
       await student.startSpeaking();
       await settle(tester);
-      studentStt.say("I'm a second-year international undergraduate student. Can I apply for this scholarship?");
+      studentStt.say("Hi, I'd like to apply for the International Student Academic Encouragement Scholarship. Am I eligible?");
       await settle(tester);
       unawaited(student.finishSpeaking());
       await settle(tester);
@@ -156,14 +156,14 @@ void main() {
       await staff.startSpeaking();
       await settle(tester);
       // 아직 절반 미만 → 칸 없음
-      staffStt.interim('해당 재학 구분은');
+      staffStt.interim('네 외국인');
       await settle(tester);
       expect(callFields(cloud.currentForm), isEmpty);
       // 절반 이상 → 신청 자격 칸이 '확인 중'으로 (담당자가 말하는 도중)
-      staffStt.interim('해당 재학 구분은 신청 대상에 포함되지만 최종');
+      staffStt.interim('네 외국인 학부생이면 신청할 수 있습니다 최종');
       await settle(tester);
       final preview = cloud.currentForm!.fields['eligibility']!;
-      expect(preview.value, '신청 대상 (최종 선발은 서류 심사 후 결정)');
+      expect(preview.value, '외국인 학부생 신청 가능(서류 심사로 최종 선발)');
       expect(preview.provisional, isTrue);
       expect(preview.checking, isTrue); // 점선
       // 양쪽 폰 모두 같은 값을 받았다 (form/current 구독)
@@ -171,7 +171,7 @@ void main() {
       expect(staff.form?.fields['eligibility']?.value, preview.value);
 
       // 확정 문장 → 확정 (근거 = 실제 발화 id, 점선 아님)
-      staffStt.say('해당 재학 구분은 신청 대상에 포함되지만, 최종 선발은 서류 심사 후 결정됩니다.');
+      staffStt.say('네, 외국인 학부생이면 신청할 수 있습니다. 최종 선발은 서류 심사로 결정됩니다.');
       await settle(tester, 60);
       final confirmed = cloud.currentForm!.fields['eligibility']!;
       expect(confirmed.provisional, isFalse);
@@ -181,7 +181,7 @@ void main() {
       expect(staff.form?.fields['eligibility']?.checking, isFalse);
 
       // 서류 대사를 절반 넘게 말하다가 끝까지 다른 말을 함 → 미리 보기 값은 지워진다
-      staffStt.interim('신청서와 재학증명서, 성적증명서가 필요합니다');
+      staffStt.interim('신청서 외에 재학증명서와 성적증명서가 필요합니다');
       await settle(tester);
       expect(cloud.currentForm!.fields['documents']?.provisional, isTrue);
       staffStt.say('아 잠시만요, 다시 확인해 보고 말씀드릴게요.');
@@ -189,7 +189,7 @@ void main() {
       expect(cloud.currentForm!.fields['documents']?.value, '');
 
       // 말하지 않은 대사(서류·마감·제출 방법)의 칸은 비어 있다. 인적사항은 그대로
-      expect(callFields(cloud.currentForm), {'eligibility': '신청 대상 (최종 선발은 서류 심사 후 결정)'});
+      expect(callFields(cloud.currentForm), {'eligibility': '외국인 학부생 신청 가능(서류 심사로 최종 선발)'});
       expect(callFields(student.form), callFields(staff.form));
       for (final k in kProfileFieldKeys) {
         expect(cloud.currentForm!.fields[k]?.source, 'profile', reason: k);

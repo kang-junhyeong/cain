@@ -110,6 +110,8 @@ class ApiFormRepository extends DemoFormRepository {
         reason: failureKind(error),
       );
     }
+    // [흐름:요구사항분석 2] 대화에 공지 이름이 그대로 나오면 그 공지를 우선한다 (확신도 0.9 → 바로 공개)
+    result = preferNamedNotice(result, noticeNamedIn(conversation, all));
     // 공지 목록에서 찾지 못해도 분석이 공지 내용을 함께 준 경우(대본 모드)는 그 내용을 쓴다
     Notice? notice = result.notice;
     for (final n in all) {
@@ -127,6 +129,25 @@ class ApiFormRepository extends DemoFormRepository {
     final updates = mergeAnalysis(latest, saved,
         elapsed: elapsed, analyzedMessageIds: {for (final m in messages) m.id});
     if (updates.isNotEmpty) await service.updateForm(callId, updates);
+  }
+
+  /// [흐름:요구사항분석 2] 이름이 맞는 공지 우선 (순수 함수, 테스트 대상): 대화에 공지 이름이 나왔는데
+  /// 분석이 다른 공지를 골랐거나 확신도가 0.7 미만이면, 그 공지·확신도 0.9로 바꾼다. 칸 값은 그대로
+  static AnalysisResult preferNamedNotice(AnalysisResult result, Notice? named) {
+    if (named == null) return result;
+    if (result.noticeId == named.id && result.confidence >= AnalysisResult.confirmThreshold) return result;
+    return AnalysisResult(
+      intent: result.noticeId == named.id && result.intent.isNotEmpty ? result.intent : named.title,
+      noticeId: named.id,
+      confidence: result.confidence > 0.9 ? result.confidence : 0.9,
+      candidates: result.candidates,
+      fields: result.fields,
+      intentChanged: result.intentChanged,
+      followUpQuestion: result.followUpQuestion,
+      notice: result.notice?.id == named.id ? result.notice : named,
+      source: result.source,
+      fallbackReason: result.fallbackReason,
+    );
   }
 
   /// [흐름:요구사항분석 3] AI 분석 실패 → DemoAnalysisRepository 키워드 규칙으로 같은 대화를 분석한다 (패널이 비지 않게)

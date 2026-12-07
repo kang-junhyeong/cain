@@ -21,6 +21,8 @@ class ScriptLine {
   final String? followUpQuestion; // 이 대사 뒤 담당자 카드의 '더 물어볼 것'
   // [흐름:시연대본 4] 이 대사가 실제로 말해져 확정되는 순간 찾은 서류 카드·원본 양식이 나타난다 (학생 1번 대사)
   final bool revealsForm;
+  // [흐름:통역통화 8] 이 대사의 번역 음성이 담당자 폰에서 끝나면 통화를 자동으로 끝낸다 (학생 마지막 대사)
+  final bool endsCall;
 
   const ScriptLine({
     required this.id,
@@ -33,6 +35,7 @@ class ScriptLine {
     required this.cardConfidence,
     this.followUpQuestion,
     this.revealsForm = false,
+    this.endsCall = false,
   });
 
   factory ScriptLine.fromJson(Map<String, dynamic> json) {
@@ -47,6 +50,7 @@ class ScriptLine {
       cardConfidence: (json['cardConfidence'] as num? ?? 0.9).toDouble(),
       followUpQuestion: json['followUpQuestion'] as String?,
       revealsForm: json['revealsForm'] as bool? ?? false,
+      endsCall: json['endsCall'] as bool? ?? false,
     );
   }
 }

@@ -98,7 +98,18 @@ ScriptUnit? matchScript(DemoScript script, String text,
       bestScore = score;
     }
   }
-  return bestScore >= limit ? best : null;
+  if (best == null || bestScore < limit) return null;
+  // 문장 단위 후보가 뽑혔어도, 말한 문장에 같은 대사의 '다른 문장에만 있는 낱말'이 들어 있으면 대사 전체로 본다
+  // (사람이 대사 전체를 조금 다르게 말하면 첫 문장 후보 점수가 더 높게 나올 수 있다. 예: "...Scholarship. Can I?")
+  if (best.sentence != null && wordOverlap(text, best.line.original) >= limit) {
+    final said = scriptTokens(text);
+    final mine = scriptTokens(best.original);
+    final others = scriptTokens(best.line.original).difference(mine);
+    if (said.intersection(others).isNotEmpty) {
+      return scriptUnits(script).firstWhere((u) => u.line.id == best!.line.id && u.sentence == null);
+    }
+  }
+  return best;
 }
 
 /// [흐름:시연대본 4] 말하는 도중(받아쓰기 중간 결과) 대사 찾기.
@@ -129,3 +140,16 @@ ScriptUnit? matchPartialScript(DemoScript script, String text,
 
 /// 말하는 사람: 학생은 영어, 담당자는 한국어로 말한다 (번역의 from 언어로 정한다)
 String speakerForLang(String lang) => lang == 'ko' ? 'staff' : 'student';
+
+/// [흐름:통역통화 8] 받은 번역문이 '통화를 끝내는 대사'(endsCall)의 끝인지: 대사 전체이거나 그 대사의 마지막 문장
+/// (받아쓰기가 "Got it." / "Thank you so much!"를 나눠 보내면 두 번째 문장 재생 뒤에 끝낸다)
+Future<bool> scriptClosesCall(ScriptRepository repository, String translated) async {
+  final script = await repository.load();
+  final key = translated.trim();
+  for (final unit in scriptUnits(script)) {
+    if (!unit.line.endsCall || unit.translated.trim() != key) continue;
+    if (unit.sentence == null) return true;
+    return unit.sentence == splitSentences(unit.line.translated).length - 1;
+  }
+  return false;
+}

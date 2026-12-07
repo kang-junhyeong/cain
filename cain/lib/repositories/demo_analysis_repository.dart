@@ -13,18 +13,22 @@ import '../models/call_message.dart';
 import '../models/glossary_term.dart';
 import '../models/notice.dart';
 import 'conversation_analysis_repository.dart';
+import 'notice_repository.dart';
 
 /// [구조] ConversationAnalysisRepository의 Demo 구현 ★ AI가 아니다
 class DemoAnalysisRepository implements ConversationAnalysisRepository {
   const DemoAnalysisRepository();
 
+  // [시연 고정] 최종 대본 2·4·6번 담당자 대사의 칸 값 (assets/demo/script.json fields와 같다)
+  static const _eligibilityValue = '외국인 학부생 신청 가능(서류 심사로 최종 선발)';
   static const _documentsValue = '신청서, 재학증명서, 성적증명서';
+  static const _documentsEnglish = '신청서, 재학증명서(영문 가능), 성적증명서';
   static const _englishOk = '(영문 가능)';
 
   /// Demo 키워드 표: 정보를 말한 사람의 발화로만 채운다 (학생 질문으로는 채우지 않음)
   /// - 학생 발화: 채우는 칸 없음 (학년 같은 인적사항은 로그인 프로필 값이고 대화로 바꾸지 않는다)
-  /// - 담당자: eligibility ← 신청 대상 / documents ← 재학증명서 | 성적증명서
-  ///          영문 → documents에 (영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
+  /// - 담당자: eligibility ← 신청 대상 | 신청할 수 있 | 신청 가능 / documents ← 재학증명서 | 성적증명서
+  ///          영문 → 재학증명서(영문 가능) 한 번만 / deadline ← 12월 | 마감 / submitMethod ← 이메일
   /// [흐름:신청서작성 1] 반환: 새로 채울 칸 키 → 값 (통화로 이미 채운 칸은 다시 채우지 않음)
   static Map<String, String> keywordFields(String speaker, String text, ApplicationForm? current) {
     // 'call'(AI)과 'rule'(AI 실패 대체) 모두 통화에서 채운 값
@@ -33,8 +37,9 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
         current?.fields[key]?.fromCall == true && current?.fields[key]?.provisional != true;
     final out = <String, String>{};
     if (speaker != 'student') {
-      if (!filledByCall('eligibility') && _hasKo(text, '신청 대상')) {
-        out['eligibility'] = '신청 대상 (최종 선발은 서류 심사 후 결정)';
+      if (!filledByCall('eligibility') &&
+          (_hasKo(text, '신청 대상') || _hasKo(text, '신청할 수 있') || _hasKo(text, '신청 가능'))) {
+        out['eligibility'] = _eligibilityValue;
       }
 
       final existingDocs = current?.fields['documents'];
@@ -47,7 +52,7 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
       if (_hasKo(text, '영문')) {
         docs ??= _documentsValue;
         if (!docs.contains(_englishOk)) {
-          docs = '$docs $_englishOk'; // 한 번만 추가
+          docs = docs == _documentsValue ? _documentsEnglish : '$docs $_englishOk'; // 한 번만 추가
           docsChanged = true;
         }
       }
@@ -57,7 +62,7 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
         out['deadline'] = '12/11 17:00';
       }
       if (!filledByCall('submitMethod') && _hasKo(text, '이메일')) {
-        out['submitMethod'] = '공지에 적힌 이메일';
+        out['submitMethod'] = '이메일';
       }
     }
     return out;
@@ -86,6 +91,8 @@ class DemoAnalysisRepository implements ConversationAnalysisRepository {
           if (n.title.contains('근로')) picked = n;
         }
       }
+      // [흐름:요구사항분석 2] 대화에 공지 이름이 그대로 나오면 그 공지가 우선
+      picked = noticeNamedIn(all, candidates) ?? picked;
     }
     final fields = <String, AnalyzedField>{};
     var working = form;

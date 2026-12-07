@@ -274,12 +274,15 @@ class _FormReviewScreenState extends State<FormReviewScreen> {
           const SizedBox(height: 16),
 
           // 제출 전 체크리스트 (화면 표시용)
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
+          // Container(흰 배경) 대신 Material: CheckboxListTile은 가장 가까운 Material에 배경·물결을 그리므로
+          // 흰 배경 Container 안에 두면 디버그 빌드에서 'ListTile background … may be invisible' 오류가 난다 (모양은 같다)
+          Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.divider),
+              side: const BorderSide(color: AppTheme.divider),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

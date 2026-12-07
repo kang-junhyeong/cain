@@ -1,8 +1,8 @@
 [
   {
     "id": "scholarship_intl_academic_2026",
-    "title": "2026 외국인 유학생 학업장려장학금 (시연용)",
-    "titleEn": "2026 International Student Academic Encouragement Scholarship (Demo)",
+    "title": "2026 외국인 유학생 학업장려장학금",
+    "titleEn": "International Student Academic Encouragement Scholarship",
     "summary": "외국인 유학생 재학생 대상 교내 장학금. 신청서와 증빙 서류를 제출하면 서류 심사 후 선발한다.",
     "documents": ["신청서", "재학증명서", "성적증명서"],
     "applyStart": "2026-12-01T09:00+09:00",

@@ -57,6 +57,7 @@ import 'services/ai_text_service.dart';
 import 'services/cloud_call_service.dart';
 import 'services/form_fill_service.dart';
 import 'services/live_stt_service.dart';
+import 'services/file_mic_service.dart';
 import 'services/voice_service.dart';
 import 'viewmodels/profile_view_model.dart';
 
@@ -120,7 +121,9 @@ Future<void> main() async {
   final SttRepository sttRepository = kScriptAuto
       ? ScriptSttRepository(script: scriptRepository)
       : FallbackSttRepository(
-          primary: LiveSttRepository(service: LiveSttService(), glossary: glossaryRepository),
+          // [자체 테스트 전용] CAIN_MIC=file이면 마이크 대신 대사 음성 파일 (기본 off: 실제 마이크)
+          primary: LiveSttRepository(
+              service: LiveSttService(fileMic: kFileMic ? FileMicService() : null), glossary: glossaryRepository),
           fallback: DeviceSttRepository(SpeechService()),
         );
   // 실제 구현 (CAIN_SCRIPT=true에서는 대본에 없는 말을 이 구현이 처리한다)
@@ -157,6 +160,7 @@ Future<void> main() async {
         Provider<NoticeRepository>.value(value: noticeRepository),
         Provider<GlossaryRepository>.value(value: glossaryRepository),
         Provider<SttRepository>.value(value: sttRepository),
+        Provider<ScriptRepository>.value(value: scriptRepository), // [시연 고정] 통화 화면: 마지막 대사 뒤 자동 종료 판단
         // [상태관리] [흐름:앱시작 4] ProfileViewModel은 처음 watch될 때 create가 실행되어 load() 시작
         // - context.read<ProfileRepository>()로 Repository를 넘기고, 앱 언어(kAppLang)로 오류 문구를 만든다.
         ChangeNotifierProvider(

@@ -132,8 +132,8 @@ class FailingAnalysis implements ConversationAnalysisRepository {
 
 const campusNotice = Notice(
   id: 'scholarship_intl_academic_2026',
-  title: '2026 외국인 유학생 학업장려장학금 (시연용)',
-  titleEn: '2026 International Student Academic Encouragement Scholarship (Demo)',
+  title: '2026 외국인 유학생 학업장려장학금',
+  titleEn: 'International Student Academic Encouragement Scholarship',
   summary: '',
   documents: ['신청서', '재학증명서', '성적증명서'],
   url: '',

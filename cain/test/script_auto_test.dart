@@ -76,7 +76,7 @@ void main() {
         await say(stt, stt.start(lang: 'en'));
       }
       expect(await say(stt, stt.startReason(lang: 'en')), script.reason.original);
-      expect(script.lines.first.original, startsWith("I'm a second-year"));
+      expect(script.lines.first.original, startsWith("Hi, I'd like to apply"));
       expect(script.reason.original, isNot(script.lines.first.original));
     });
   });

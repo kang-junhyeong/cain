@@ -18,19 +18,19 @@ const _talk = [
   CallMessage(
       id: 'm1',
       speaker: 'student',
-      original: "I'm a second-year international undergraduate student. Can I apply for this scholarship?",
-      translated: '저는 2학년 외국인 학부생입니다.',
+      original: "Hi, I'd like to apply for the International Student Academic Encouragement Scholarship. Am I eligible?",
+      translated: '안녕하세요, 외국인 유학생 학업장려장학금을 신청하고 싶어요. 제가 신청할 수 있나요?',
       sequence: 1),
   CallMessage(
       id: 'm2',
       speaker: 'staff',
-      original: '신청서와 재학증명서, 성적증명서가 필요합니다.',
+      original: '신청서 외에 재학증명서와 성적증명서가 필요합니다. 재학증명서는 영문도 됩니다.',
       translated: 'You need the form, enrollment and transcript.',
       sequence: 2),
   CallMessage(
       id: 'm3',
       speaker: 'staff',
-      original: '12월 11일 오후 5시까지 공지에 적힌 이메일로 제출하시면 됩니다.',
+      original: '12월 11일 오후 5시까지 이메일로 제출하시면 됩니다.',
       translated: 'By email by Dec 11 5 p.m.',
       sequence: 3),
 ];
@@ -88,9 +88,9 @@ void main() {
 
         final form = cloud.currentForm!;
         expect(form.fields['grade'], isNull); // 인적사항은 대화·규칙으로 채우지 않는다 (로그인 프로필)
-        expect(form.fields['documents']?.value, '신청서, 재학증명서, 성적증명서');
+        expect(form.fields['documents']?.value, '신청서, 재학증명서(영문 가능), 성적증명서');
         expect(form.fields['deadline']?.value, '12/11 17:00');
-        expect(form.fields['submitMethod']?.value, '공지에 적힌 이메일');
+        expect(form.fields['submitMethod']?.value, '이메일');
         for (final key in ['documents', 'deadline', 'submitMethod']) {
           expect(form.fields[key]?.source, 'rule', reason: key);
           expect(form.fields[key]?.filledAt, 42);

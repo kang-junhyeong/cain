@@ -82,8 +82,12 @@ void main() {
   setUpAll(() async => script = await repo.load());
 
   group('script.json', () {
-    test('장면 02~06 대사 10개(통화 9 + 사유 1), 화자가 번갈아 나온다', () {
-      expect(script.lines.length, 9);
+    test('최종 대본 7개(학생 4·담당자 3) + 사유 1, 화자가 번갈아 나오고 1번이 공개·7번이 종료', () {
+      expect(script.lines.length, 7);
+      expect([for (final l in script.lines) l.revealsForm], [true, false, false, false, false, false, false]);
+      expect([for (final l in script.lines) l.endsCall], [false, false, false, false, false, false, true]);
+      expect(script.card.title, '2026 외국인 유학생 학업장려장학금');
+      expect(script.card.titleEn, 'International Student Academic Encouragement Scholarship');
       for (var i = 0; i < script.lines.length; i++) {
         expect(script.lines[i].speaker, i.isEven ? 'student' : 'staff');
       }
@@ -123,23 +127,25 @@ void main() {
 
     test('같은 문장은 1.0, 받아쓰기 차이(대소문자·문장부호·낱말 1개)는 기준 0.6을 넘는다', () {
       expect(wordOverlap(script.lines[0].original, script.lines[0].original), 1.0);
-      expect(idOf("i'm a second year international undergraduate student can i apply for the scholarship",
-          'student'), 's02_student_grade');
-      expect(idOf('What documents do I need and where can I get an application form', 'student'),
-          's03_student_documents');
+      expect(idOf("hi i'd like to apply for the international student academic encouragement scholarship am i eligible",
+          'student'), 'l1_student_apply');
+      expect(idOf('I see the application form on my screen are there other documents I need to submit', 'student'),
+          'l3_student_documents');
     });
 
     test('한국어는 띄어쓰기가 달라도 맞춘다', () {
-      expect(idOf('12월11일 오후5시까지 공지에 적힌 이메일로 제출하시면됩니다', 'staff'), 's04_staff_deadline');
-      expect(idOf('영문 재학 증명서도 가능합니다', 'staff'), 's04_staff_english');
+      expect(idOf('12월11일 오후5시까지 이메일로 제출하시면됩니다', 'staff'), 'l6_staff_deadline');
+      expect(idOf('신청서 외에 재학 증명서와 성적 증명서가 필요합니다 재학 증명서는 영문도 됩니다', 'staff'),
+          'l4_staff_documents');
     });
 
     test('Live가 문장을 나눠 보내면 문장 단위 번역문을 고른다', () {
-      expect(idOf("I'm a second-year international undergraduate student.", 'student'), 's02_student_grade#0');
-      expect(idOf('Can I apply for this scholarship?', 'student'), 's02_student_grade#1');
-      final unit = matchScript(script, 'Can I apply for this scholarship?', speaker: 'student')!;
-      expect(unit.translated, '이 장학금을 신청할 수 있나요?');
-      expect(unit.audio, 'demo/audio/s02_student_grade_s1.wav');
+      expect(idOf("Hi, I'd like to apply for the International Student Academic Encouragement Scholarship.", 'student'),
+          'l1_student_apply#0');
+      expect(idOf('Got it.', 'student'), 'l7_student_thanks#0');
+      final unit = matchScript(script, 'Thank you so much!', speaker: 'student')!;
+      expect(unit.translated, '정말 감사합니다!');
+      expect(unit.audio, 'demo/audio/l7_student_thanks_s1.wav');
     });
 
     test('대본에 없는 말, 다른 화자의 대사는 매칭하지 않는다', () {
@@ -149,9 +155,9 @@ void main() {
     });
 
     test('기준값은 바꿀 수 있다', () {
-      const half = 'What documents do I need?';
+      const half = 'When is the deadline?';
       expect(idOf(half, 'student', threshold: 0.95), isNull);
-      expect(idOf(half, 'student', threshold: 0.3), 's03_student_documents');
+      expect(idOf(half, 'student', threshold: 0.3), 'l5_student_deadline');
     });
   });
 
@@ -159,8 +165,8 @@ void main() {
     test('대본 문장 → 대본 번역문 (API 호출 없음), 대본 밖 → 실제 API', () async {
       final api = RecordingTranslation();
       final t = ScriptTranslationRepository(script: repo, fallback: api);
-      expect(await t.translate('영문 재학증명서도 가능합니다.', from: 'ko', to: 'en'),
-          'An English certificate of enrollment is also accepted.');
+      expect(await t.translate('12월 11일 오후 5시까지 이메일로 제출하시면 됩니다.', from: 'ko', to: 'en'),
+          'Please submit it by email by 5 p.m. on December 11.');
       expect(api.calls, isEmpty);
       expect(await t.translate('Where is the library?', from: 'en', to: 'ko'), 'API:Where is the library?');
       expect(api.calls, ['Where is the library?']);
@@ -189,12 +195,12 @@ void main() {
 
   group('ScriptVoiceRepository: 파일 → 실제 TTS → 소리 없이 기다림', () {
     test('대본 번역문·안내 문장은 음성 파일을 재생한다', () async {
-      final files = FakeFiles({'demo/audio/s04_staff_english.wav', 'demo/audio/intro_en.wav'});
+      final files = FakeFiles({'demo/audio/l6_staff_deadline.wav', 'demo/audio/intro_en.wav'});
       final api = FakeVoice();
       final v = ScriptVoiceRepository(script: repo, files: files, fallback: api);
-      await v.speak('An English certificate of enrollment is also accepted.', lang: 'en');
+      await v.speak('Please submit it by email by 5 p.m. on December 11.', lang: 'en');
       await v.speak(const AppStrings('en').callIntro, lang: 'en');
-      expect(files.played, ['demo/audio/s04_staff_english.wav', 'demo/audio/intro_en.wav']);
+      expect(files.played, ['demo/audio/l6_staff_deadline.wav', 'demo/audio/intro_en.wav']);
       expect(api.spoken, isEmpty);
       expect(v.lastRoute, 'file');
     });
@@ -223,7 +229,7 @@ void main() {
     CallMessage msg(String id, String speaker, String text) =>
         CallMessage(id: id, speaker: speaker, original: text, translated: '', sequence: 0);
 
-    test('대본 순서대로 칸이 쌓이고, 뒤 대사가 앞 값을 바꾼다 (영문 가능 추가)', () async {
+    test('대본 순서대로 칸이 쌓이고, 학생 대사는 칸을 채우지 않는다', () async {
       final a = ScriptAnalysisRepository(script: repo);
       final talk = <CallMessage>[];
       final snapshots = <Map<String, String>>[];
@@ -235,14 +241,16 @@ void main() {
         expect(r.source, 'script');
         expect(r.confidence, l.cardConfidence);
       }
-      expect(snapshots[0], isEmpty); // 학생 첫 대사(2학년)는 인적사항이라 칸을 채우지 않는다
-      expect(snapshots[3]['documents'], '신청서, 재학증명서, 성적증명서');
-      expect(snapshots[5]['documents'], '신청서, 재학증명서, 성적증명서 (영문 가능)');
+      expect(snapshots[0], isEmpty); // 학생 1번 대사는 칸을 채우지 않는다 (서류 공개만)
+      expect(snapshots[1], {'eligibility': '외국인 학부생 신청 가능(서류 심사로 최종 선발)'});
+      expect(snapshots[2], snapshots[1]); // 학생 3번: 칸 없음
+      expect(snapshots[3]['documents'], '신청서, 재학증명서(영문 가능), 성적증명서');
+      expect(snapshots[4], snapshots[3]);
       expect(snapshots.last, {
-        'eligibility': '신청 대상 (최종 선발은 서류 심사 후 결정)',
-        'documents': '신청서, 재학증명서, 성적증명서 (영문 가능)',
+        'eligibility': '외국인 학부생 신청 가능(서류 심사로 최종 선발)',
+        'documents': '신청서, 재학증명서(영문 가능), 성적증명서',
         'deadline': '12/11 17:00',
-        'submitMethod': '공지에 적힌 이메일',
+        'submitMethod': '이메일',
       });
     });
 
@@ -292,6 +300,63 @@ void main() {
       await tester.pump();
       expect(got.last.type, SttEventType.segment);
       expect(got.last.text, script.lines.first.original);
+    });
+  });
+
+  // [시연 고정] 사람이 직접 말하면 낱말이 조금씩 달라진다: 같은 뜻의 다른 문장도 맞는 대사(대사 전체)로, 다른 대사와는 섞이지 않게
+  group('대본 매칭: 사람이 조금 다르게 말해도 (최종 대본 7개)', () {
+    const paraphrases = <(String, String, String)>[
+      ('student', 'Hi, I want to apply for the International Student Academic Encouragement Scholarship. Can I?',
+          'l1_student_apply'),
+      ('staff', '네 외국인 학부생은 신청할 수 있어요. 최종 선발은 서류 심사로 결정돼요.', 'l2_staff_eligibility'),
+      ('student', 'I can see the application form on my screen. Do I need to submit any other documents?',
+          'l3_student_documents'),
+      ('staff', '신청서 외에 재학증명서랑 성적증명서가 필요해요. 재학증명서는 영문도 돼요.', 'l4_staff_documents'),
+      ('student', "When's the deadline and how should I submit it?", 'l5_student_deadline'),
+      ('staff', '12월 11일 오후 5시까지 이메일로 내시면 됩니다.', 'l6_staff_deadline'),
+      ('student', 'Okay, got it. Thanks so much!', 'l7_student_thanks'),
+    ];
+
+    test('같은 뜻의 조금 다른 문장도 대사 전체로 맞춘다 (점수 0.6 이상, 문장 하나가 아니라 대사 전체)', () {
+      for (final (speaker, said, id) in paraphrases) {
+        final unit = matchScript(script, said, speaker: speaker);
+        expect(unit?.line.id, id, reason: said);
+        expect(unit?.sentence, isNull, reason: '$said → 대사 전체 번역·음성');
+        expect(wordOverlap(said, unit!.line.original), greaterThanOrEqualTo(0.6), reason: said);
+      }
+    });
+
+    test('대사끼리 서로 잘못 매칭되지 않는다: 원문은 자기 자신, 다른 대사와의 겹침은 기준 미만', () {
+      for (final a in script.lines) {
+        expect(matchScript(script, a.original, speaker: a.speaker)?.line.id, a.id);
+        for (final b in script.lines) {
+          if (a.id == b.id || a.speaker != b.speaker) continue;
+          expect(wordOverlap(a.original, b.original), lessThan(script.matchThreshold), reason: '${a.id} ↔ ${b.id}');
+        }
+      }
+      for (final (speaker, said, id) in paraphrases) {
+        for (final other in script.lines.where((l) => l.speaker == speaker && l.id != id)) {
+          expect(wordOverlap(said, other.original), lessThan(script.matchThreshold), reason: '$said ↔ ${other.id}');
+        }
+      }
+    });
+
+    test('Live가 나눠 보낸 문장 하나는 여전히 문장 단위 (그 문장만 번역·재생)', () {
+      final first = matchScript(script, "Hi, I'd like to apply for the International Student Academic Encouragement Scholarship.",
+          speaker: 'student')!;
+      expect('${first.line.id}#${first.sentence}', 'l1_student_apply#0');
+      final second = matchScript(script, 'Am I eligible?', speaker: 'student')!;
+      expect('${second.line.id}#${second.sentence}', 'l1_student_apply#1');
+    });
+  });
+
+  group('통화 자동 종료 판단 (scriptClosesCall)', () {
+    test('7번 대사 전체 또는 마지막 문장의 번역이면 끝, 첫 문장·다른 대사는 계속', () async {
+      expect(await scriptClosesCall(repo, '알겠습니다. 정말 감사합니다!'), isTrue);
+      expect(await scriptClosesCall(repo, '정말 감사합니다!'), isTrue);
+      expect(await scriptClosesCall(repo, '알겠습니다.'), isFalse);
+      expect(await scriptClosesCall(repo, '마감은 언제이고, 어떻게 제출하나요?'), isFalse);
+      expect(await scriptClosesCall(repo, 'Please submit it by email by 5 p.m. on December 11.'), isFalse);
     });
   });
 }

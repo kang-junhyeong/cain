@@ -12,6 +12,8 @@ class TemplateField {
   final String? labelKo; // 원본 양식의 한국어 라벨
   final String? labelEn; // 학생 화면에 띄울 영어 라벨
   final List<double>? labelRect; // 원본 라벨 위치 (영어 라벨을 바로 아래에 띄운다)
+  // 영어 라벨 위치: 'below'(기본, 라벨 바로 아래) | 'above'(위) | 'left'(왼쪽). 원본 글자·옆 라벨과 겹치는 곳만 바꾼다
+  final String labelAt;
   final bool multiline;
   final Map<String, dynamic> spec; // FormFillService.valueOf()에 그대로 넘기는 원본 한 줄 (part·value 포함)
 
@@ -22,6 +24,7 @@ class TemplateField {
     this.labelKo,
     this.labelEn,
     this.labelRect,
+    this.labelAt = 'below',
     this.multiline = false,
   });
 
@@ -33,6 +36,7 @@ class TemplateField {
       labelKo: json['labelKo'] as String?,
       labelEn: json['labelEn'] as String?,
       labelRect: nums(json['labelRect']),
+      labelAt: json['labelAt'] as String? ?? 'below',
       multiline: json['multiline'] == true,
       spec: json,
     );

@@ -36,6 +36,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  integration_test: # [강의 밖] [자체 테스트 전용] 실제 폰 두 대 자동 조작 (integration_test/)
+    sdk: flutter
 
 flutter:
   uses-material-design: true
@@ -53,3 +55,4 @@ flutter:
     # 장면 07 원본 양식(시연용)과 칸 대응표, 한글 폰트(Noto Sans KR, SIL OFL 1.1)
     - assets/forms/
     - assets/fonts/
+    - assets/selftest/voice/ # [자체 테스트 전용] CAIN_MIC=file 가상 마이크 음성 (tool/make_selftest_voice.dart)

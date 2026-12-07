@@ -403,20 +403,27 @@ class _FormOverlayViewState extends State<FormOverlayView> {
     );
   }
 
-  /// 학생 화면: 원본 한국어 라벨 바로 아래에 영어 라벨 (반투명, 출력되지 않음)
+  /// 학생 화면: 원본 한국어 라벨 옆에 영어 라벨 (반투명, 출력되지 않음)
+  /// 기본은 바로 아래. 아래에 원본 글자·옆 라벨이 있어 겹치는 칸은 form_map.json labelAt으로 위('above')·왼쪽('left')
+  /// [강의 밖] FractionalTranslation: 라벨 크기를 몰라도 자기 높이(위)·너비(왼쪽)만큼 옮긴다
   Widget _englishLabel(TemplateField f, Rect label) {
-    return Positioned(
-      left: label.left - 6,
-      top: label.bottom,
-      child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          color: AppTheme.primary.withValues(alpha: 0.12),
-          child: Text(f.labelEn!,
-              style: TextStyle(fontSize: (label.height * 0.75).clamp(6.0, 11.0), color: AppTheme.primary.withValues(alpha: 0.8))),
-        ),
-      ),
+    final box = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      color: AppTheme.primary.withValues(alpha: 0.12),
+      child: Text(f.labelEn!,
+          style: TextStyle(fontSize: (label.height * 0.75).clamp(6.0, 11.0), color: AppTheme.primary.withValues(alpha: 0.8))),
     );
+    return switch (f.labelAt) {
+      'above' => Positioned(
+          left: label.left - 6,
+          top: label.top,
+          child: IgnorePointer(child: FractionalTranslation(translation: const Offset(0, -1), child: box))),
+      'left' => Positioned(
+          left: label.left - 2,
+          top: label.top,
+          child: IgnorePointer(child: FractionalTranslation(translation: const Offset(-1, 0), child: box))),
+      _ => Positioned(left: label.left - 6, top: label.bottom, child: IgnorePointer(child: box)),
+    };
   }
 
   /// 원본에 칸이 없는 정보: 화면에만 보여 주고 PDF로 출력하지 않는다 (이 사실을 함께 적는다)
@@ -490,4 +497,34 @@ class _DashedRectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DashedRectPainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// [흐름:요구사항분석 2] 양식 공개 전 '확인 중' 한 줄: 대화에서 들린 공지 이름을 점선 상자로 (통화 화면 신청서 영역)
+/// 칸의 '확인 중'(점선)과 같은 모양. 공개되면 찾은 서류 카드·원본 양식으로 바뀐다
+class NoticeCheckingRow extends StatelessWidget {
+  final String title;
+  final AppStrings strings;
+  const NoticeCheckingRow({super.key, required this.title, required this.strings});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedRectPainter(AppTheme.warning),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('🔎 ${strings.formChecking} · $title',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, color: AppTheme.warning, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

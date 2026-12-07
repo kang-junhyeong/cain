@@ -46,6 +46,17 @@ const bool kLiveStt = kSttMode != 'device';
 const bool kScriptOn = kScriptMode == 'true' || kScriptMode == 'auto';
 const bool kScriptAuto = kScriptMode == 'auto';
 
+/// [강의 밖] [자체 테스트 전용] CAIN_MIC=file: 실제 마이크 대신 assets/selftest/voice/의 대사 원문 음성(16kHz PCM)을
+/// 실시간 속도로 Live 받아쓰기에 흘려 넣는다 (services/file_mic_service.dart). 나머지 경로(받아쓰기 → 대본 매칭 → 번역 → 전송
+/// → 상대 재생 → 칸 채우기)는 그대로. 기본값 mic(끔): 촬영·발표 빌드에는 영향 없음. integration_test/로 두 폰을 자동 조작할 때만 켠다
+const bool kFileMic = String.fromEnvironment('CAIN_MIC', defaultValue: 'mic') == 'file';
+
+/// [자체 테스트 전용] 횟수 집계용 로그 한 줄 ([DIAG] …). CAIN_MIC=file일 때만 찍는다 (촬영 빌드는 찍지 않음)
+void diagLog(String message) {
+  // ignore: avoid_print
+  if (kFileMic) print('[DIAG] $message');
+}
+
 /// [구조] AppLocale: 언어 코드·표시 이름·국기를 묶은 값 클래스
 /// [수업:2장 Dart] final 필드 + const 생성자 + 명명된 매개변수(required)
 class AppLocale {

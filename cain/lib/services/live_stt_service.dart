@@ -23,8 +23,14 @@ import 'package:record/record.dart';
 import '../models/stt_event.dart';
 import 'ai_text_service.dart';
 import 'gemini_models.dart';
+import 'file_mic_service.dart';
 
 class LiveSttService {
+  // [자체 테스트 전용] CAIN_MIC=file이면 실제 마이크 대신 대사 음성 파일 (null이면 실제 마이크 = 촬영 빌드)
+  final FileMicService? _fileMic;
+  LiveSttService({FileMicService? fileMic}) : _fileMic = fileMic;
+  bool _reason = false; // 이번 받아쓰기가 신청 사유인지 (가상 마이크가 사유 음성을 고른다)
+
   static const _url = 'wss://generativelanguage.googleapis.com/ws/'
       'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
   static const _chunkBytes = 3200; // 16000Hz × 2바이트 × 0.1초
@@ -49,10 +55,11 @@ class LiveSttService {
   final Stopwatch _clock = Stopwatch();
 
   /// 마이크 권한 (처음이면 요청)
-  Future<bool> prepare() => _recorder.hasPermission();
+  Future<bool> prepare() async => _fileMic != null || await _recorder.hasPermission();
 
   /// [흐름:통역통화 5] 연속 받아쓰기 시작. 반환 Stream: interim(자막) / segment(서버 확정) / error
-  Stream<SttEvent> start({required String languageCode, required List<String> vocabulary}) {
+  Stream<SttEvent> start({required String languageCode, required List<String> vocabulary, bool reason = false}) {
+    _reason = reason;
     _out?.close();
     _out = StreamController<SttEvent>();
     _running = true;
@@ -79,13 +86,16 @@ class LiveSttService {
 
   Future<void> _startMic() async {
     try {
-      final stream = await _recorder.startStream(const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: 16000,
-        numChannels: 1,
-        echoCancel: true, // 상대 폰 스피커 소리가 덜 들어오게
-        noiseSuppress: true,
-      ));
+      final fileMic = _fileMic;
+      final stream = fileMic != null
+          ? await fileMic.open(_languageCode, reason: _reason) // [자체 테스트 전용] 가상 마이크
+          : await _recorder.startStream(const RecordConfig(
+              encoder: AudioEncoder.pcm16bits,
+              sampleRate: 16000,
+              numChannels: 1,
+              echoCancel: true, // 상대 폰 스피커 소리가 덜 들어오게
+              noiseSuppress: true,
+            ));
       if (!_running) {
         await _recorder.stop();
         return;

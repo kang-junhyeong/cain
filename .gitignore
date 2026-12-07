@@ -47,3 +47,6 @@ cain/lib/config/firebase_config.dart
 cain/lib/firebase_options.dart
 cain/android/app/google-services.json
 cain/firebase.json
+
+# [자체 테스트 전용] 실제 폰 자동 시연 결과 (캡처·로그·APK)
+cain/selftest_runs/

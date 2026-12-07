@@ -31,12 +31,14 @@ class FallbackSttRepository implements SttRepository {
   /// [흐름:통역통화 5] 받아쓰기 시작: 지금 쓰는 구현의 이벤트를 그대로 넘긴다. primary 오류면 fallback으로 바꿔 이어 간다
   /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
   @override
-  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+  Stream<SttEvent> startReason({required String lang}) => _begin(lang, reason: true);
 
   @override
-  Stream<SttEvent> start({required String lang}) {
+  Stream<SttEvent> start({required String lang}) => _begin(lang, reason: false);
+
+  Stream<SttEvent> _begin(String lang, {required bool reason}) {
     _turn?.sub?.cancel();
-    final turn = _Turn(StreamController<SttEvent>(), lang);
+    final turn = _Turn(StreamController<SttEvent>(), lang, reason);
     _turn = turn;
     if (_switched) {
       turn.out.add(const SttEvent.notice('switched')); // 이번 차례도 기본 음성 인식이라는 표시
@@ -49,7 +51,7 @@ class FallbackSttRepository implements SttRepository {
 
   void _pipe(_Turn turn, SttRepository repo) {
     turn.active = repo;
-    turn.sub = repo.start(lang: turn.lang).listen(
+    turn.sub = (turn.reason ? repo.startReason(lang: turn.lang) : repo.start(lang: turn.lang)).listen(
       (e) {
         if (turn.out.isClosed) return;
         if (e.type == SttEventType.error && identical(repo, _primary) && !turn.stopping) {
@@ -108,5 +110,7 @@ class _Turn {
   StreamSubscription<SttEvent>? sub;
   bool stopping = false;
 
-  _Turn(this.out, this.lang);
+  final bool reason; // 신청 사유 받아쓰기 (구현에 startReason으로 넘긴다)
+
+  _Turn(this.out, this.lang, this.reason);
 }

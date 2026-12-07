@@ -33,10 +33,12 @@ class LiveSttRepository implements SttRepository {
   /// [흐름:통역통화 5] Live 받아쓰기 시작 → 서버 확정마다 segment, 8초 넘게 확정이 없으면 강제 segment
   /// [흐름:신청서작성 3] 신청 사유 받아쓰기 = 통화 받아쓰기와 같다
   @override
-  Stream<SttEvent> startReason({required String lang}) => start(lang: lang);
+  Stream<SttEvent> startReason({required String lang}) => _start(lang, reason: true);
 
   @override
-  Stream<SttEvent> start({required String lang}) {
+  Stream<SttEvent> start({required String lang}) => _start(lang, reason: false);
+
+  Stream<SttEvent> _start(String lang, {required bool reason}) {
     _cleanup();
     final out = StreamController<SttEvent>();
     _out = out;
@@ -50,7 +52,7 @@ class LiveSttRepository implements SttRepository {
       }.where((w) => w.isNotEmpty).take(100).toList();
       if (_out != out) return; // 그새 stop됨
       _sub = _service
-          .start(languageCode: lang == 'ko' ? 'ko-KR' : 'en-US', vocabulary: vocabulary)
+          .start(languageCode: lang == 'ko' ? 'ko-KR' : 'en-US', vocabulary: vocabulary, reason: reason)
           .listen((e) {
         if (out.isClosed) return;
         switch (e.type) {

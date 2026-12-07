@@ -18,28 +18,25 @@ class DemoTranslationRepository implements TranslationRepository {
   // const 생성자: 상태가 없어 main.dart에서 const로 만든다 [수업:2장 Dart]
   const DemoTranslationRepository();
 
-  // 키워드는 위에서 아래 순서로 확인한다. 겹치는 경우 더 구체적인 키워드를 먼저 둔다.
-  // - en→ko: 영문 질문에 "submit", 제출 질문에 "documents", 서류 질문에 "apply"가
-  //   들어갈 수 있어 english → deadline/submit → document/form → apply 순서.
-  // - ko→en: 자격 답변에 "서류 심사", 마감 답변에 "서류 제출"이 들어갈 수 있어
-  //   영문 → 마감/12월/이메일 → 재학 구분/신청 대상 → 서류/신청서 순서.
-  // - 인사(thank / 감사)는 맨 끝.
+  // [시연 고정] 최종 대본 7개 (assets/demo/script.json과 같은 번역문). 키워드는 위에서 아래 순서로 확인한다.
+  // - en→ko: 3번 서류 질문에 "submit"이 들어 있어 document → deadline → apply·eligible 순서. 인사(thank)는 맨 끝.
+  // - ko→en: 2번 자격 답변에 "서류"가 들어 있어 재학증명서·성적증명서 → 마감·12월·이메일 → 신청할 수·학부생 순서.
   // 학생(영어) 발화 → 한국어 번역 표 (키워드 묶음 → 정해진 번역)
   static const _studentEnToKo = <_DemoLine>[
-    _DemoLine(['english'], '재학증명서는 영문으로 제출해도 되나요?'),
-    _DemoLine(['deadline', 'submit'], '마감은 언제이고, 어디로 제출하나요?'),
-    // 단어 단위 비교라 복수형도 키워드로 둔다 ("What documents …")
-    _DemoLine(['document', 'documents', 'form', 'forms'], '어떤 서류가 필요하고, 신청서는 어디에서 받을 수 있나요?'),
-    _DemoLine(['apply'], '저는 학부 2학년 외국인 유학생입니다. 이 장학금에 신청할 수 있나요?'),
-    _DemoLine(['thank', 'thanks'], '감사합니다.'),
+    // 단어 단위 비교라 복수형도 키워드로 둔다 ("Are there any other documents …")
+    _DemoLine(['document', 'documents'], '화면에 신청서가 보여요. 추가로 제출해야 할 서류가 있나요?'),
+    _DemoLine(['deadline', 'submit'], '마감은 언제이고, 어떻게 제출하나요?'),
+    _DemoLine(['apply', 'eligible'], '안녕하세요, 외국인 유학생 학업장려장학금을 신청하고 싶어요. 제가 신청할 수 있나요?'),
+    _DemoLine(['thank', 'thanks'], '알겠습니다. 정말 감사합니다!'),
   ];
 
   // 담당자(한국어) 발화 → 영어 번역 표
   static const _staffKoToEn = <_DemoLine>[
-    _DemoLine(['영문'], 'An English certificate of enrollment is also accepted.'),
-    _DemoLine(['마감', '12월', '이메일'], 'Please submit by 5 p.m. on December 11 to the email address in the notice.'),
-    _DemoLine(['재학 구분', '신청 대상'], 'Your enrollment status is eligible, but final selection is decided after document review.'),
-    _DemoLine(['서류', '신청서'], 'You need the application form, a certificate of enrollment, and a transcript. The form is attached to the notice.'),
+    _DemoLine(['재학증명서', '성적증명서'],
+        'Besides the application form, you need a certificate of enrollment and a transcript. The certificate of enrollment can be in English.'),
+    _DemoLine(['마감', '12월', '이메일'], 'Please submit it by email by 5 p.m. on December 11.'),
+    _DemoLine(['신청할 수', '신청 대상', '학부생'],
+        'Yes, international undergraduates can apply. Final selection is based on document review.'),
     _DemoLine(['감사'], 'Thank you.'),
   ];
 
@@ -78,17 +75,17 @@ class DemoTranslationRepository implements TranslationRepository {
   // 언어별 고정 요약 (Map<String, CallSummary>, const) [수업:2장 Dart]
   static const _demoSummaries = <String, CallSummary>{
     'ko': CallSummary(
-      eligibility: '해당 재학 구분은 신청 대상이며, 최종 선발은 서류 심사 후 결정됩니다.',
+      eligibility: '외국인 학부생은 신청할 수 있으며, 최종 선발은 서류 심사로 결정됩니다.',
       documents: '신청서, 재학증명서(영문 가능), 성적증명서',
       formLocation: '공지 첨부파일',
-      submitMethod: '공지에 적힌 이메일',
+      submitMethod: '이메일',
       deadline: '12월 11일 오후 5시',
     ),
     'en': CallSummary(
-      eligibility: 'Your enrollment status is eligible; final selection is decided after document review.',
+      eligibility: 'International undergraduates can apply; final selection is based on document review.',
       documents: 'Application form, certificate of enrollment (English accepted), transcript',
       formLocation: 'Attachment in the notice',
-      submitMethod: 'The email address in the notice',
+      submitMethod: 'By email',
       deadline: 'December 11, 5 p.m.',
     ),
   };

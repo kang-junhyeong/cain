@@ -15,6 +15,8 @@ import '../models/analysis_result.dart';
 import '../models/call_message.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
+import '../repositories/notice_repository.dart';
+import '../repositories/script_repository.dart';
 import '../repositories/stt_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
@@ -54,6 +56,9 @@ class CallScreen extends StatelessWidget {
         autoAdvance: kScriptAuto && kScriptInterval > 0
             ? const Duration(seconds: kScriptInterval)
             : null,
+        notices: context.read<NoticeRepository>(), // [흐름:요구사항분석 2] 공지 이름이 들리면 '확인 중' 카드
+        // [흐름:통역통화 8] [시연 고정] CAIN_SCRIPT: 학생 마지막 대사(endsCall) 재생 뒤 담당자 폰이 통화를 자동으로 끝낸다
+        closesCall: kScriptOn ? (text) => scriptClosesCall(context.read<ScriptRepository>(), text) : null,
       )..start(),
       child: const _CallBody(),
     );
@@ -361,7 +366,14 @@ class _FormAreaState extends State<_FormArea> {
               showEnglishLabels: widget.vm.role == 'student', // 학생: 한국어 라벨 아래 영어 / 담당자: 한국어만
               typeInitialValues: _typeIn,
             )
-          : Padding(
+          : widget.vm.checkingNotice != null
+              // [흐름:요구사항분석 2] 장학금 이름이 들리면 '확인 중' 점선 상자 (공개 전, 내 화면)
+              ? Padding(
+                  key: const ValueKey('checkingNotice'),
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+                  child: NoticeCheckingRow(title: widget.vm.checkingNotice!, strings: strings),
+                )
+              : Padding(
               key: const ValueKey('findingDocuments'),
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Row(

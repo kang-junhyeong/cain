@@ -48,3 +48,29 @@ List<Notice> rankNotices(List<Notice> notices, String conversation, {int limit =
   });
   return open.take(limit).toList();
 }
+
+/// [흐름:요구사항분석 2] [강의 밖] 이름 비교용 글자: 소문자, 연도(4자리)·괄호 안(시연용·Demo)·공백·문장부호를 지운다
+/// 예: "2026 외국인 유학생 학업장려장학금 (시연용)" → "외국인유학생학업장려장학금"
+String noticeNameKey(String text) => text
+    .toLowerCase()
+    .replaceAll(RegExp(r'\([^)]*\)'), '')
+    .replaceAll(RegExp(r'\b\d{4}\b'), '')
+    .replaceAll(RegExp(r"[^\p{L}\p{N}]", unicode: true), '');
+
+/// [흐름:요구사항분석 2] 대화에 공지 이름(한국어 제목 또는 영어 제목)이 그대로 나오면 그 공지. 없으면 null
+/// 여러 개면 이름이 긴 것(더 구체적인 것)을 고른다
+Notice? noticeNamedIn(String conversation, List<Notice> notices) {
+  final text = noticeNameKey(conversation);
+  Notice? best;
+  var bestLength = 0;
+  for (final n in notices) {
+    for (final name in [n.title, n.titleEn]) {
+      final key = noticeNameKey(name);
+      if (key.length >= 6 && text.contains(key) && key.length > bestLength) {
+        best = n;
+        bestLength = key.length;
+      }
+    }
+  }
+  return best;
+}

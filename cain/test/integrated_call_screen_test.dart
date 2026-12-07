@@ -9,6 +9,7 @@ import 'package:cain/models/application_form.dart';
 import 'package:cain/repositories/call_repository.dart';
 import 'package:cain/repositories/demo_form_repository.dart';
 import 'package:cain/repositories/form_repository.dart';
+import 'package:cain/repositories/notice_repository.dart';
 import 'package:cain/repositories/stt_repository.dart';
 import 'package:cain/repositories/translation_repository.dart';
 import 'package:cain/repositories/voice_repository.dart';
@@ -137,6 +138,7 @@ void main() {
         Provider<VoiceRepository>.value(value: seg.RecordVoice()),
         Provider<FormRepository>.value(value: forms),
         Provider<SttRepository>.value(value: stt),
+        Provider<NoticeRepository>.value(value: ListNotices(const [campusNotice])),
       ],
       child: const MaterialApp(home: CallScreen(callId: 'call', role: 'student')),
     ));
@@ -172,12 +174,12 @@ void main() {
     await tester.pump();
     expect(find.text('🎤 Speaking'), findsWidgets);
     // 중간 결과가 문장 끝을 기다리지 않고 바로 자막으로
-    stt.interim("I'm a second");
+    stt.interim("Hi, I'd like");
     await tester.pump();
-    expect(find.text("I'm a second ▌"), findsOneWidget);
-    stt.interim("I'm a second-year international");
+    expect(find.text("Hi, I'd like ▌"), findsOneWidget);
+    stt.interim("Hi, I'd like to apply for the");
     await tester.pump();
-    expect(find.text("I'm a second-year international ▌"), findsOneWidget);
+    expect(find.text("Hi, I'd like to apply for the ▌"), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox()); // 화면 닫기 → ViewModel dispose
     await tester.pump(const Duration(seconds: 4));

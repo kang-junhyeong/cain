@@ -43,7 +43,8 @@ class FormWorkScreen extends StatelessWidget {
         voice: context.read<VoiceRepository>(),
         callId: callId,
         // [시연 고정] CAIN_SCRIPT=auto: 신청 사유도 마이크 대신 대본 받아쓰기
-        scriptStt: kScriptAuto ? context.read<SttRepository>() : null,
+        // [자체 테스트 전용] CAIN_MIC=file: 신청 사유도 Live 받아쓰기 + 가상 마이크 (촬영 빌드의 B모드는 폰 음성 인식)
+        scriptStt: kScriptAuto || kFileMic ? context.read<SttRepository>() : null,
       )..start(kStudentLang),
       child: const _FormWorkBody(),
     );

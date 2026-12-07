@@ -43,4 +43,16 @@ void main() {
     final year = t.fields.firstWhere((f) => f.key == 'applyYear');
     expect(FormFillService.valueOf(year.spec, const {}), '2026');
   });
+
+  test('영어 안내 라벨 위치: 겹치던 곳만 위·왼쪽으로, 값 칸 좌표는 그대로 (PDF 출력과 무관)', () {
+    final raw = jsonDecode(File('assets/forms/form_map.json').readAsStringSync()) as Map<String, dynamic>;
+    final fields = [for (final f in raw['fields'] as List) TemplateField.fromJson(f as Map<String, dynamic>)];
+    String at(String key) => fields.firstWhere((f) => f.key == key && f.labelEn != null).labelAt;
+    expect(at('reason'), 'above'); // 아래에 원본 '(간략 기재)'
+    expect(at('applySemester'), 'above'); // 아래에 작성일 '2026', 옆에 'Academic year'
+    expect(at('phone'), 'left'); // 아래에 다음 줄 '소속'
+    expect(at('applyYear'), 'below');
+    expect(at('department'), 'below');
+    expect(fields.firstWhere((f) => f.key == 'reason').rect, [104, 232, 456, 66]);
+  });
 }

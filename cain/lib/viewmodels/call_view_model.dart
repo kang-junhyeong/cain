@@ -35,9 +35,11 @@ import '../models/analysis_result.dart';
 import '../models/application_form.dart';
 import '../models/call_message.dart';
 import '../models/call_room.dart';
+import '../models/notice.dart';
 import '../models/stt_event.dart';
 import '../repositories/call_repository.dart';
 import '../repositories/form_repository.dart';
+import '../repositories/notice_repository.dart';
 import '../repositories/stt_repository.dart';
 import '../repositories/translation_repository.dart';
 import '../repositories/voice_repository.dart';
@@ -97,7 +99,11 @@ class CallViewModel extends ChangeNotifier {
     bool aiForm = false,
     this.scriptAuto = false,
     this.autoAdvance,
+    NoticeRepository? notices,
+    Future<bool> Function(String translated)? closesCall,
   })  : _callRepo = callRepo,
+        _notices = notices,
+        _closesCall = closesCall,
         _stt = stt,
         _aiForm = aiForm,
         _translation = translation,
@@ -188,6 +194,26 @@ class CallViewModel extends ChangeNotifier {
   // [흐름:통역통화 6] 확정 문장 거름망: 상대 폰 재생 소리(에코)·같은 문장 반복을 버린다 (segment_guard.dart)
   final SegmentGuard _guard = SegmentGuard();
 
+  // [흐름:요구사항분석 2] 말하는 도중 공지 이름(장학금 이름)이 들리면 '확인 중' 카드 (양식 공개 전, 내 화면만)
+  final NoticeRepository? _notices;
+  List<Notice>? _noticeList; // 처음 한 번만 읽는다
+  String? _checkingNotice;
+  // [흐름:통역통화 8] [시연 고정] 받은 번역문이 마지막 대사(endsCall)인지 (CAIN_SCRIPT일 때만). 맞으면 담당자 폰이 재생 뒤 통화를 끝낸다
+  final Future<bool> Function(String translated)? _closesCall;
+
+  // [자체 테스트 전용] [DIAG] 집계 (CAIN_MIC=file일 때만 로그): 처음 본 발화 문서 id, 직전 신청서 요약
+  final Set<String> _diagDocs = {};
+  String _diagFormLast = '';
+  void _diagForm(ApplicationForm form) {
+    if (!kFileMic) return;
+    final calls = [for (final k in kCallFieldKeys) '$k=${form.fields[k]?.value ?? ''}${form.fields[k]?.provisional == true ? '(확인중)' : ''}'];
+    final profile = kProfileFieldKeys.where((k) => form.fields[k]?.source == 'profile').length;
+    final line = 'revealed=${form.revealed} profile=$profile/6 ${calls.join(' | ')}';
+    if (line == _diagFormLast) return;
+    _diagFormLast = line;
+    diagLog('$role form $line');
+  }
+
   // ===== [상태관리] getter: 화면은 이것만 읽는다 (private 상태는 바꿀 수 없음) =====
   CallState get state => _state;
   CallRoom? get room => _room;
@@ -203,6 +229,8 @@ class CallViewModel extends ChangeNotifier {
   // [흐름:요구사항분석 5] 찾은 서류 카드·원본 양식을 보여 줄지: form/current의 revealed (양쪽 폰이 같은 값을 구독)
   // 신청서를 아직 못 받았으면 숨긴다. CAIN_FORM=demo(키워드 규칙 패널)는 처음부터 보여 준다
   bool get formRevealed => !_aiForm || (_form?.revealed ?? false);
+  // 양식 공개 전, 내가 말하는 중 들린 공지 이름 ('확인 중' 점선 카드). 공개되면 null
+  String? get checkingNotice => formRevealed ? null : _checkingNotice;
   bool get liveStt => _stt != null;
   bool get aiForm => _aiForm;
   String get myLanguage => _myLang;
@@ -316,6 +344,7 @@ class CallViewModel extends ChangeNotifier {
       (form) {
         if (_disposed) return;
         _form = form;
+        _diagForm(form);
         _formNotice = null;
         notifyListeners();
       },
@@ -415,7 +444,16 @@ class CallViewModel extends ChangeNotifier {
       });
     _messagesReady = true;
     // 상대(speaker != role)가 보냈고, 아직 재생 안 했고, 대기열에 처음 넣는 메시지만 (sequence 순서로)
+    final diagBefore = _queue.ids.toSet();
     _queue.sync(_messages, role);
+    if (kFileMic) {
+      for (final m in _messages) {
+        if (_diagDocs.add(m.id)) diagLog("$role msgdoc id=${m.id} speaker=${m.speaker} original=\"${m.original}\"");
+      }
+      for (final id in _queue.ids) {
+        if (!diagBefore.contains(id)) diagLog("$role queueAdd id=$id");
+      }
+    }
     // [흐름:신청서작성 1] 학생 폰: 확정 문장이 도착하면 재생을 기다리지 않고 바로 칸 확정(분석). 같은 발화는 한 번만
     if (role == 'student') {
       for (final m in _messages) {
@@ -452,6 +490,7 @@ class CallViewModel extends ChangeNotifier {
     }
     if (_state != CallState.waitingOther) return;
     // 내 차례: 버튼 활성화만 한다. 마이크는 [말하기 시작](startSpeaking)을 눌러야 켜진다
+    diagLog("$role ready turn=${_room?.turn}");
     _state = CallState.ready;
     notifyListeners();
     // [시연 고정] CAIN_SCRIPT=auto + 간격: 버튼을 누르지 않아도 정해진 시간 뒤 다음 대사 (그 사이 버튼을 누르면 바로)
@@ -534,20 +573,30 @@ class CallViewModel extends ChangeNotifier {
         _updateForm(m.id, m.speaker, m.original, m.translated);
         // [AI] 번역문을 내 언어 음성으로 재생. 재생이 끝날 때까지 기다린다 (acknowledge만 재시도할 땐 건너뜀)
         if (!_queue.isAudioDone(m.id)) {
+          diagLog("$role play id=${m.id} text=\"${m.translated}\"");
           await _voice.speak(m.translated, lang: _myLang);
           if (_disposed || _state == CallState.ended || _isEnding) return;
+          diagLog("$role playDone id=${m.id}");
           _queue.markAudioDone(m.id);
         }
         failureLabel = _strings.turnChangeFailed;
         // [통신] [강의 밖] runTransaction: delivery 'played' + turn = 내 역할 + pendingMessageId = null
         // (CAIN_STT=live: ackSegment — 문장마다 played, 차례의 마지막 문장일 때만 turn을 넘긴다)
         if (_stt != null) {
+          diagLog("$role ack id=${m.id}");
           await _callRepo.ackSegment(callId, m.id, role);
         } else {
           await _callRepo.acknowledge(callId, m.id, role);
         }
         if (_disposed || _state == CallState.ended || _isEnding) return;
         _queue.complete(m.id);
+        // [흐름:통역통화 8] [시연 고정] 담당자 폰: 학생 마지막 대사(endsCall)의 번역 음성을 다 들려준 뒤 통화를 자동으로 끝낸다
+        if (role == 'staff' && _closesCall != null && await _closesCall!(m.translated)) {
+          if (_disposed || _state == CallState.ended) return;
+          diagLog("$role autoEnd id=${m.id}");
+          await end();
+          return;
+        }
       }
       _state = CallState.waitingOther;
     } catch (error) {
@@ -758,21 +807,26 @@ class CallViewModel extends ChangeNotifier {
         // 상대 폰 재생 소리(에코)의 자막은 보이지도, 3초 침묵 타이머를 다시 걸지도 않는다 (segment_guard.dart)
         if (_guard.isEcho(e.text)) return;
         // [흐름:통역통화 5] 중간 결과는 문장 끝을 기다리지 않고 바로 자막으로 (실제 받아쓰기 그대로, 대본으로 바꾸지 않는다)
+        diagLog("$role interim text=\"${e.text}\"");
         _currentText = e.text;
         _error = null;
         if (_sttNotice == _strings.sttReconnecting) _sttNotice = null; // 다시 연결됨
         notifyListeners();
         _preview(e.text); // [흐름:요구사항분석 0] 중간 결과로 칸 미리 보기
+        _checkNoticeName(e.text);
         if (!_endingTurn) _resetTimer(_turnSilence, _endLiveTurn);
       case SttEventType.segment:
         // [흐름:통역통화 6] 번역·전송은 확정 문장에서만, 한 문장은 한 번만: 에코·같은 문장 반복은 버리고, 누적 문장은 새 부분만
         final text = _guard.accept(e.text);
         if (text == null) {
+          diagLog("$role drop text=\"${e.text}\"");
           debugPrint('[통역] 확정 문장 무시(에코·중복): ${e.text}');
           return;
         }
         _currentText = '';
         _preview(text); // 중간 결과 없이 바로 확정 문장이 온 경우에도 분석 전에 미리 보기
+        _checkNoticeName(text);
+        diagLog("$role segment idx=$_segIndex text=\"$text\"");
         _enqueueSegment(text);
         if (!_endingTurn && _state == CallState.listening) {
           _resetTimer(_turnSilence, _endLiveTurn);
@@ -811,6 +865,7 @@ class CallViewModel extends ChangeNotifier {
         final seg = _segQueue.first;
         final turnId = _liveTurnId;
         if (turnId == null) break;
+        if (seg.translated == null) diagLog("$role translate idx=${seg.index}");
         seg.translated ??= await _translation.translate(seg.text, from: _myLang, to: _otherLang);
         if (seg.translated!.trim().isEmpty) {
           seg.translated = null;
@@ -828,6 +883,7 @@ class CallViewModel extends ChangeNotifier {
             translated: seg.translated!,
             sourceLang: _myLang,
             targetLang: _otherLang);
+        diagLog("$role sent id=$id");
         _segQueue.removeAt(0);
         _lastSentId = id;
         // [흐름:신청서작성 1] 내가 한 말로도 칸 갱신 (CAIN_FORM=api면 분석 예약)
@@ -942,6 +998,22 @@ class CallViewModel extends ChangeNotifier {
 
   /// [흐름:요구사항분석 0] [비동기] 말하는 도중 미리 보기 요청: 중간 결과가 올 때마다 부른다 (양쪽 폰)
   /// 저장 중이면 가장 최근 문장만 기억했다가 끝난 뒤 한 번 더 (중간 결과는 초당 여러 번 온다)
+  /// [흐름:요구사항분석 2] [비동기] 양식 공개 전, 내 말에 공지 이름이 들리면 '확인 중' 카드를 띄운다 (공지 목록은 처음 한 번만 읽음)
+  /// 공개 자체는 분석(대본 B모드: 1번 대사 확정 / A모드: 이름이 맞는 공지)이 form/current.revealed로 정한다
+  Future<void> _checkNoticeName(String text) async {
+    if (_notices == null || !_aiForm || formRevealed || _checkingNotice != null) return;
+    try {
+      _noticeList ??= await _notices!.latest();
+    } catch (_) {
+      _noticeList = const []; // 공지를 못 읽으면 '확인 중' 카드만 없다 (공개는 그대로)
+    }
+    final found = noticeNamedIn(text, _noticeList!);
+    if (found == null || _disposed || formRevealed) return;
+    _checkingNotice = found.titleFor(_myLang);
+    diagLog("$role checking notice=$_checkingNotice");
+    notifyListeners();
+  }
+
   void _preview(String text) {
     final turnId = _stt != null ? _liveTurnId : _speechTurnId;
     if (_disposed || turnId == null || text.trim().isEmpty) return;
